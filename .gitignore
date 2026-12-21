@@ -8,3 +8,4 @@ playwright-report/
 .dev.vars
 .wrangler/
 .claude/settings.local.json
+spikes/out/
