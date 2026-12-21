@@ -8,12 +8,12 @@
 
 Chrome en Windows 10, Ryzen 5 3600, SQLite 3.55.0, 100.000 eventos, `synchronous=FULL`. Valores p95.
 
-| Medida | Umbral | `sahpool` | `sahpool` + WAL | `opfs` |
-|---|---|---|---|---|
-| Guardar un evento | ≤ 10 ms | 12,4 ms | **2,8 ms** | 133,8 ms |
-| Abrir la base | ≤ 500 ms | 153 ms | **160 ms** | 169 ms |
-| Estadística sobre el JSON de los eventos | ≤ 100 ms | 135 ms | 126 ms | 262 ms |
-| Estadística sobre la tabla derivada | ≤ 100 ms | sin medir | **6,2 ms** | sin medir |
+| Medida                                   | Umbral   | `sahpool` | `sahpool` + WAL | `opfs`    |
+| ---------------------------------------- | -------- | --------- | --------------- | --------- |
+| Guardar un evento                        | ≤ 10 ms  | 12,4 ms   | **2,8 ms**      | 133,8 ms  |
+| Abrir la base                            | ≤ 500 ms | 153 ms    | **160 ms**      | 169 ms    |
+| Estadística sobre el JSON de los eventos | ≤ 100 ms | 135 ms    | 126 ms          | 262 ms    |
+| Estadística sobre la tabla derivada      | ≤ 100 ms | sin medir | **6,2 ms**      | sin medir |
 
 Con `sahpool` + WAL, además:
 
