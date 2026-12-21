@@ -1,0 +1,33 @@
+{
+  "name": "bassup",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24.5.0 <25"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @bassup/web dev",
+    "build": "pnpm --filter @bassup/web build",
+    "build:wasm": "cargo build --locked --release -p bassup-dsp --target wasm32-unknown-unknown",
+    "size": "pnpm --filter @bassup/web size",
+    "e2e": "pnpm --filter @bassup/web e2e",
+    "e2e:install": "pnpm --filter @bassup/web exec playwright install chromium",
+    "fix": "biome check --write . && cargo fmt --all",
+    "check": "pnpm run \"/^check:/\" && pnpm run size && pnpm run e2e",
+    "check:lint": "biome ci .",
+    "check:types": "pnpm -r typecheck",
+    "check:test": "pnpm -r test",
+    "check:build": "pnpm run build",
+    "check:rust": "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace && pnpm run build:wasm",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "lefthook": "2.3.3",
+    "typescript": "7.1.2"
+  }
+}
