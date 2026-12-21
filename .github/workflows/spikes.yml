@@ -1,0 +1,29 @@
+name: Spikes
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [spikes/**, .github/workflows/spikes.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  fake-mic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: spikes/dsp
+      - run: pnpm --filter @bassup/spikes build
+      # Google Chrome ships with the runner image.
+      - run: pnpm --filter @bassup/spikes fake-mic
