@@ -1,13 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const url = "http://localhost:4173";
+const local = "http://localhost:4173";
+const deployed = process.env.E2E_BASE_URL;
 
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: url, trace: "retain-on-failure" },
+  use: { baseURL: deployed ?? local, trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   // Tests the production build: run `pnpm build` first.
-  webServer: { command: "vite preview --port 4173 --strictPort", url },
+  ...(deployed
+    ? {}
+    : { webServer: { command: "vite preview --port 4173 --strictPort", url: local } }),
 });

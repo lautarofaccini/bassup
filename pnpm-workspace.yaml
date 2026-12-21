@@ -5,3 +5,6 @@ packages:
 savePrefix: ""
 allowBuilds:
   lefthook: true
+  # Only used by wrangler's local emulator, which this project does not run.
+  esbuild: false
+  workerd: false
