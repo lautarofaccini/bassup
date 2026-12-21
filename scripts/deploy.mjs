@@ -47,4 +47,16 @@ const deployment = readFileSync(report, "utf8")
   .find((entry) => entry.type.startsWith("pages-deploy") && entry.url);
 if (!deployment) throw new Error("wrangler did not report a deployment URL");
 appendFileSync(GITHUB_OUTPUT, `url=${deployment.url}\n`);
+
+// A new hostname can take a while to get its certificate.
+const deadline = Date.now() + 4 * 60_000;
+for (;;) {
+  const ok = await fetch(deployment.url).then(
+    (r) => r.ok,
+    () => false,
+  );
+  if (ok) break;
+  if (Date.now() > deadline) throw new Error(`${deployment.url} is not reachable`);
+  await new Promise((r) => setTimeout(r, 5000));
+}
 console.log(`Deployed: ${deployment.url}`);
