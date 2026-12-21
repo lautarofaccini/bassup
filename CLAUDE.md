@@ -15,6 +15,8 @@ App web para practicar bajo sin tocar la pantalla. La consigna completa está en
 | `pnpm build:wasm`                 | Compila el DSP a WebAssembly                                   |
 | `pnpm e2e`                        | Playwright (la primera vez: `pnpm e2e:install`)                |
 
+Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y tests si hay cambios. Cada PR publica una preview en Cloudflare Pages; `main` publica producción.
+
 ## Estructura
 
 - `apps/web`: interfaz SolidJS.

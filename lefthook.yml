@@ -2,7 +2,7 @@ pre-commit:
   parallel: true
   commands:
     biome:
-      glob: "*.{ts,tsx,js,json,css,html}"
+      glob: "*.{ts,tsx,js,mjs,json,css,html,md}"
       run: pnpm exec biome check --no-errors-on-unmatched {staged_files}
     rustfmt:
       glob: "*.rs"
