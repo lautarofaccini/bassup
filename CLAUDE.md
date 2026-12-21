@@ -1,0 +1,48 @@
+# Bassup
+
+App web para practicar bajo sin tocar la pantalla. La consigna completa está en `SPEC.md`; las decisiones, en `docs/adr/`. Si se contradicen, vale el ADR más nuevo.
+
+## Comandos
+
+| Comando                           | Qué hace                                                       |
+| --------------------------------- | -------------------------------------------------------------- |
+| `pnpm install`                    | Dependencias y hooks de git                                    |
+| `pnpm dev`                        | Servidor de desarrollo                                         |
+| `pnpm check`                      | Todo lo que corre CI: lint, tipos, tests, builds, tamaño y e2e |
+| `pnpm fix`                        | Corrige lint y formato (TS y Rust)                             |
+| `pnpm --filter @bassup/core test` | Tests de un solo paquete                                       |
+| `cargo test -p bassup-dsp`        | Tests del DSP                                                  |
+| `pnpm build:wasm`                 | Compila el DSP a WebAssembly                                   |
+| `pnpm e2e`                        | Playwright (la primera vez: `pnpm e2e:install`)                |
+
+## Estructura
+
+- `apps/web`: interfaz SolidJS.
+- `crates/dsp`: detección en Rust, nativa y WASM.
+- `packages/core`: lógica musical en TypeScript puro.
+- `docs/adr`: decisiones de arquitectura.
+
+Se crean cuando empieza su tarea: `crates/dsp-cli`, `packages/audio`, `packages/db`, `packages/content`, `packages/vision` (Fase 4), `fixtures/`, `spikes/`.
+
+## Reglas
+
+- La arquitectura de `SPEC.md` sección 2 no se cambia sin números medidos y un ADR.
+- No se avanza de fase sin que el usuario pruebe la anterior con el bajo.
+- Instrumento, afinación, idioma, notación y plan son datos. Nunca van fijos en el código, tampoco los del caso piloto.
+- `packages/core` no usa DOM ni APIs del navegador.
+- El rango de detección sale del instrumento configurado.
+- El micrófono abierto es una entrada de primera clase, no un modo degradado (ADR 0001).
+- La cuerda 0 es la más grave. Las notas se guardan escritas (`Eb1`), no solo como MIDI.
+- El registro de eventos es de solo inserción. La única excepción es borrar un perfil.
+- La precisión de detección no puede empeorar respecto de la línea de base.
+- `crates/dsp` no usa `wasm-bindgen`: expone una interfaz C mínima.
+- En el hilo de audio no se reserva memoria ni se bloquea.
+- Nada de textos visibles fijos en componentes: van por i18n.
+
+## Convenciones
+
+- Código e identificadores en inglés; documentación en español.
+- Commits convencionales, chicos. Un PR por funcionalidad, con CI en verde antes de mergear.
+- Versiones exactas en `package.json`. SolidJS queda en 1.x (ADR 0001).
+- El repo es público: no subir datos personales, claves ni grabaciones que el usuario no haya aprobado.
+- Si algo no se puede verificar sin el bajo, dejar escrito qué probar y qué datos devolver.
