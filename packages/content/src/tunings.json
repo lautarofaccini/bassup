@@ -1,0 +1,77 @@
+[
+  {
+    "id": "bass-4-e",
+    "name": { "es": "E estándar", "en": "E standard" },
+    "strings": ["E1", "A1", "D2", "G2"]
+  },
+  {
+    "id": "bass-4-e-drop-d",
+    "name": { "es": "Drop D", "en": "Drop D" },
+    "strings": ["D1", "A1", "D2", "G2"]
+  },
+  {
+    "id": "bass-4-eb",
+    "name": { "es": "Eb estándar", "en": "Eb standard" },
+    "strings": ["Eb1", "Ab1", "Db2", "Gb2"]
+  },
+  {
+    "id": "bass-4-eb-drop-db",
+    "name": { "es": "Eb drop (Db)", "en": "Eb drop (Db)" },
+    "strings": ["Db1", "Ab1", "Db2", "Gb2"]
+  },
+  {
+    "id": "bass-4-d",
+    "name": { "es": "D estándar", "en": "D standard" },
+    "strings": ["D1", "G1", "C2", "F2"]
+  },
+  {
+    "id": "bass-4-d-drop-c",
+    "name": { "es": "D drop (C)", "en": "D drop (C)" },
+    "strings": ["C1", "G1", "C2", "F2"]
+  },
+  {
+    "id": "bass-4-c",
+    "name": { "es": "C estándar", "en": "C standard" },
+    "strings": ["C1", "F1", "Bb1", "Eb2"]
+  },
+  {
+    "id": "bass-4-c-drop-bb",
+    "name": { "es": "C drop (Bb)", "en": "C drop (Bb)" },
+    "strings": ["Bb0", "F1", "Bb1", "Eb2"]
+  },
+  {
+    "id": "bass-4-b",
+    "name": { "es": "B estándar (BEAD)", "en": "B standard (BEAD)" },
+    "strings": ["B0", "E1", "A1", "D2"]
+  },
+  {
+    "id": "bass-5-b",
+    "name": { "es": "B estándar", "en": "B standard" },
+    "strings": ["B0", "E1", "A1", "D2", "G2"]
+  },
+  {
+    "id": "bass-5-b-drop-a",
+    "name": { "es": "Drop A", "en": "Drop A" },
+    "strings": ["A0", "E1", "A1", "D2", "G2"]
+  },
+  {
+    "id": "bass-5-bb",
+    "name": { "es": "Bb estándar", "en": "Bb standard" },
+    "strings": ["Bb0", "Eb1", "Ab1", "Db2", "Gb2"]
+  },
+  {
+    "id": "bass-5-e-high-c",
+    "name": { "es": "E con C aguda", "en": "E with high C" },
+    "strings": ["E1", "A1", "D2", "G2", "C3"]
+  },
+  {
+    "id": "bass-6-b",
+    "name": { "es": "B estándar", "en": "B standard" },
+    "strings": ["B0", "E1", "A1", "D2", "G2", "C3"]
+  },
+  {
+    "id": "bass-6-bb",
+    "name": { "es": "Bb estándar", "en": "Bb standard" },
+    "strings": ["Bb0", "Eb1", "Ab1", "Db2", "Gb2", "Cb3"]
+  }
+]
