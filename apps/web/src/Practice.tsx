@@ -1,22 +1,24 @@
+import type { Exercise } from "@bassup/content";
 import {
   type Answer,
+  degreeName,
+  exerciseSteps,
   fretsFor,
   hzToMidi,
   type ItemProgress,
-  judge,
-  type NeckQuestion,
+  judgeStep,
   neckQuestions,
-  neckRoute,
   nextQuestion,
   pitchClassName,
   questionKey,
   recordAnswer,
+  type Step,
 } from "@bassup/core";
 import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
-import { noteName, questionName, stringName } from "./names.ts";
+import { noteName, stepName, stepTitle } from "./names.ts";
 import { instrument, neckOptions, settings, t, tuning } from "./settings.ts";
 
 const REVEAL_AFTER = 8000;
@@ -28,16 +30,22 @@ const PRAISE = 700;
 /** Questions in a row without any sound before it waits for the player. */
 const PAUSE_AFTER = 3;
 
-/** One note across the neck, or any note. */
-export type Exercise = "route" | "random";
-
-interface Question extends NeckQuestion {
-  /** The neck is shown and the answer does not count. */
-  readonly guided: boolean;
-}
+/** What random notes share. */
+const RANDOM = {
+  midi: null,
+  semitones: null,
+  pattern: null,
+  root: null,
+  guided: false,
+  prompt: "note",
+  around: [],
+  first: true,
+  last: true,
+} as const;
 
 type Phase = "asking" | "revealed" | "right" | "paused";
 
+/** By name, as the summary shows it. */
 export type Progress = ReadonlyMap<string, ItemProgress>;
 
 export function Practice(props: {
@@ -50,19 +58,31 @@ export function Practice(props: {
   const tuned = tuning();
   const options = neckOptions();
   const questions = neckQuestions(bass, tuned, options);
-  const route = props.exercise === "route" ? neckRoute(bass, tuned, options) : [];
+  const steps = exerciseSteps(props.exercise, bass, tuned, options);
   const progress = new Map<string, ItemProgress>();
+  /** Decides what to ask when the order is random. */
+  const weights = new Map<string, ItemProgress>();
+  const keyOf = ({ string, pitchClass }: Step) => questionKey({ string: string ?? 0, pitchClass });
   let position = 0;
-  function pick(previous: Question | null): Question {
-    const step = route[position++ % route.length];
-    return step ?? { ...nextQuestion(questions, progress, previous), guided: false };
+  let previous: ReturnType<typeof nextQuestion> | null = null;
+  function pick(): Step {
+    const step = steps[position++ % steps.length];
+    if (step) return step;
+    previous = nextQuestion(questions, weights, previous);
+    const { string } = previous;
+    const at = fretsFor(bass, tuned, previous, 12).map((fret) => ({ string, fret }));
+    return { ...RANDOM, ...previous, at };
   }
-  const [question, setQuestion] = createSignal(pick(null));
+  const [question, setQuestion] = createSignal(pick());
   const [muting, setMuting] = createSignal(false);
   const [phase, setPhase] = createSignal<Phase>("asking");
   const [mistake, setMistake] = createSignal<{ answer: Answer; midi: number } | null>(null);
   const [score, setScore] = createSignal({ right: 0, asked: 0 });
   let shownAt = 0;
+  /** Pitch chosen by the player as root of the pattern. */
+  let root: number | null = null;
+  /** The latest right note: it may trigger again while it rings. */
+  let ringing: number | null = null;
   let recorded = false;
   let heardSomething = false;
   let silent = 0;
@@ -78,30 +98,36 @@ export function Practice(props: {
   function record(right: boolean) {
     if (recorded) return;
     recorded = true;
-    const key = questionKey(question());
-    progress.set(key, recordAnswer(progress.get(key), right));
+    const update = (all: Map<string, ItemProgress>, key: string) =>
+      all.set(key, recordAnswer(all.get(key), right));
+    update(progress, stepName(question()));
+    update(weights, keyOf(question()));
     setScore(({ right: before, asked }) => ({ right: before + (right ? 1 : 0), asked: asked + 1 }));
   }
 
   /** A string that rings on would answer the next question by itself. */
-  function askOnceMuted(next: Question) {
+  function askOnceMuted(next: Step) {
     stopWaiting();
-    stopWaiting = whenStill(props.listening, () => ask(next));
+    stopWaiting = whenStill(props.listening, () => {
+      ringing = null;
+      ask(next, input.now());
+    });
   }
 
-  function ask(next: Question) {
+  function ask(next: Step, since: number) {
+    if (next.first) root = null;
     setQuestion(next);
     setMistake(null);
     setMuting(false);
     setPhase("asking");
     recorded = next.guided;
     heardSomething = false;
-    shownAt = input.now();
+    shownAt = since;
     if (next.guided) later(GUIDED_PAUSE_AFTER, pause);
     else later(REVEAL_AFTER, reveal);
   }
 
-  const askNext = () => askOnceMuted(pick(question()));
+  const askNext = () => askOnceMuted(pick());
 
   function pause() {
     clearTimeout(timer);
@@ -123,14 +149,19 @@ export function Practice(props: {
   onCleanup(
     input.onNote((note) => {
       // The string may still be ringing from the previous answer.
-      if (note.attack < shownAt || phase() === "right") return;
+      if (note.attack <= shownAt || phase() === "right") return;
+      const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
+      if (midi === ringing) return;
       heardSomething = true;
       silent = 0;
       if (phase() === "paused") return askOnceMuted(question());
-      const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
-      const answer = judge(bass, tuned, question(), midi);
+      const asked = question();
+      const answer = judgeStep(bass, tuned, asked, midi, root);
       record(answer === "right");
       if (answer === "right") {
+        if (asked.semitones !== null) root ??= midi - asked.semitones;
+        ringing = midi;
+        if (!asked.last) return ask(pick(), note.attack);
         setMistake(null);
         setPhase("right");
         later(PRAISE, () => {
@@ -144,21 +175,14 @@ export function Practice(props: {
     clearTimeout(timer);
     stopWaiting();
   });
-  ask(question());
+  ask(question(), input.now());
 
   const shown = () => phase() !== "paused" && (question().guided || phase() === "revealed");
-  /** The same note on the other strings, to see the shape it makes. */
-  const others = () =>
-    question().guided
-      ? tuned.strings.flatMap((_, string) =>
-          string === question().string || settings.skippedStrings.includes(string)
-            ? []
-            : fretsFor(bass, tuned, { ...question(), string }, settings.zone).map((fret) => ({
-                string,
-                fret,
-              })),
-        )
-      : [];
+  const heading = () => {
+    const { prompt, pitchClass, semitones } = question();
+    if (shown() || prompt === "note") return pitchClassName(pitchClass, settings.notation);
+    return prompt === "degree" ? degreeName(semitones ?? 0) : t().next;
+  };
 
   return (
     <main class="stage" classList={{ [phase()]: true, mistake: mistake() !== null }}>
@@ -170,8 +194,8 @@ export function Practice(props: {
       </header>
       <section class="prompt" aria-live="polite">
         <Show when={phase() !== "paused"} fallback={<h1>{t().paused}</h1>}>
-          <p class="string-name">{stringName(question().string)}</p>
-          <h1>{pitchClassName(question().pitchClass, settings.notation)}</h1>
+          <p class="string-name">{stepTitle(question())}</p>
+          <h1>{heading()}</h1>
         </Show>
         <p class="feedback">
           <Switch fallback={question().guided ? t().guided : t().fromMemory}>
@@ -190,11 +214,7 @@ export function Practice(props: {
           </Switch>
         </p>
         <Show when={shown()}>
-          <Neck
-            string={question().string}
-            frets={fretsFor(bass, tuned, question(), question().guided ? settings.zone : 12)}
-            others={others()}
-          />
+          <Neck at={question().at} around={question().guided ? question().around : []} />
         </Show>
       </section>
       <footer>
@@ -216,10 +236,7 @@ export function Summary(props: { progress: Progress; onAgain: () => void; onBack
       .filter(([, item]) => item.right < item.asked)
       .sort(([, a], [, b]) => b.weight - a.weight)
       .slice(0, 6)
-      .map(([key, item]) => {
-        const [string = 0, pitchClass = 0] = key.split(":").map(Number);
-        return `${questionName({ string, pitchClass })} (${item.right}/${item.asked})`;
-      });
+      .map(([name, item]) => `${name} (${item.right}/${item.asked})`);
   return (
     <main class="setup">
       <h1>{sum("asked") > 0 ? t().score(sum("right"), sum("asked")) : t().nothing}</h1>

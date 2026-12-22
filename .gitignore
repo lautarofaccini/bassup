@@ -15,3 +15,6 @@ spikes/out/
 
 # Tauri
 apps/desktop/src-tauri/gen/
+
+# Notes from a book: private, only a reference.
+/catalogo-ejercicios-libro.md
