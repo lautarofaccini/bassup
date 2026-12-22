@@ -1,4 +1,4 @@
-import { exerciseLibrary, tuningLibrary } from "@bassup/content";
+import { tuningLibrary } from "@bassup/content";
 import { type Instrument, type NeckOptions, NOTATIONS, type Tuning } from "@bassup/core";
 import { createEffect } from "solid-js";
 import { createStore } from "solid-js/store";
@@ -15,8 +15,6 @@ const languages = Object.keys(LANGUAGES) as Language[];
 /** Each field falls back alone, so an old or broken value never blocks the app. */
 const schema = v.object({
   tuningId: v.fallback(v.picklist(tuningLibrary.map((t) => t.id)), tuningLibrary[0]?.id ?? ""),
-  /** The last one, to start again with it. */
-  exerciseId: v.fallback(v.picklist(exerciseLibrary.map((e) => e.id)), "one-note"),
   frets: v.fallback(v.picklist(FRETS), 20),
   leftHanded: v.fallback(v.boolean(), false),
   zone: v.fallback(v.picklist(ZONES), 12),

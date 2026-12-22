@@ -221,6 +221,9 @@ importers:
       '@bassup/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@bassup/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       solid-js:
         specifier: 1.9.21
         version: 1.9.21
@@ -275,6 +278,25 @@ importers:
       fast-check:
         specifier: 5.0.1
         version: 5.0.1
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
+
+  packages/db:
+    dependencies:
+      '@bassup/core':
+        specifier: workspace:*
+        version: link:../core
+      '@sqlite.org/sqlite-wasm':
+        specifier: 3.55.0-build1
+        version: 3.55.0-build1
+      kysely:
+        specifier: 0.29.10
+        version: 0.29.10
+      valibot:
+        specifier: 1.6.0
+        version: 1.6.0(typescript@7.1.2)
+    devDependencies:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
@@ -1671,6 +1693,10 @@ packages:
   kleur@4.1.5:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
+
+  kysely@0.29.10:
+    resolution: {integrity: sha512-iA90P/U8gpUd2LNn3rm4Y+aZnOdBkN+AWzHHgBPe8tVNC3BtOvmMY1uYngwFSK/bZ71a9b6EXY8hoEwAt2rgNA==}
+    engines: {node: '>=22.0.0'}
 
   lefthook-android-arm64@2.3.3:
     resolution: {integrity: sha512-fISK31Qj9Tc1x4CeLMRkCqx3CThKE3VpNyPpv28FxOMl7atVmbJsrCNjAKBRt5TBrSVERzB7Vd3TC2iZcskT1A==}
@@ -3327,6 +3353,8 @@ snapshots:
   json5@2.2.3: {}
 
   kleur@4.1.5: {}
+
+  kysely@0.29.10: {}
 
   lefthook-android-arm64@2.3.3:
     optional: true

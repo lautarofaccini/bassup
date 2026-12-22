@@ -1,0 +1,95 @@
+import * as v from "valibot";
+
+const id = v.pipe(v.string(), v.nonEmpty());
+const integer = v.pipe(v.number(), v.integer());
+
+/** Version 1 of each payload. A change of shape adds a version. */
+const payloads = {
+  "profile.created": v.strictObject({ name: v.string() }),
+  "session.started": v.strictObject({
+    exerciseId: id,
+    /** Copied, so later changes of the settings do not alter the past. */
+    instrument: v.strictObject({
+      kind: v.string(),
+      frets: integer,
+      handedness: v.picklist(["left", "right"]),
+    }),
+    /** Open strings from the lowest, spelled: "Eb1". */
+    tuning: v.strictObject({ strings: v.array(id), a4Hz: v.number() }),
+    options: v.strictObject({
+      maxFret: integer,
+      accidentals: v.boolean(),
+      skippedStrings: v.array(integer),
+      skippedNotes: v.array(integer),
+    }),
+    feedback: v.picklist(["immediate", "deferred"]),
+  }),
+  "session.ended": v.strictObject({}),
+  "calibration.recorded": v.strictObject({
+    engine: v.string(),
+    noise: v.number(),
+    playing: v.number(),
+    gate: v.number(),
+  }),
+  "attempt.recorded": v.strictObject({
+    exerciseId: id,
+    itemKey: id,
+    /** Place in the exercise, to go on from there. Null without an order. */
+    step: v.nullable(integer),
+    expected: v.strictObject({
+      string: v.nullable(integer),
+      pitchClass: integer,
+      pattern: v.nullable(v.string()),
+      root: v.nullable(integer),
+    }),
+    /** What sounded, or null after a timeout. */
+    played: v.nullable(v.strictObject({ midi: integer, hz: v.number(), clarity: v.number() })),
+    outcome: v.picklist(["correct", "wrong_octave", "wrong_note", "timeout", "skipped"]),
+    responseMs: v.nullable(integer),
+  }),
+};
+
+export type EventType = keyof typeof payloads;
+export type Payload<T extends EventType> = v.InferOutput<(typeof payloads)[T]>;
+
+export type NewEvent = {
+  [T in EventType]: {
+    readonly id: string;
+    readonly type: T;
+    readonly profileId: string;
+    readonly sessionId: string | null;
+    readonly occurredAt: number;
+    readonly tzOffsetMin: number;
+    readonly payload: Payload<T>;
+  };
+}[EventType];
+
+export const SCHEMA_VERSION = 1;
+
+/** Throws when the payload does not have the shape of its type. */
+export const checkPayload = (type: EventType, payload: unknown) => v.parse(payloads[type], payload);
+
+/** UUIDv7: sorts by creation time. */
+export function newId(now = Date.now()): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0, Math.floor(now / 2 ** 32));
+  view.setUint32(2, now % 2 ** 32);
+  view.setUint8(6, 0x70 | (view.getUint8(6) & 0x0f));
+  view.setUint8(8, 0x80 | (view.getUint8(8) & 0x3f));
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
+
+/** Fills in what every event has. */
+export function createEvent<T extends EventType>(
+  type: T,
+  profileId: string,
+  sessionId: string | null,
+  payload: Payload<T>,
+): NewEvent {
+  const now = Date.now();
+  const tzOffsetMin = -new Date(now).getTimezoneOffset();
+  const event = { id: newId(now), type, profileId, sessionId, occurredAt: now, tzOffsetMin };
+  return { ...event, payload } as NewEvent;
+}

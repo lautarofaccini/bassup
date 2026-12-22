@@ -7,10 +7,12 @@ import {
   type Notation,
   pitchClassName,
   stringNumber,
+  suggestExercise,
   writeName,
 } from "@bassup/core";
 import { createResource, For, type JSX, Show } from "solid-js";
 import { LANGUAGES, type Language } from "./i18n.ts";
+import { history, status } from "./progress.ts";
 import {
   FRETS,
   instrument,
@@ -127,7 +129,11 @@ export function Setup(props: {
       .filter((note) => settings.accidentals || isNatural(note))
       .map((note) => [note, pitchClassName(note, settings.notation)] as const);
   const ready = (exercise: Exercise) => hasSteps(exercise, instrument(), tuning(), neckOptions());
-  const last = () => exerciseLibrary.find(({ id }) => id === settings.exerciseId);
+  const suggested = () => suggestExercise(exerciseLibrary.filter(ready), history(), Date.now());
+  const recent = ({ id }: Exercise) => {
+    const past = history().find(({ exerciseId }) => exerciseId === id);
+    return past && Math.round((100 * past.right) / past.asked);
+  };
   return (
     <main class="setup">
       <h1>Bassup</h1>
@@ -137,16 +143,25 @@ export function Setup(props: {
           {props.error}
         </p>
       </Show>
-      <Show when={last()}>
+      <Show when={status() === "busy"}>
+        <p class="error">{t().busy}</p>
+      </Show>
+      <Show when={status() === "failed"}>
+        <p class="error">{t().notSaved}</p>
+      </Show>
+      <Show when={suggested()}>
         {(exercise) => (
-          <button
-            type="button"
-            class="primary"
-            disabled={!ready(exercise())}
-            onClick={() => props.onPractice(exercise())}
-          >
-            {exercise().name[settings.language]}
-          </button>
+          <section class="suggested">
+            <h2>{t().suggested}</h2>
+            <button
+              type="button"
+              class="primary"
+              disabled={status() === "opening"}
+              onClick={() => props.onPractice(exercise())}
+            >
+              {status() === "opening" ? "\u00a0" : exercise().name[settings.language]}
+            </button>
+          </section>
         )}
       </Show>
       <For each={MODULES}>
@@ -155,15 +170,17 @@ export function Setup(props: {
             <h2>{t().modules[module]}</h2>
             <For each={exerciseLibrary.filter((each) => each.module === module)}>
               {(exercise) => (
-                <Show when={exercise.id !== settings.exerciseId}>
-                  <button
-                    type="button"
-                    disabled={!ready(exercise)}
-                    onClick={() => props.onPractice(exercise)}
-                  >
-                    {exercise.name[settings.language]}
-                  </button>
-                </Show>
+                <button
+                  type="button"
+                  disabled={!ready(exercise)}
+                  onClick={() => props.onPractice(exercise)}
+                >
+                  {exercise.name[settings.language]}
+                  <Show when={recent(exercise) !== undefined}>
+                    {" "}
+                    <small>{recent(exercise)} %</small>
+                  </Show>
+                </button>
               )}
             </For>
           </section>

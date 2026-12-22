@@ -1,3 +1,4 @@
+import type { HeardNote } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
   type Answer,
@@ -6,19 +7,23 @@ import {
   fretsFor,
   hzToMidi,
   type ItemProgress,
+  itemKey,
   judgeStep,
   neckQuestions,
   nextQuestion,
   pitchClassName,
   questionKey,
   recordAnswer,
+  resumeAt,
   type Step,
+  startingProgress,
 } from "@bassup/core";
 import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, stepName, stepTitle } from "./names.ts";
+import { type Past, startSession } from "./progress.ts";
 import { instrument, neckOptions, settings, t, tuning } from "./settings.ts";
 
 const REVEAL_AFTER = 8000;
@@ -51,6 +56,7 @@ export type Progress = ReadonlyMap<string, ItemProgress>;
 export function Practice(props: {
   exercise: Exercise;
   listening: Listening;
+  past: Past;
   onFinish: (progress: Progress) => void;
 }) {
   const { input, loudness } = props.listening;
@@ -60,10 +66,17 @@ export function Practice(props: {
   const questions = neckQuestions(bass, tuned, options);
   const steps = exerciseSteps(props.exercise, bass, tuned, options);
   const progress = new Map<string, ItemProgress>();
+  const session = startSession(props.exercise, props.listening);
+  onCleanup(() => session.end());
   /** Decides what to ask when the order is random. */
-  const weights = new Map<string, ItemProgress>();
+  const weights = new Map(
+    questions.map((each) => {
+      const key = itemKey(props.exercise, tuned, { ...RANDOM, ...each });
+      return [questionKey(each), startingProgress(props.past.skills.get(key), Date.now())];
+    }),
+  );
   const keyOf = ({ string, pitchClass }: Step) => questionKey({ string: string ?? 0, pitchClass });
-  let position = 0;
+  let position = resumeAt(steps, props.past.lastStep);
   let previous: ReturnType<typeof nextQuestion> | null = null;
   function pick(): Step {
     const step = steps[position++ % steps.length];
@@ -86,6 +99,8 @@ export function Practice(props: {
   let recorded = false;
   let heardSomething = false;
   let silent = 0;
+  /** Unanswered in silence: they only count if the player was there. */
+  let unheard: (() => void)[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopWaiting = () => {};
 
@@ -95,9 +110,22 @@ export function Practice(props: {
   }
 
   /** Only the first answer to each question counts. */
-  function record(right: boolean) {
+  function record(answer: Answer | "timeout", note?: HeardNote) {
     if (recorded) return;
     recorded = true;
+    const right = answer === "right";
+    const asked = question();
+    const step = steps.indexOf(asked);
+    const result = {
+      step: step < 0 ? null : step,
+      outcome: answer === "right" ? ("correct" as const) : answer,
+      played: note
+        ? { midi: Math.round(hzToMidi(note.hz, tuned.a4Hz)), hz: note.hz, clarity: note.clarity }
+        : null,
+      responseMs: note ? Math.round((note.attack - shownAt) * 1000) : null,
+    };
+    if (heardSomething) session.attempt(asked, result);
+    else unheard.push(() => session.attempt(asked, result));
     const update = (all: Map<string, ItemProgress>, key: string) =>
       all.set(key, recordAnswer(all.get(key), right));
     update(progress, stepName(question()));
@@ -131,6 +159,7 @@ export function Practice(props: {
 
   function pause() {
     clearTimeout(timer);
+    unheard = [];
     setPhase("paused");
   }
 
@@ -141,7 +170,7 @@ export function Practice(props: {
       pause();
       return;
     }
-    record(false);
+    record("timeout");
     setPhase("revealed");
     later(SKIP_AFTER, askNext);
   }
@@ -154,10 +183,12 @@ export function Practice(props: {
       if (midi === ringing) return;
       heardSomething = true;
       silent = 0;
+      for (const save of unheard) save();
+      unheard = [];
       if (phase() === "paused") return askOnceMuted(question());
       const asked = question();
       const answer = judgeStep(bass, tuned, asked, midi, root);
-      record(answer === "right");
+      record(answer, note);
       if (answer === "right") {
         if (asked.semitones !== null) root ??= midi - asked.semitones;
         ringing = midi;

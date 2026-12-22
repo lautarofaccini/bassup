@@ -9,6 +9,9 @@ const headers = {
 
 export default defineConfig({
   plugins: [solid()],
+  // The database comes with its own WebAssembly, found from its module.
+  worker: { format: "es" },
+  optimizeDeps: { exclude: ["@sqlite.org/sqlite-wasm"] },
   server: { headers },
   preview: { headers },
 });
