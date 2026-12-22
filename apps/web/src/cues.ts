@@ -1,0 +1,74 @@
+/**
+ * Sounds of the app. The microphone hears them too: they are out of the range
+ * of the bass, and what starts while they sound has to be ignored. Measured in
+ * crates/dsp-cli/tests/cues.rs.
+ */
+const CUES = {
+  right: [1568, 2093],
+  wrong: [1319, 1109],
+  pause: [1319, 1319],
+} as const;
+const TONE = 0.07;
+const VOLUME = 0.2;
+/** Until the microphone has heard the end, in seconds. */
+const TAIL = 0.22;
+
+export type Cue = keyof typeof CUES;
+
+export function createCues() {
+  const context = new AudioContext();
+  return {
+    /** Returns for how many seconds to ignore the microphone. */
+    play(cue: Cue): number {
+      CUES[cue].forEach((hz, i) => {
+        const start = context.currentTime + i * TONE;
+        const tone = new OscillatorNode(context, { frequency: hz });
+        const gain = new GainNode(context, { gain: 0 });
+        const fade = Float32Array.from(
+          { length: 33 },
+          (_, step) => VOLUME * Math.sin((Math.PI * step) / 32),
+        );
+        gain.gain.setValueCurveAtTime(fade, start, TONE - 0.001);
+        tone.connect(gain).connect(context.destination);
+        tone.start(start);
+        tone.stop(start + TONE);
+      });
+      return CUES[cue].length * TONE + TAIL;
+    },
+    close: () => void context.close(),
+  };
+}
+
+/** A voice that never tells when it ends does not block the exercise. */
+const LONGEST = 6000;
+
+/** Says it and calls back at the end. Returns how to cancel. */
+export function speak(text: string, language: string, done: () => void): () => void {
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    done();
+  };
+  const timer = setTimeout(finish, LONGEST);
+  const speech = window.speechSynthesis as SpeechSynthesis | undefined;
+  if (!speech) {
+    finish();
+    return () => {};
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  const voices = speech.getVoices().filter((voice) => voice.lang.startsWith(language));
+  // One of the computer, so nothing is sent to a server.
+  const voice = voices.find((each) => each.localService) ?? voices[0];
+  if (voice) utterance.voice = voice;
+  utterance.lang = voice?.lang ?? language;
+  utterance.onend = finish;
+  utterance.onerror = finish;
+  speech.speak(utterance);
+  return () => {
+    finished = true;
+    clearTimeout(timer);
+    speech.cancel();
+  };
+}

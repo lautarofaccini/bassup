@@ -308,6 +308,24 @@ export function Setup(props: {
             onChange={(id) => setSettings("deviceId", id)}
           />
         </Show>
+        <Check
+          label={t().sounds}
+          checked={settings.sounds}
+          onChange={(on) => setSettings("sounds", on)}
+        />
+        <Check
+          label={t().voice}
+          checked={settings.voice}
+          onChange={(on) => setSettings("voice", on)}
+        />
+        <Check
+          label={t().bassControl}
+          checked={settings.bassControl}
+          onChange={(on) => setSettings("bassControl", on)}
+        />
+        <Show when={settings.bassControl}>
+          <small>{t().gestures}</small>
+        </Show>
         <Choice
           label={t().notation}
           value={settings.notation}

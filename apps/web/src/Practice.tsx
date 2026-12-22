@@ -2,9 +2,13 @@ import { type HeardNote, soundWasLost } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
   type Answer,
+  createGestures,
   degreeName,
   exerciseSteps,
   fretsFor,
+  GESTURE_WAIT,
+  type Gesture,
+  gestureOf,
   hzToMidi,
   type ItemProgress,
   isOutOfTune,
@@ -20,10 +24,11 @@ import {
   startingProgress,
 } from "@bassup/core";
 import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { type Cue, createCues, speak } from "./cues.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
-import { noteName, stepName, stepTitle } from "./names.ts";
+import { noteName, spokenStep, stepName, stepTitle } from "./names.ts";
 import { type Past, startSession } from "./progress.ts";
 import { instrument, neckOptions, settings, t, tuning } from "./settings.ts";
 
@@ -35,6 +40,9 @@ const GUIDED_PAUSE_AFTER = 20_000;
 const PRAISE = 700;
 /** Questions in a row without any sound before it waits for the player. */
 const PAUSE_AFTER = 3;
+
+/** Until the room is quiet after the voice, in seconds. */
+const AFTER_VOICE = 0.3;
 
 /** What random notes share. */
 const RANDOM = {
@@ -108,6 +116,28 @@ export function Practice(props: {
   let unheard: (() => void)[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopWaiting = () => {};
+  let stopVoice = () => {};
+  const cues = settings.sounds ? createCues() : null;
+  onCleanup(() => cues?.close());
+  /** While the app sounds, the microphone hears it. */
+  let deaf = { from: 0, to: 0 };
+  const gestures = settings.bassControl ? createGestures(tuned) : null;
+  /** A mistake that may be the start of a gesture. */
+  let doubt: { confirm: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
+
+  function cue(name: Cue) {
+    if (!cues) return;
+    const now = input.now();
+    deaf = { from: now, to: now + cues.play(name) };
+  }
+
+  function settleDoubt(isMistake: boolean) {
+    if (!doubt) return;
+    clearTimeout(doubt.timer);
+    const { confirm } = doubt;
+    doubt = null;
+    if (isMistake) confirm();
+  }
 
   function later(ms: number, action: () => void) {
     clearTimeout(timer);
@@ -115,7 +145,7 @@ export function Practice(props: {
   }
 
   /** Only the first answer to each question counts. */
-  function record(answer: Answer | "timeout", note?: HeardNote) {
+  function record(answer: Answer | "timeout" | "skipped", note?: HeardNote) {
     if (recorded) return;
     recorded = true;
     // The mistake may be of the computer.
@@ -150,6 +180,7 @@ export function Practice(props: {
   }
 
   function ask(next: Step, since: number) {
+    clearTimeout(timer);
     if (next.first) root = null;
     setQuestion(next);
     setMistake(null);
@@ -157,6 +188,15 @@ export function Practice(props: {
     setPhase("asking");
     recorded = next.guided;
     heardSomething = false;
+    if (!settings.voice || !next.first) return begin(next, since);
+    shownAt = Number.POSITIVE_INFINITY;
+    stopVoice = speak(spokenStep(next), settings.language, () =>
+      begin(next, input.now() + AFTER_VOICE),
+    );
+  }
+
+  /** From now on the player can answer. */
+  function begin(next: Step, since: number) {
     shownAt = since;
     reportThen = input.report();
     if (next.guided) later(GUIDED_PAUSE_AFTER, pause);
@@ -171,6 +211,20 @@ export function Practice(props: {
     setPhase("paused");
   }
 
+  function obey(gesture: Gesture) {
+    if (gesture === "pause") {
+      pause();
+      cue("pause");
+      // More plucks of the same order do not resume.
+      shownAt = input.now() + 0.5;
+      return;
+    }
+    heardSomething = true;
+    record("skipped");
+    cue("pause");
+    askNext();
+  }
+
   function reveal() {
     silent = heardSomething ? 0 : silent + 1;
     if (silent >= PAUSE_AFTER) {
@@ -178,6 +232,7 @@ export function Practice(props: {
       pause();
       return;
     }
+    settleDoubt(true);
     record("timeout");
     setPhase("revealed");
     later(SKIP_AFTER, askNext);
@@ -187,8 +242,15 @@ export function Practice(props: {
     input.onNote((note) => {
       // The string may still be ringing from the previous answer.
       if (note.attack <= shownAt || phase() === "right") return;
+      if (note.attack >= deaf.from && note.attack <= deaf.to) return;
       const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
+      const gesture = phase() === "paused" ? null : gestures?.(midi, note.attack);
+      if (gesture) {
+        settleDoubt(false);
+        return obey(gesture);
+      }
       if (midi === ringing) return;
+      if (doubt && gestureOf(tuned, midi) === null) settleDoubt(true);
       heardSomething = true;
       silent = 0;
       for (const save of unheard) save();
@@ -196,8 +258,9 @@ export function Practice(props: {
       if (phase() === "paused") return askOnceMuted(question());
       const asked = question();
       const answer = judgeStep(bass, tuned, asked, midi, root);
-      record(answer, note);
       if (answer === "right") {
+        settleDoubt(true);
+        record(answer, note);
         if (asked.semitones !== null) root ??= midi - asked.semitones;
         ringing = midi;
         const latest = offsets.get(asked.string) ?? [];
@@ -207,15 +270,26 @@ export function Practice(props: {
         if (!asked.last) return ask(pick(), note.attack);
         setMistake(null);
         setPhase("right");
+        cue("right");
         later(PRAISE, () => {
           setMuting(true);
           askNext();
         });
-      } else setMistake({ answer, midi });
+      } else {
+        setMistake({ answer, midi });
+        const confirm = () => {
+          record(answer, note);
+          cue("wrong");
+        };
+        if (!gestures || gestureOf(tuned, midi) === null) confirm();
+        else doubt ??= { confirm, timer: setTimeout(() => settleDoubt(true), 1000 * GESTURE_WAIT) };
+      }
     }),
   );
   onCleanup(() => {
+    settleDoubt(true);
     clearTimeout(timer);
+    stopVoice();
     stopWaiting();
   });
   ask(question(), input.now());

@@ -27,6 +27,24 @@ export function stepTitle({ string, pattern, root }: Step): string {
   return string === null ? "" : stringName(string);
 }
 
+/** "Do sostenido": how a voice has to say it. */
+function spokenNote(pitchClass: number): string {
+  const [name = ""] = pitchClassName(
+    pitchClass,
+    settings.notation === "american" ? "american" : "latin",
+  ).split("/");
+  return name.replace("#", ` ${t().sharp}`);
+}
+
+/** What the voice says when a series starts. */
+export function spokenStep({ string, pitchClass, pattern, root }: Step): string {
+  if (pattern !== null && root !== null) {
+    return t().from(patternName(pattern)?.[settings.language] ?? "", spokenNote(root));
+  }
+  const note = spokenNote(pitchClass);
+  return string === null ? note : `${t().spokenString(stringNumber(tuning(), string))}, ${note}`;
+}
+
 /** Groups the answers in the summary. */
 export function stepName({ string, pitchClass, pattern, semitones }: Step): string {
   if (pattern !== null) {

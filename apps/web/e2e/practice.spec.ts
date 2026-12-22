@@ -124,6 +124,44 @@ test("practice shows the answer and then waits when nobody plays", async ({ base
   });
 });
 
+test("pauses and skips from the bass", async ({ baseURL }, info) => {
+  test.setTimeout(60_000);
+  const wav = info.outputPath("gestures.wav");
+  const three = (at: number, midi: number) =>
+    [0, 0.25, 0.5].map((later) => ({ at: at + later, midi, length: 0.24 }));
+  writeBass(wav, [...CALIBRATION, ...three(9, 28), { at: 12, midi: 33 }, ...three(16, 43)], 60);
+  await open(wav, baseURL, async (page) => {
+    await page.getByRole("button", { name: "Notas al azar" }).click();
+    await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("0 de 0 a la primera")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "C (Do)" })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole("heading", { name: "D (Re)" })).toBeVisible({ timeout: 6000 });
+    await expect(page.getByText("0 de 1 a la primera")).toBeVisible();
+  });
+});
+
+test("says the question and then listens", async ({ baseURL }, info) => {
+  test.setTimeout(60_000);
+  const wav = info.outputPath("voice.wav");
+  writeBass(wav, [...CALIBRATION, { at: 11, midi: 36 }], 60);
+  await open(wav, baseURL, async (page) => {
+    await page.evaluate(() => {
+      const said: string[] = [];
+      Object.assign(window, { said });
+      speechSynthesis.speak = (utterance) => {
+        said.push(utterance.text);
+        setTimeout(() => utterance.dispatchEvent(new Event("end")), 800);
+      };
+    });
+    await page.getByLabel("Decir las consignas en voz alta").check();
+    await page.getByRole("button", { name: "Una nota por todo el mástil" }).click();
+    await expect(page.getByText("¡Bien!")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible({ timeout: 6000 });
+    const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
+    expect(said).toEqual(["cuarta cuerda, Do", "tercera cuerda, Do"]);
+  });
+});
+
 test("the tuner goes from string to string", async ({ baseURL }, info) => {
   const wav = info.outputPath("tuner.wav");
   writeBass(
