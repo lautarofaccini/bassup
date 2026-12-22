@@ -1,0 +1,202 @@
+{
+  "synthetic / long / Direct": {
+    "played": 152,
+    "right": 152,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 0,
+    "extra": 0,
+    "confirmMs": 70.7,
+    "attackMs": 0.1
+  },
+  "synthetic / long / NoFundamental": {
+    "played": 152,
+    "right": 152,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 0,
+    "extra": 0,
+    "confirmMs": 70.7,
+    "attackMs": 0.1
+  },
+  "synthetic / long / SmallMic": {
+    "played": 152,
+    "right": 152,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 0,
+    "extra": 0,
+    "confirmMs": 76.0,
+    "attackMs": 0.2
+  },
+  "synthetic / long / TinyMic": {
+    "played": 152,
+    "right": 152,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 0,
+    "extra": 0,
+    "confirmMs": 76.0,
+    "attackMs": 0.1
+  },
+  "synthetic / melody / Direct": {
+    "played": 1600,
+    "right": 1599,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 1,
+    "extra": 1,
+    "confirmMs": 59.9,
+    "attackMs": 2.1
+  },
+  "synthetic / melody / NoFundamental": {
+    "played": 1600,
+    "right": 1597,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 3,
+    "extra": 3,
+    "confirmMs": 59.9,
+    "attackMs": 2.0
+  },
+  "synthetic / melody / SmallMic": {
+    "played": 1600,
+    "right": 1599,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 1,
+    "extra": 1,
+    "confirmMs": 60.0,
+    "attackMs": 1.9
+  },
+  "synthetic / melody / TinyMic": {
+    "played": 1600,
+    "right": 1598,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 2,
+    "extra": 2,
+    "confirmMs": 59.9,
+    "attackMs": 1.5
+  },
+  "synthetic / repeated C drop / Direct": {
+    "played": 1216,
+    "right": 1215,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 1,
+    "extra": 0,
+    "confirmMs": 71.7,
+    "attackMs": 3.2
+  },
+  "synthetic / repeated C drop / NoFundamental": {
+    "played": 1216,
+    "right": 1216,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 0,
+    "extra": 0,
+    "confirmMs": 71.5,
+    "attackMs": 3.1
+  },
+  "synthetic / repeated C drop / SmallMic": {
+    "played": 1216,
+    "right": 1216,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 0,
+    "extra": 0,
+    "confirmMs": 72.9,
+    "attackMs": 2.9
+  },
+  "synthetic / repeated C drop / TinyMic": {
+    "played": 1216,
+    "right": 1216,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 0,
+    "extra": 0,
+    "confirmMs": 76.0,
+    "attackMs": 2.8
+  },
+  "synthetic / repeated E / Direct": {
+    "played": 1152,
+    "right": 1148,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 4,
+    "extra": 2,
+    "confirmMs": 55.7,
+    "attackMs": 2.3
+  },
+  "synthetic / repeated E / NoFundamental": {
+    "played": 1152,
+    "right": 1150,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 2,
+    "extra": 2,
+    "confirmMs": 55.7,
+    "attackMs": 2.1
+  },
+  "synthetic / repeated E / SmallMic": {
+    "played": 1152,
+    "right": 1150,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 2,
+    "extra": 2,
+    "confirmMs": 56.9,
+    "attackMs": 2.1
+  },
+  "synthetic / repeated E / TinyMic": {
+    "played": 1152,
+    "right": 1150,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 2,
+    "extra": 2,
+    "confirmMs": 56.9,
+    "attackMs": 1.9
+  },
+  "synthetic / repeated softer / Direct": {
+    "played": 1216,
+    "right": 1058,
+    "octave": 0,
+    "wrong": 2,
+    "missed": 156,
+    "extra": 0,
+    "confirmMs": 72.9,
+    "attackMs": 3.4
+  },
+  "synthetic / repeated softer / NoFundamental": {
+    "played": 1216,
+    "right": 1158,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 58,
+    "extra": 0,
+    "confirmMs": 71.7,
+    "attackMs": 3.1
+  },
+  "synthetic / repeated softer / SmallMic": {
+    "played": 1216,
+    "right": 1165,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 51,
+    "extra": 0,
+    "confirmMs": 73.1,
+    "attackMs": 3.2
+  },
+  "synthetic / repeated softer / TinyMic": {
+    "played": 1216,
+    "right": 1193,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 23,
+    "extra": 0,
+    "confirmMs": 76.6,
+    "attackMs": 2.9
+  }
+}

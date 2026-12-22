@@ -1,8 +1,6 @@
 //! Plucked string synthesizer, deterministic. It is not a recording: real
 //! accuracy is measured with fixtures.
 
-#![allow(dead_code, reason = "each test file uses a part of it")]
-
 use std::f32::consts::TAU;
 
 pub const RATE: f32 = 48_000.0;
