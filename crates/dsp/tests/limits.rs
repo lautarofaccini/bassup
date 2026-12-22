@@ -1,11 +1,9 @@
 //! Behavior outside of clean notes.
 
-mod synth;
-
 use bassup_dsp::{BLOCK, Pitch, PitchDetector, Stream};
+use bassup_dsp_cli::synth::{Pluck, RATE, Source, noise, pluck};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use synth::{Pluck, RATE, Source, noise, pluck};
 
 thread_local!(static ALLOCATIONS: Cell<u32> = const { Cell::new(0) });
 

@@ -4,16 +4,17 @@ App web para practicar bajo sin tocar la pantalla. La consigna completa está en
 
 ## Comandos
 
-| Comando                           | Qué hace                                                       |
-| --------------------------------- | -------------------------------------------------------------- |
-| `pnpm install`                    | Dependencias y hooks de git                                    |
-| `pnpm dev`                        | Servidor de desarrollo                                         |
-| `pnpm check`                      | Todo lo que corre CI: lint, tipos, tests, builds, tamaño y e2e |
-| `pnpm fix`                        | Corrige lint y formato (TS y Rust)                             |
-| `pnpm --filter @bassup/core test` | Tests de un solo paquete                                       |
-| `cargo test -p bassup-dsp`        | Tests del DSP                                                  |
-| `pnpm build:wasm`                 | Compila el DSP a WebAssembly                                   |
-| `pnpm e2e`                        | Playwright (la primera vez: `pnpm e2e:install`)                |
+| Comando                           | Qué hace                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| `pnpm install`                    | Dependencias y hooks de git                                              |
+| `pnpm dev`                        | Servidor de desarrollo                                                   |
+| `pnpm check`                      | Todo lo que corre CI: lint, tipos, tests, builds, tamaño y e2e           |
+| `pnpm fix`                        | Corrige lint y formato (TS y Rust)                                       |
+| `pnpm --filter @bassup/core test` | Tests de un solo paquete                                                 |
+| `cargo test -p bassup-dsp`        | Tests del DSP                                                            |
+| `pnpm accuracy`                   | Precisión del detector contra la línea de base (`--update` la reescribe) |
+| `pnpm build:wasm`                 | Compila el DSP a WebAssembly                                             |
+| `pnpm e2e`                        | Playwright (la primera vez: `pnpm e2e:install`)                          |
 
 Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y tests si hay cambios. Cada PR publica una preview en Cloudflare Pages; `main` publica producción.
 
@@ -21,11 +22,13 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 
 - `apps/web`: interfaz SolidJS.
 - `crates/dsp`: detección en Rust, nativa y WASM.
+- `crates/dsp-cli`: mide la precisión y analiza grabaciones.
+- `fixtures`: grabaciones etiquetadas.
 - `packages/core`: lógica musical en TypeScript puro.
 - `packages/content`: afinaciones (y después ejercicios) como JSON validado con Valibot.
 - `docs/adr`: decisiones de arquitectura.
 
-Se crean cuando empieza su tarea: `crates/dsp-cli`, `packages/audio`, `packages/db`, `packages/vision` (Fase 4), `fixtures/`, `spikes/`.
+Se crean cuando empieza su tarea: `packages/audio`, `packages/db`, `packages/vision` (Fase 4).
 
 ## Reglas
 

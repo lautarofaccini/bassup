@@ -1,0 +1,22 @@
+# Grabaciones etiquetadas
+
+Cada `nombre.wav` va con un `nombre.json`. `pnpm accuracy` las mide todas y compara el resultado con `crates/dsp-cli/baseline.json`.
+
+El repo es público: acá solo van grabaciones que su autor haya aprobado publicar.
+
+```json
+{
+  "schema": 1,
+  "input": "mic",
+  "tuning": ["E1", "A1", "D2", "G2"],
+  "a4Hz": 440,
+  "frets": 20,
+  "notes": [{ "string": 0, "fret": 3, "attack": 0.52 }]
+}
+```
+
+- `input`: por dónde entró el sonido. Cada tipo se informa por separado.
+- `tuning`: cuerdas al aire, de la más grave a la más aguda.
+- `string`: 0 es la cuerda más grave.
+- `attack`: segundos desde el inicio. Se puede omitir si la grabación tiene una sola nota.
+- Si el WAV tiene varios canales, se usa el primero.

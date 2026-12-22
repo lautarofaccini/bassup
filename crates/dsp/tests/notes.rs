@@ -1,9 +1,8 @@
 //! One note per pluck: repeated notes, silence, noise and timing.
 
-mod synth;
-
-use bassup_dsp::{BLOCK, Stream};
-use synth::{Pluck, RATE, Source, hz_to_midi, midi_to_hz, noise, pluck};
+use bassup_dsp_cli::phrase::{Phrase, Touch, play};
+use bassup_dsp_cli::score::{Score, listen, p95};
+use bassup_dsp_cli::synth::{RATE, Source, noise};
 
 const SOURCES: [Source; 4] = [
     Source::Direct,
@@ -11,133 +10,6 @@ const SOURCES: [Source; 4] = [
     Source::TinyMic,
     Source::NoFundamental,
 ];
-
-struct Played {
-    at: usize,
-    midi: i32,
-}
-
-/// How the string gets from one note to the next.
-#[derive(Clone, Copy, Debug)]
-enum Touch {
-    /// A finger rests on the string 30 ms before the next pluck.
-    Muted,
-    /// It rings until the next pluck, which lasts 3 ms.
-    Ringing,
-}
-
-struct Phrase {
-    source: Source,
-    touch: Touch,
-    snr_db: f32,
-    gap: f32,
-    softer: bool,
-}
-
-/// Half a second of silence, then one pluck every `gap` seconds.
-fn play(midis: &[i32], p: &Phrase) -> (Vec<f32>, Vec<Played>) {
-    let step = (p.gap * RATE) as usize;
-    let start = RATE as usize / 2;
-    let mut hiss = noise(midis.len() as u32 + midis[0] as u32);
-    let level = 0.1 * 3f32.sqrt() * 10f32.powf(-p.snr_db / 20.0);
-    let mut out: Vec<f32> = (0..start + midis.len() * step + start)
-        .map(|_| level * hiss())
-        .collect();
-    let mut played = Vec::new();
-    for (i, &midi) in midis.iter().enumerate() {
-        // Not aligned with the blocks, like a real pluck.
-        let at = start + i * step + (i * 37) % BLOCK;
-        let (fade, early) = match p.touch {
-            Touch::Muted => (480, 1440),
-            Touch::Ringing => (144, 0),
-        };
-        let position = [0.09, 0.21, 0.37][i % 3];
-        let hz = midi_to_hz(midi as f32);
-        let sound = pluck(
-            Pluck {
-                hz,
-                source: p.source,
-                position,
-                snr_db: 100.0,
-            },
-            p.gap + 0.01,
-        );
-        let gain = if p.softer && i % 2 == 1 { 0.5 } else { 1.0 };
-        let end = step - early;
-        for (j, x) in sound.iter().take(end + fade).enumerate() {
-            let fading = 1.0 - j.saturating_sub(end) as f32 / fade as f32;
-            out[at + j] += gain * fading * x;
-        }
-        played.push(Played { at, midi });
-    }
-    (out, played)
-}
-
-#[derive(Default, Debug)]
-struct Score {
-    played: usize,
-    right: usize,
-    octave: usize,
-    wrong: usize,
-    missed: usize,
-    extra: usize,
-    confirm_ms: Vec<f32>,
-    attack_error_ms: Vec<f32>,
-}
-
-fn listen(sound: &[f32], low: i32, high: i32) -> Vec<(u64, f32, u64)> {
-    let mut stream = Stream::new(
-        RATE,
-        midi_to_hz(low as f32 - 1.0),
-        midi_to_hz(high as f32 + 1.0),
-    );
-    let mut notes = Vec::new();
-    for block in sound.as_chunks::<BLOCK>().0 {
-        stream.input().copy_from_slice(block);
-        stream.push();
-        if let Some(note) = stream.note() {
-            notes.push((note.attack, note.hz, stream.time()));
-        }
-    }
-    notes
-}
-
-fn judge(score: &mut Score, played: &[Played], heard: &[(u64, f32, u64)]) {
-    let mut used = 0;
-    for (i, note) in played.iter().enumerate() {
-        score.played += 1;
-        let from = note.at.saturating_sub(480) as u64;
-        let to = played
-            .get(i + 1)
-            .map_or(u64::MAX, |next| next.at as u64 - 480);
-        let mut found = heard
-            .iter()
-            .filter(|(attack, ..)| (from..to).contains(attack));
-        let Some((attack, hz, confirmed)) = found.next() else {
-            score.missed += 1;
-            continue;
-        };
-        used += 1;
-        match hz_to_midi(*hz).round() as i32 - note.midi {
-            0 => score.right += 1,
-            off if off % 12 == 0 => score.octave += 1,
-            _ => score.wrong += 1,
-        }
-        let ms = |samples: f32| samples / RATE * 1000.0;
-        score
-            .confirm_ms
-            .push(ms(*confirmed as f32 - note.at as f32));
-        score
-            .attack_error_ms
-            .push(ms((*attack as f32 - note.at as f32).abs()));
-    }
-    score.extra += heard.len() - used;
-}
-
-fn p95(values: &mut [f32]) -> f32 {
-    values.sort_by(f32::total_cmp);
-    values.get(values.len() * 95 / 100).copied().unwrap_or(0.0)
-}
 
 /// Plays the melody from every note, with every kind of source and touch.
 /// Returns the worst share of notes that were not heard right, in percent.
@@ -155,7 +27,7 @@ fn check(
                     let mut score = Score::default();
                     for midi in low..=high {
                         let (sound, played) = play(&melody(midi), &Phrase { source, ..*p });
-                        judge(&mut score, &played, &listen(&sound, low, high));
+                        score.judge(&played, &listen(&sound, RATE, low, high, 440.0), RATE);
                     }
                     (source, score)
                 })
@@ -163,8 +35,8 @@ fn check(
             .map(|thread| thread.join().unwrap())
     });
     let mut worst = 0.0f32;
-    for (source, mut s) in scores {
-        let (confirm, attack) = (p95(&mut s.confirm_ms), p95(&mut s.attack_error_ms));
+    for (source, s) in scores {
+        let (confirm, attack) = (p95(&s.confirm_ms).unwrap(), p95(&s.attack_ms).unwrap());
         println!(
             "{name} {low}..{high} {source:?} {:?} {} dB: {} played, {} right, {} octave, {} wrong, {} missed, {} extra, confirm {confirm:.0} ms, attack {attack:.1} ms",
             p.touch, p.snr_db, s.played, s.right, s.octave, s.wrong, s.missed, s.extra,
@@ -266,9 +138,9 @@ fn long_notes_count_once() {
 fn noise_and_hum_are_not_notes() {
     let mut hiss = noise(3);
     let sound: Vec<f32> = (0..RATE as usize * 60).map(|_| 0.05 * hiss()).collect();
-    assert_eq!(listen(&sound, 22, 59), []);
+    assert_eq!(listen(&sound, RATE, 22, 59, 440.0), []);
     // Mains hum below the gate, as calibration leaves it.
     let hum = |i: usize| 0.004 * (std::f32::consts::TAU * 50.0 * i as f32 / RATE).sin();
     let sound: Vec<f32> = (0..RATE as usize * 60).map(hum).collect();
-    assert_eq!(listen(&sound, 22, 59), []);
+    assert_eq!(listen(&sound, RATE, 22, 59, 440.0), []);
 }

@@ -9,3 +9,6 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 realfft = "=3.5.1"
+
+[dev-dependencies]
+bassup-dsp-cli = { path = "../dsp-cli" }

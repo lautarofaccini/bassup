@@ -1,0 +1,15 @@
+[package]
+name = "bassup-dsp-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "bassup-dsp"
+path = "src/main.rs"
+
+[dependencies]
+bassup-dsp = { path = "../dsp" }
+hound = "=3.5.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"

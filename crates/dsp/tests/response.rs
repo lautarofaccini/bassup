@@ -1,9 +1,7 @@
 //! How long the detector takes to settle on a new note (ADR 0004).
 
-mod synth;
-
 use bassup_dsp::{BLOCK, Stream};
-use synth::{Pluck, RATE, Source, hz_to_midi, midi_to_hz, noise, pluck};
+use bassup_dsp_cli::synth::{Pluck, RATE, Source, hz_to_midi, midi_to_hz, noise, pluck};
 
 /// Equal estimates in a row that count as settled.
 const STABLE: u32 = 3;

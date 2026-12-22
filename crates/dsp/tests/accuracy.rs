@@ -1,9 +1,7 @@
 //! Spike 4 of ADR 0001, kept as a regression test.
 
-mod synth;
-
 use bassup_dsp::{BLOCK, Stream};
-use synth::{Pluck, RATE, Source, hz_to_midi, midi_to_hz, pluck};
+use bassup_dsp_cli::synth::{Pluck, RATE, Source, hz_to_midi, midi_to_hz, pluck};
 
 const SOURCES: [Source; 4] = [
     Source::Direct,
