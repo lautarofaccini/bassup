@@ -14,6 +14,10 @@ async function open(wav: string, baseURL: string | undefined, run: (page: Page) 
       ],
     });
     const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+    // Always asks the first questions, C and D on the E string: both are played.
+    await page.addInitScript(() => {
+      Math.random = () => 0;
+    });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
@@ -51,7 +55,7 @@ test("the amp test hears the first positions", async ({ baseURL }, info) => {
 test("practice accepts the right note and corrects the wrong ones", async ({ baseURL }, info) => {
   test.setTimeout(90_000);
   const wav = info.outputPath("scale.wav");
-  // Every natural note from E1 to G2: sooner or later, the one that is asked.
+  // Every natural note from E1 to G2.
   const naturals = [28, 29, 31, 33, 35, 36, 38, 40, 41, 43];
   const notes = naturals.map((midi, i) => ({ at: 4 + i, midi }));
   writeBass(wav, notes, 14);
