@@ -188,6 +188,9 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
     await expect(page.getByText("65 bpm")).toBeVisible();
     await page.getByRole("button", { name: "Terminar" }).click();
     await expect(page.getByText("1 de 1 series limpias")).toBeVisible();
+    await page.getByRole("button", { name: "Volver" }).click();
+    await page.getByRole("button", { name: "Tu progreso" }).click();
+    await expect(page.getByText("Pulso en una nota: 60 bpm")).toBeVisible();
   });
 });
 

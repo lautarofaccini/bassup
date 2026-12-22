@@ -133,7 +133,7 @@ export function Tempo(props: {
   }
 
   function judge(run: TempoResult, bpm: number) {
-    if (played.length === 0) {
+    if (run.right === 0 && run.extra === 0) {
       silent++;
       return silent >= SILENT_RUNS ? pause() : prepare();
     }
@@ -197,6 +197,10 @@ export function Tempo(props: {
   prepare();
 
   const now = () => (phase() === "run" ? current() : 0);
+  const title = () => {
+    const step = series()[now()];
+    return step ? stepTitle(step) : "";
+  };
   const mark = (i: number) => {
     const note = result()?.notes[i];
     if (!note) return { active: phase() === "run" && i === current() };
@@ -239,7 +243,7 @@ export function Tempo(props: {
         </button>
       </header>
       <section class="prompt" aria-live="off">
-        <p class="string-name">{series()[0] && stepTitle(series()[0] as (typeof all)[0][0])}</p>
+        <p class="string-name">{title()}</p>
         <h1>{heading()}</h1>
         <p class="feedback">{feedback()}</p>
         <ol class="series">

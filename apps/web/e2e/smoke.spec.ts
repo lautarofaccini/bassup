@@ -15,6 +15,6 @@ test("works without internet after the first visit", async ({ page, context }) =
   await page
     .getByRole("button", { name: /^(Your progress|Tu progreso)$/ })
     .click({ timeout: 15_000 });
-  await expect(page.getByLabel(/^(Profile|Perfil)$/)).toBeVisible();
+  await expect(page.getByText(/^(No practice this week|Todavía no practicaste)/)).toBeVisible();
   expect(await page.evaluate(() => window.crossOriginIsolated)).toBe(true);
 });

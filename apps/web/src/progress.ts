@@ -95,6 +95,8 @@ export async function deleteProfile() {
 
 export const overview = (): Promise<Overview> => store.overview(settings.profileId);
 
+export const tempos = (profileId: string) => store.tempos(profileId);
+
 /** The progress of this profile, to open it on another device. */
 export async function exportProgress(): Promise<Blob> {
   const backup = await store.exportProfile(settings.profileId);
