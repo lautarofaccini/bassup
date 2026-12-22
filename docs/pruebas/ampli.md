@@ -1,0 +1,24 @@
+# Prueba con ampli
+
+Sirve para saber si la app detecta bien un bajo real por micrófono. Se hace una vez en la PC y otra en el celular.
+
+## Antes
+
+1. Afinar el bajo.
+2. Poner el ampli limpio, sin distorsión ni efectos, a volumen de práctica.
+3. Dejar el equipo a menos de un metro del parlante. En el celular, con el micrófono de abajo apuntando al ampli.
+4. Sin auriculares ni Bluetooth.
+
+## Prueba
+
+1. Abrir <https://bassup.pages.dev> y elegir la afinación.
+2. Tocar **Prueba con ampli** y aceptar el micrófono.
+3. Hacer silencio 2 segundos.
+4. Tocar cada posición una vez, dejarla sonar y apagar la cuerda cuando lo pida.
+5. Tocar **Copiar resultado**.
+
+## Qué devolver
+
+- El resultado copiado, aclarando si es de la PC o del celular.
+- Si se tocó mal alguna nota, cuál.
+- Si alguna falló, la grabación: **Bajar grabación** y guardarla en `grabaciones/`, que git ignora.

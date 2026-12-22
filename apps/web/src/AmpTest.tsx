@@ -1,0 +1,206 @@
+import { encodeWav, type HeardNote } from "@bassup/audio";
+import { hzToMidi } from "@bassup/core";
+import { createSignal, For, onCleanup, Show } from "solid-js";
+import { Level } from "./Level.tsx";
+import type { Listening } from "./listen.ts";
+import { Neck } from "./Neck.tsx";
+import { noteName, stringName } from "./names.ts";
+import { settings, t, tuning } from "./settings.ts";
+
+/** Longest test: every position missed, plus the initial silence. */
+export const TEST_SECONDS = 300;
+const FRETS = [0, 3, 5, 7, 12];
+const GIVE_UP = 8000;
+/** The note rings first, so the recording has all of it. */
+const REST = 1800;
+
+interface Heard {
+  midi: number;
+  clarity: number;
+  level: number;
+  /** Seconds since the test asked for the note. */
+  attack: number;
+  confirmMs: number;
+}
+
+interface Step {
+  string: number;
+  fret: number;
+  expected: number;
+  /** Seconds from the start of the recording. */
+  askedAt: number;
+  heard: Heard | null;
+  /** Notes detected while the strings should be still or ringing. */
+  extra: Heard[];
+}
+
+export interface TestResult {
+  readonly json: string;
+  readonly steps: readonly Step[];
+  readonly wav: Blob | null;
+}
+
+const round = (value: number, digits: number) => Number(value.toFixed(digits));
+const isRight = ({ heard, expected }: Step) =>
+  heard !== null && Math.round(heard.midi) === expected;
+
+export function AmpTest(props: { listening: Listening; onFinish: (result: TestResult) => void }) {
+  const { input, noise } = props.listening;
+  const tuned = tuning();
+  const steps: Step[] = tuned.strings.flatMap((open, string) =>
+    FRETS.map((fret) => ({
+      string,
+      fret,
+      expected: open.midi + fret,
+      askedAt: 0,
+      heard: null,
+      extra: [],
+    })),
+  );
+  const [index, setIndex] = createSignal(0);
+  const [resting, setResting] = createSignal(false);
+  const step = () => steps[index()] as Step;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function ask(at: number) {
+    if (at >= steps.length) return finish(steps.length);
+    setIndex(at);
+    setResting(false);
+    step().askedAt = round(input.now(), 3);
+    timer = setTimeout(rest, GIVE_UP);
+  }
+
+  function rest() {
+    clearTimeout(timer);
+    setResting(true);
+    timer = setTimeout(() => ask(index() + 1), REST);
+  }
+
+  function describe(note: HeardNote): Heard {
+    return {
+      midi: round(hzToMidi(note.hz, tuned.a4Hz), 2),
+      clarity: round(note.clarity, 2),
+      level: round(note.level, 4),
+      attack: round(note.attack - step().askedAt, 2),
+      confirmMs: Math.round(1000 * (note.confirmed - note.attack)),
+    };
+  }
+
+  function finish(done: number) {
+    clearTimeout(timer);
+    const asked = steps.slice(0, done);
+    const recording = input.recording();
+    const result = {
+      test: "amp",
+      schema: 1,
+      right: `${asked.filter(isRight).length}/${asked.length}`,
+      extra: asked.reduce((sum, each) => sum + each.extra.length, 0),
+      tuning: settings.tuningId,
+      noise: round(noise.noise, 5),
+      gate: round(noise.gate, 5),
+      ...input.report(),
+      userAgent: navigator.userAgent,
+      steps: asked,
+    };
+    props.onFinish({
+      // One step per line: short enough to paste in a chat.
+      json: JSON.stringify(result, null, 1)
+        .replace(/\n {3,}/g, " ")
+        .replace(/\n {2}\}/g, " }"),
+      steps: asked,
+      wav: recording
+        ? new Blob([encodeWav(recording.samples, recording.sampleRate)], { type: "audio/wav" })
+        : null,
+    });
+  }
+
+  onCleanup(
+    input.onNote((note) => {
+      if (resting() || note.attack < step().askedAt) step().extra.push(describe(note));
+      else {
+        step().heard = describe(note);
+        rest();
+      }
+    }),
+  );
+  onCleanup(() => clearTimeout(timer));
+  ask(0);
+
+  return (
+    <main class="stage" classList={{ resting: resting() }}>
+      <header>
+        <span>{t().step(index() + 1, steps.length)}</span>
+        <button type="button" onClick={() => finish(index() + (step().heard ? 1 : 0))}>
+          {t().stop}
+        </button>
+      </header>
+      <section class="prompt" aria-live="polite">
+        <p class="string-name">{stringName(step().string)}</p>
+        <h1>{t().fret(step().fret)}</h1>
+        <p class="feedback">{resting() ? t().mute : t().play}</p>
+        <Neck string={step().string} frets={[step().fret]} />
+      </section>
+      <footer>
+        <Show when={noise.loud}>
+          <p class="error">{t().loud}</p>
+        </Show>
+        <Level input={input} gate={noise.gate} />
+      </footer>
+    </main>
+  );
+}
+
+export function TestSummary(props: {
+  result: TestResult;
+  onAgain: () => void;
+  onBack: () => void;
+}) {
+  const [copied, setCopied] = createSignal(false);
+  const failed = () => props.result.steps.filter((step) => !isRight(step));
+  const wavUrl = props.result.wav && URL.createObjectURL(props.result.wav);
+  onCleanup(() => wavUrl && URL.revokeObjectURL(wavUrl));
+  return (
+    <main class="setup">
+      <h1>{t().testDone}</h1>
+      <p>{t().detected(props.result.steps.length - failed().length, props.result.steps.length)}</p>
+      <ul>
+        <For each={failed()}>
+          {(step) => (
+            <li>
+              {stringName(step.string)}, {t().fret(step.fret)}. {t().heard}:{" "}
+              {step.heard ? noteName(Math.round(step.heard.midi)) : t().nothingHeard}
+            </li>
+          )}
+        </For>
+      </ul>
+      <p>{t().testShare}</p>
+      <div class="actions">
+        <button
+          type="button"
+          class="primary"
+          onClick={async () => {
+            await navigator.clipboard.writeText(props.result.json);
+            setCopied(true);
+          }}
+        >
+          {copied() ? t().copied : t().copy}
+        </button>
+        <Show when={wavUrl}>
+          {(url) => (
+            <a class="button" href={url()} download={`bassup-${settings.tuningId}.wav`}>
+              {t().download}
+            </a>
+          )}
+        </Show>
+        <button type="button" onClick={() => props.onAgain()}>
+          {t().again}
+        </button>
+        <button type="button" onClick={() => props.onBack()}>
+          {t().back}
+        </button>
+        <small>{t().testPrivate}</small>
+      </div>
+      <pre>{props.result.json}</pre>
+    </main>
+  );
+}
