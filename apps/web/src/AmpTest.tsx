@@ -1,11 +1,11 @@
 import { encodeWav, type HeardNote } from "@bassup/audio";
-import { hzToMidi } from "@bassup/core";
+import { formatNote, hzToMidi } from "@bassup/core";
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, stringName } from "./names.ts";
-import { settings, t, tuning } from "./settings.ts";
+import { instrument, settings, t, tuning } from "./settings.ts";
 
 /** Longest recording. A test at an easy pace takes about half. */
 export const TEST_SECONDS = 300;
@@ -40,6 +40,8 @@ export interface TestResult {
   readonly json: string;
   readonly steps: readonly Step[];
   readonly wav: Blob | null;
+  /** To measure the detector with the recording: see fixtures/README.md. */
+  readonly labels: string;
 }
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
@@ -126,6 +128,24 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
         .replace(/\n {3,}/g, " ")
         .replace(/\n {2}\}/g, " }"),
       steps: asked,
+      labels: JSON.stringify(
+        {
+          schema: 1,
+          input: "mic",
+          tuning: tuned.strings.map(formatNote),
+          a4Hz: tuned.a4Hz,
+          frets: instrument().frets,
+          gate: loudness.gate,
+          // Without the moment of a note that was not heard: it has to be added by hand.
+          notes: asked.map(({ string, fret, askedAt, heard }) => ({
+            string,
+            fret,
+            ...(heard && { attack: round(askedAt + heard.attack, 2) }),
+          })),
+        },
+        null,
+        2,
+      ),
       wav: recording
         ? new Blob([encodeWav(recording.samples, recording.sampleRate)], { type: "audio/wav" })
         : null,
@@ -179,7 +199,11 @@ export function TestSummary(props: {
   const [copied, setCopied] = createSignal(false);
   const failed = () => props.result.steps.filter((step) => !isRight(step));
   const wavUrl = props.result.wav && URL.createObjectURL(props.result.wav);
-  onCleanup(() => wavUrl && URL.revokeObjectURL(wavUrl));
+  const labelsUrl = URL.createObjectURL(new Blob([props.result.labels]));
+  onCleanup(() => {
+    if (wavUrl) URL.revokeObjectURL(wavUrl);
+    URL.revokeObjectURL(labelsUrl);
+  });
   return (
     <main class="setup">
       <h1>{t().testDone}</h1>
@@ -208,9 +232,14 @@ export function TestSummary(props: {
         </button>
         <Show when={wavUrl}>
           {(url) => (
-            <a class="button" href={url()} download={`bassup-${settings.tuningId}.wav`}>
-              {t().download}
-            </a>
+            <>
+              <a class="button" href={url()} download={`bassup-${settings.tuningId}.wav`}>
+                {t().download}
+              </a>
+              <a class="button" href={labelsUrl} download={`bassup-${settings.tuningId}.json`}>
+                {t().downloadLabels}
+              </a>
+            </>
           )}
         </Show>
         <button type="button" onClick={() => props.onAgain()}>

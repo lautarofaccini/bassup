@@ -1,0 +1,18 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":pinVersions", ":semanticCommits"],
+  "timezone": "America/Argentina/Buenos_Aires",
+  "schedule": ["before 9am on monday"],
+  "minimumReleaseAge": "7 days",
+  "packageRules": [
+    {
+      "description": "SolidJS queda en 1.x (ADR 0001)",
+      "matchPackageNames": ["solid-js"],
+      "allowedVersions": "<2"
+    },
+    {
+      "groupName": "menores",
+      "matchUpdateTypes": ["minor", "patch"]
+    }
+  ]
+}

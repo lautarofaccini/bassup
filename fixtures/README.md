@@ -15,6 +15,8 @@ El repo es público: acá solo van grabaciones que su autor haya aprobado public
 }
 ```
 
+La **Prueba con ampli** entrega las dos cosas: **Bajar grabación** y **Bajar etiquetas**. Antes de usarlas hay que revisar que se haya tocado lo que pedía, y completar a mano el `attack` de las notas que la app no oyó.
+
 - `input`: por dónde entró el sonido. Cada tipo se informa por separado.
 - `tuning`: cuerdas al aire, de la más grave a la más aguda.
 - `string`: 0 es la cuerda más grave.

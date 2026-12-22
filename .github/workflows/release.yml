@@ -1,0 +1,46 @@
+name: Versiones
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    # See README.md: it needs a repository setting that only the owner can change.
+    if: vars.RELEASES == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.release.outputs.release_created && steps.release.outputs.tag_name || '' }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+
+  installer:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: rustup toolchain install
+      - run: pnpm desktop:build --ci -- --locked
+      - run: gh release upload "$TAG" apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+        shell: bash
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}

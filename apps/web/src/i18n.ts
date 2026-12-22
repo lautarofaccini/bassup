@@ -7,6 +7,8 @@ const es = {
   customTuning: "Personalizada",
   stringCount: "Cantidad de cuerdas",
   stringLabel: (number: number) => `${number}ª cuerda`,
+  more: "Más opciones",
+  update: "Actualizar a la versión nueva",
   a4: "Referencia de La (A4)",
   tuner: "Afinador",
   tunerSteps: {
@@ -138,6 +140,7 @@ const es = {
   copy: "Copiar resultado",
   copied: "Copiado",
   download: "Bajar grabación",
+  downloadLabels: "Bajar etiquetas",
   errors: {
     NotAllowedError: "Falta el permiso del micrófono. Aceptalo en el navegador y volvé a empezar.",
     NotFoundError: "No encontré ningún micrófono.",
@@ -154,6 +157,8 @@ const en: typeof es = {
   customTuning: "Custom",
   stringCount: "Number of strings",
   stringLabel: (number) => `String ${number}`,
+  more: "More options",
+  update: "Update to the new version",
   a4: "Reference A (A4)",
   tuner: "Tuner",
   tunerSteps: {
@@ -278,6 +283,7 @@ const en: typeof es = {
   copy: "Copy result",
   copied: "Copied",
   download: "Download recording",
+  downloadLabels: "Download labels",
   errors: {
     NotAllowedError: "Microphone permission is missing. Allow it in the browser and start again.",
     NotFoundError: "No microphone was found.",
