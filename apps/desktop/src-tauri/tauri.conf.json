@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Bassup",
+  "identifier": "dev.pages.bassup",
+  "version": "0.1.0",
+  "build": {
+    "beforeDevCommand": "pnpm -w dev",
+    "beforeBuildCommand": "pnpm -w build",
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "windows": [
+      { "title": "Bassup", "width": 1100, "height": 760, "minWidth": 360, "minHeight": 320 }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"]
+  }
+}

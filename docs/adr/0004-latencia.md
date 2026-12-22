@@ -1,6 +1,6 @@
 # ADR 0004: Latencia del navegador
 
-- Estado: aceptado
+- Estado: aceptado. El [ADR 0010](0010-app-de-escritorio.md) suma la app de escritorio
 - Fecha: 2026-12-21
 - Spike 1 del [ADR 0001](0001-arquitectura.md). Código en `spikes/latency`.
 

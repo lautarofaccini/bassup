@@ -75,6 +75,32 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            apps/desktop/src-tauri
+      - run: cargo clippy --locked -p bassup-capture --all-targets -- -D warnings
+      - run: cargo fmt --check --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - run: pnpm desktop:build --ci -- --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Bassup para Windows
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          retention-days: 30
+
   deploy:
     needs: [ts, rust, web]
     # Pull requests from forks have no access to the Cloudflare secrets.

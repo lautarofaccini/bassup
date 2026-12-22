@@ -1,3 +1,5 @@
+import { listeners } from "./listeners.ts";
+
 export interface HeardNote {
   /** Moment of the pluck, in seconds of the input clock. */
   readonly attack: number;
@@ -21,15 +23,18 @@ export interface InputOptions {
 }
 
 export interface InputReport {
+  readonly engine: "browser" | "wasapi";
   readonly sampleRate: number;
   readonly channels: number | undefined;
   /** Should be all false: they are made for voice and damage the bass. */
   readonly processing: readonly (boolean | undefined)[];
-  readonly outputLatencyMs: number;
+  /** From the microphone to the detector, p95. The browser does not tell. */
+  readonly inputLatencyMs: number | null;
+  readonly outputLatencyMs: number | null;
   /** Times that the browser skipped sound. */
   readonly gaps: number;
   /** How far the audio clock fell behind the system clock. */
-  readonly lostMs: number;
+  readonly lostMs: number | null;
 }
 
 export interface AudioInput {
@@ -43,26 +48,13 @@ export interface AudioInput {
   /** The device was unplugged or its permission was taken away. */
   onLost(listener: () => void): () => void;
   report(): InputReport;
-  recording(): { samples: Float32Array; sampleRate: number } | null;
+  recording(): Promise<{ samples: Float32Array; sampleRate: number } | null>;
   close(): Promise<void>;
 }
 
 // Same as `Settings::default` in crates/dsp, tuned with a real bass (ADR 0009).
 const MIN_CLARITY = 0.95;
 const STABLE = 2;
-
-function listeners<T>() {
-  const all = new Set<(value: T) => void>();
-  return {
-    add(listener: (value: T) => void) {
-      all.add(listener);
-      return () => void all.delete(listener);
-    },
-    send(value: T) {
-      for (const listener of all) listener(value);
-    },
-  };
-}
 
 /** Opens the microphone or interface. Call it from a click: browsers need it. */
 export async function openInput(options: InputOptions): Promise<AudioInput> {
@@ -137,6 +129,7 @@ async function connect(
     onLevel: levels.add,
     onLost: lost.add,
     report: () => ({
+      engine: "browser",
       sampleRate: context.sampleRate,
       channels: settings.channelCount,
       processing: [
@@ -144,13 +137,14 @@ async function connect(
         settings.noiseSuppression,
         settings.autoGainControl,
       ],
+      inputLatencyMs: null,
       outputLatencyMs: Math.round(1000 * (context.baseLatency + (context.outputLatency ?? 0))),
       gaps,
       lostMs: Math.round(
         performance.now() - start.wall - 1000 * (context.currentTime - start.audio),
       ),
     }),
-    recording() {
+    async recording() {
       if (!recording) return null;
       const length = Atomics.load(new Int32Array(recording.length), 0);
       const samples = new Float32Array(recording.samples, 0, length).slice();

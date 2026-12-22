@@ -8,6 +8,8 @@ App web para practicar bajo sin tocar la pantalla. La consigna completa está en
 | --------------------------------- | ------------------------------------------------------------------------ |
 | `pnpm install`                    | Dependencias y hooks de git                                              |
 | `pnpm dev`                        | Servidor de desarrollo                                                   |
+| `pnpm desktop`                    | App de escritorio en desarrollo                                          |
+| `pnpm desktop:build`              | Instalador para Windows                                                  |
 | `pnpm check`                      | Todo lo que corre CI: lint, tipos, tests, builds, tamaño y e2e           |
 | `pnpm fix`                        | Corrige lint y formato (TS y Rust)                                       |
 | `pnpm --filter @bassup/core test` | Tests de un solo paquete                                                 |
@@ -21,6 +23,8 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 ## Estructura
 
 - `apps/web`: interfaz SolidJS.
+- `apps/desktop`: la misma interfaz en Tauri, con audio nativo (ADR 0010).
+- `crates/capture`: entrada de audio nativa (WASAPI).
 - `crates/dsp`: detección en Rust, nativa y WASM.
 - `crates/dsp-cli`: mide la precisión y analiza grabaciones.
 - `fixtures`: grabaciones etiquetadas.

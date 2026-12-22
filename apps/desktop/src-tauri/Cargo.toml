@@ -1,0 +1,22 @@
+# Its own workspace: on Linux it needs system libraries that CI does not have.
+[workspace]
+
+[package]
+name = "bassup"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+[dependencies]
+bassup-capture = { path = "../../../crates/capture" }
+serde = "=1.0.230"
+tauri = { version = "=2.13.1", features = [] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

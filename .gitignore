@@ -12,3 +12,6 @@ spikes/out/
 
 # Recordings to analyze. Only approved ones go to fixtures/.
 /grabaciones/
+
+# Tauri
+apps/desktop/src-tauri/gen/
