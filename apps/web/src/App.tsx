@@ -3,17 +3,19 @@ import type { Exercise } from "@bassup/content";
 import { createSignal, Match, onCleanup, Switch } from "solid-js";
 import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.tsx";
 import { Calibration } from "./Calibration.tsx";
-import { keepAwake, type Listening, startListening } from "./listen.ts";
+import { keepAwake, type Listening, openTuner, startListening } from "./listen.ts";
 import { Practice, type Progress, Summary } from "./Practice.tsx";
 import { ProgressScreen } from "./ProgressScreen.tsx";
 import { keepProgress, loadPast, type Past, saveProfileSettings } from "./progress.ts";
 import { Setup } from "./Setup.tsx";
 import { saveSettings, t } from "./settings.ts";
+import { Tuner } from "./Tuner.tsx";
 
 type Screen =
   | { at: "setup"; error: string | null }
   | { at: "opening" | "quiet" | "progress" }
   | { at: "playing"; heard: number; input: AudioInput; gate: number }
+  | { at: "tuner"; input: AudioInput }
   | { at: "practice"; exercise: Exercise; listening: Listening; past: Past }
   | { at: "test"; listening: Listening }
   | { at: "summary"; exercise: Exercise; progress: Progress }
@@ -53,8 +55,29 @@ export function App() {
       setScreen({ at: "practice", exercise, listening, past: await loadPast(exercise) });
     } catch (error) {
       sleep();
-      home(t().errors[(error as Error).name] ?? t().unknownError);
-      console.error(error);
+      fail(error);
+    }
+  }
+
+  function fail(error: unknown) {
+    home(t().errors[(error as Error).name] ?? t().unknownError);
+    console.error(error);
+  }
+
+  async function tune() {
+    show({ at: "opening" });
+    const sleep = keepAwake();
+    try {
+      const input = await openTuner();
+      stop = () => {
+        sleep();
+        void input.close();
+      };
+      input.onLost(() => home(t().errors.lost));
+      setScreen({ at: "tuner", input });
+    } catch (error) {
+      sleep();
+      fail(error);
     }
   }
 
@@ -84,6 +107,7 @@ export function App() {
             error={now().error}
             onPractice={practice}
             onTest={() => start()}
+            onTune={tune}
             onProgress={() => show({ at: "progress" })}
           />
         )}
@@ -102,6 +126,9 @@ export function App() {
             onBack={() => home()}
           />
         )}
+      </Match>
+      <Match when={when("tuner")} keyed>
+        {({ input }) => <Tuner input={input} onBack={() => home()} />}
       </Match>
       <Match when={when("practice")} keyed>
         {({ exercise, listening, past }) => (

@@ -1,5 +1,12 @@
-import { tuningLibrary } from "@bassup/content";
-import { type Instrument, type NeckOptions, NOTATIONS, type Tuning } from "@bassup/core";
+import { tuningLibrary, tuningStrings } from "@bassup/content";
+import {
+  formatNote,
+  type Instrument,
+  type NeckOptions,
+  NOTATIONS,
+  type Note,
+  type Tuning,
+} from "@bassup/core";
 import { createEffect } from "solid-js";
 import { createStore } from "solid-js/store";
 import * as v from "valibot";
@@ -8,6 +15,9 @@ import { LANGUAGES, type Language, texts } from "./i18n.ts";
 const KEY = "bassup.settings";
 export const FRETS = [19, 20, 21, 22, 24];
 export const ZONES = [5, 7, 12];
+export const A4 = [432, 438, 439, 440, 441, 442, 443, 444];
+/** Tuning that is not in the library: the notes are in `customTuning`. */
+export const CUSTOM = "custom";
 
 const defaultLanguage: Language = navigator.language.startsWith("es") ? "es" : "en";
 const languages = Object.keys(LANGUAGES) as Language[];
@@ -17,7 +27,18 @@ const schema = v.object({
   /** These two stay on this device. The rest belongs to the profile. */
   profileId: v.fallback(v.string(), ""),
   deviceId: v.fallback(v.string(), ""),
-  tuningId: v.fallback(v.picklist(tuningLibrary.map((t) => t.id)), tuningLibrary[0]?.id ?? ""),
+  tuningId: v.fallback(
+    v.picklist([...tuningLibrary.map((t) => t.id), CUSTOM]),
+    tuningLibrary[0]?.id ?? "",
+  ),
+  customTuning: v.fallback(
+    v.pipe(
+      v.array(v.string()),
+      v.check((strings) => v.safeParse(tuningStrings, strings).success),
+    ),
+    ["E1", "A1", "D2", "G2"],
+  ),
+  a4Hz: v.fallback(v.picklist(A4), 440),
   frets: v.fallback(v.picklist(FRETS), 20),
   leftHanded: v.fallback(v.boolean(), false),
   zone: v.fallback(v.picklist(ZONES), 12),
@@ -80,5 +101,10 @@ export const neckOptions = (): NeckOptions => ({
 
 export function tuning(): Tuning {
   const found = tuningLibrary.find((each) => each.id === settings.tuningId);
-  return { strings: found?.strings ?? [], a4Hz: 440 };
+  const strings = found?.strings ?? v.parse(tuningStrings, settings.customTuning);
+  return { strings, a4Hz: settings.a4Hz };
 }
+
+/** Starts the custom tuning from the one in use. */
+export const setCustomTuning = (strings: readonly Note[]) =>
+  setSettings({ tuningId: CUSTOM, customTuning: strings.map(formatNote), skippedStrings: [] });

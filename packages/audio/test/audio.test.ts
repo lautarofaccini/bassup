@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { encodeWav, measureNoise, measurePlaying, realPlucks } from "../src/index.ts";
+import { encodeWav, measureNoise, measurePlaying, realPlucks, soundWasLost } from "../src/index.ts";
 
 test("the gate follows the usual noise, not a single knock", () => {
   const quiet = Array.from({ length: 30 }, () => 0.004);
@@ -9,6 +9,14 @@ test("the gate follows the usual noise, not a single knock", () => {
 test("the gate stays within limits", () => {
   expect(measureNoise([])).toEqual({ noise: 0, gate: 0.0015 });
   expect(measureNoise([0.5])).toEqual({ noise: 0.5, gate: 0.1 });
+});
+
+test("notices lost sound, but not the usual drift", () => {
+  const before = { gaps: 1, lostMs: 400 };
+  expect(soundWasLost(before, { gaps: 1, lostMs: 420 })).toBe(false);
+  expect(soundWasLost(before, { gaps: 2, lostMs: 400 })).toBe(true);
+  expect(soundWasLost(before, { gaps: 1, lostMs: 500 })).toBe(true);
+  expect(soundWasLost({ gaps: 0, lostMs: null }, { gaps: 0, lostMs: null })).toBe(false);
 });
 
 test("writes a valid WAV and clips instead of wrapping", () => {

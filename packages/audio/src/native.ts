@@ -1,5 +1,5 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import type { AudioInput, HeardNote, InputOptions } from "./input.ts";
+import type { AudioInput, HeardNote, InputOptions, Reading } from "./input.ts";
 import { listeners } from "./listeners.ts";
 
 /** Inside the desktop app, which reads the device without the browser. */
@@ -14,7 +14,7 @@ interface Info {
 
 type Event =
   | ({ type: "note" } & HeardNote)
-  | { type: "level"; time: number; level: number; gaps: number; latencyMs: number }
+  | ({ type: "level"; time: number; gaps: number; latencyMs: number } & Reading)
   | { type: "lost" };
 
 export const nativeDevices = () => invoke<{ id: string; name: string }[]>("audio_devices");
@@ -25,6 +25,7 @@ const DRIFT = 0.0005;
 export async function openNativeInput(options: InputOptions): Promise<AudioInput> {
   const notes = listeners<HeardNote>();
   const levels = listeners<number>();
+  const readings = listeners<Reading>();
   const lost = listeners<void>();
   const clock = () => performance.now() / 1000;
   let latest = { gaps: 0, latencyMs: 0 };
@@ -37,6 +38,7 @@ export async function openNativeInput(options: InputOptions): Promise<AudioInput
       latest = event;
       ahead = Math.min(ahead + DRIFT, clock() - event.time);
       levels.send(event.level);
+      readings.send(event);
     }
   });
   const { minHz, maxHz, deviceId, recordSeconds } = options;
@@ -55,6 +57,7 @@ export async function openNativeInput(options: InputOptions): Promise<AudioInput
     setGate: (gate) => void invoke("audio_gate", { gate }),
     onNote: notes.add,
     onLevel: levels.add,
+    onReading: readings.add,
     onLost: lost.add,
     report: () => ({
       engine: "wasapi",

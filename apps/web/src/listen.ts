@@ -11,7 +11,7 @@ import {
   realPlucks,
 } from "@bassup/audio";
 import processorUrl from "@bassup/audio/processor.js?url&no-inline";
-import { detectionRange } from "@bassup/core";
+import { detectionRange, midiToHz, tunerRange } from "@bassup/core";
 import wasmUrl from "../../../target/wasm32-unknown-unknown/release/bassup_dsp.wasm?url";
 import { instrument, setSettings, settings, tuning } from "./settings.ts";
 
@@ -39,20 +39,30 @@ export interface ListeningSteps {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+async function open(minHz: number, maxHz: number, recordSeconds: number): Promise<AudioInput> {
+  const input = await (isDesktop() ? openNativeInput : openInput)({
+    wasmUrl,
+    processorUrl,
+    minHz,
+    maxHz,
+    deviceId: settings.deviceId,
+    recordSeconds,
+  });
+  if (settings.deviceId) setSettings("deviceId", input.deviceId);
+  return input;
+}
+
+export function openTuner(): Promise<AudioInput> {
+  const [low, high] = tunerRange(tuning().strings);
+  return open(midiToHz(low, settings.a4Hz), midiToHz(high, settings.a4Hz), 0);
+}
+
 export async function startListening(
   recordSeconds: number,
   steps: ListeningSteps,
 ): Promise<Listening> {
   const range = detectionRange(instrument(), tuning());
-  const input = await (isDesktop() ? openNativeInput : openInput)({
-    wasmUrl,
-    processorUrl,
-    minHz: range.min,
-    maxHz: range.max,
-    deviceId: settings.deviceId,
-    recordSeconds,
-  });
-  if (settings.deviceId) setSettings("deviceId", input.deviceId);
+  const input = await open(range.min, range.max, recordSeconds);
   steps.onOpen(input);
   steps.onQuiet();
   await wait(SETTLE_MS);

@@ -5,7 +5,10 @@ import {
   isNatural,
   NOTATIONS,
   type Notation,
+  type Note,
+  parseNote,
   pitchClassName,
+  pitchClassOf,
   stringNumber,
   suggestExercise,
   writeName,
@@ -14,9 +17,12 @@ import { createResource, For, type JSX, Show } from "solid-js";
 import { LANGUAGES, type Language } from "./i18n.ts";
 import { history, status } from "./progress.ts";
 import {
+  A4,
+  CUSTOM,
   FRETS,
   instrument,
   neckOptions,
+  setCustomTuning,
   setSettings,
   settings,
   t,
@@ -96,6 +102,69 @@ function Toggles(props: {
   );
 }
 
+const LOWEST = 21;
+const HIGHEST = 55;
+/** Longest jump between two strings. */
+const JUMP = 12;
+const NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+const noteAt = (midi: number): Note | null =>
+  parseNote(`${NAMES[pitchClassOf(midi)]}${Math.floor(midi / 12) - 1}`);
+
+/** Each string has to be higher than the one before. */
+function CustomTuning() {
+  const strings = () => tuning().strings;
+  const change = (midi: readonly number[]) => {
+    const rising: number[] = [];
+    for (const each of midi) rising.push(Math.max(each, (rising.at(-1) ?? 0) + 1));
+    const notes = rising.flatMap((each) => noteAt(each) ?? []);
+    if (notes.length === midi.length) setCustomTuning(notes);
+  };
+  const midi = () => strings().map((note) => note.midi);
+  const resize = (count: number) => {
+    const all = midi();
+    // A fifth string is usually lower, and a sixth one higher.
+    while (all.length < count) {
+      if (all.length === 4 && (all[0] ?? 0) - 5 >= LOWEST) all.unshift((all[0] ?? 0) - 5);
+      else all.push((all.at(-1) ?? 0) + 5);
+    }
+    if (all.length > count && all.length === 6) all.pop();
+    while (all.length > count) all.shift();
+    change(all);
+  };
+  const options = (string: number) => {
+    const from = string === 0 ? LOWEST : (midi()[string - 1] ?? 0) + 1;
+    const to = string === 0 ? LOWEST + 24 : Math.min(HIGHEST, from + JUMP - 1);
+    return Array.from({ length: to - from + 1 }, (_, i) => from + i).map((each) => {
+      const { letter = "", accidental = "", octave = "" } = noteAt(each) ?? {};
+      return [each, writeName(letter + accidental, settings.notation) + octave] as const;
+    });
+  };
+  return (
+    <>
+      <Choice
+        label={t().stringCount}
+        value={strings().length}
+        options={[4, 5, 6].map((count) => [count, String(count)] as const)}
+        onChange={resize}
+      />
+      <For
+        each={strings()
+          .map((_, string) => string)
+          .toReversed()}
+      >
+        {(string) => (
+          <Choice
+            label={t().stringLabel(stringNumber(tuning(), string))}
+            value={midi()[string] ?? 0}
+            options={options(string)}
+            onChange={(to) => change(midi().map((each, i) => (i === string ? to : each)))}
+          />
+        )}
+      </For>
+    </>
+  );
+}
+
 /** Names are only known after the permission was given once. */
 async function inputDevices(): Promise<[string, string][]> {
   if (isDesktop()) return (await nativeDevices()).map(({ id, name }) => [id, name]);
@@ -110,6 +179,7 @@ export function Setup(props: {
   error: string | null;
   onPractice: (exercise: Exercise) => void;
   onTest: () => void;
+  onTune: () => void;
   onProgress: () => void;
 }): JSX.Element {
   const [devices] = createResource(inputDevices, { initialValue: [] });
@@ -187,6 +257,9 @@ export function Setup(props: {
           </section>
         )}
       </For>
+      <button type="button" onClick={() => props.onTune()}>
+        {t().tuner}
+      </button>
       <button type="button" disabled={status() !== "ready"} onClick={() => props.onProgress()}>
         {t().progress}
       </button>
@@ -194,9 +267,16 @@ export function Setup(props: {
         <Choice
           label={t().tuning}
           value={settings.tuningId}
-          options={tunings()}
-          onChange={(id) => setSettings({ tuningId: id, skippedStrings: [] })}
+          options={[...tunings(), [CUSTOM, t().customTuning]]}
+          onChange={(id) =>
+            id === CUSTOM
+              ? setCustomTuning(tuning().strings)
+              : setSettings({ tuningId: id, skippedStrings: [] })
+          }
         />
+        <Show when={settings.tuningId === CUSTOM}>
+          <CustomTuning />
+        </Show>
         <Toggles
           label={t().strings}
           options={strings()}
@@ -233,6 +313,12 @@ export function Setup(props: {
           value={settings.notation}
           options={NOTATIONS.map((each: Notation) => [each, t().notations[each]] as const)}
           onChange={(notation) => setSettings("notation", notation)}
+        />
+        <Choice
+          label={t().a4}
+          value={settings.a4Hz}
+          options={A4.map((hz) => [hz, `${hz} Hz`] as const)}
+          onChange={(a4Hz) => setSettings("a4Hz", a4Hz)}
         />
         <Choice
           label={t().frets}
