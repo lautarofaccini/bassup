@@ -1,6 +1,6 @@
 //! C interface for the AudioWorklet. `Stream` is opaque to the caller.
 
-use crate::Stream;
+use crate::{Settings, Stream};
 
 /// Returns null when the range is not valid for that sample rate.
 #[unsafe(no_mangle)]
@@ -31,13 +31,14 @@ pub unsafe extern "C" fn bassup_input(stream: *mut Stream) -> *mut f32 {
     unsafe { (*stream).input().as_mut_ptr() }
 }
 
-/// Returns 1 when there is a new estimate.
+/// Returns 1 when there is a new estimate, plus 2 when a note was confirmed.
 ///
 /// # Safety
 /// `stream` must come from `bassup_new`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bassup_push(stream: *mut Stream) -> u32 {
-    unsafe { (*stream).push() as u32 }
+    let stream = unsafe { &mut *stream };
+    stream.push() as u32 + 2 * stream.note().is_some() as u32
 }
 
 /// Pitch of the last estimate, or 0 when there is none.
@@ -56,4 +57,60 @@ pub unsafe extern "C" fn bassup_hz(stream: *const Stream) -> f32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bassup_clarity(stream: *const Stream) -> f32 {
     unsafe { (*stream).pitch() }.map_or(0.0, |pitch| pitch.clarity)
+}
+
+/// Loudest sample of the last block.
+///
+/// # Safety
+/// `stream` must come from `bassup_new`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bassup_level(stream: *const Stream) -> f32 {
+    unsafe { (*stream).level() }
+}
+
+/// Sample where the confirmed note was plucked, or -1.
+///
+/// # Safety
+/// `stream` must come from `bassup_new`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bassup_note_attack(stream: *const Stream) -> f64 {
+    unsafe { (*stream).note() }.map_or(-1.0, |note| note.attack as f64)
+}
+
+/// Pitch of the confirmed note, or 0.
+///
+/// # Safety
+/// `stream` must come from `bassup_new`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bassup_note_hz(stream: *const Stream) -> f32 {
+    unsafe { (*stream).note() }.map_or(0.0, |note| note.hz)
+}
+
+/// Clarity of the confirmed note, or 0.
+///
+/// # Safety
+/// `stream` must come from `bassup_new`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bassup_note_clarity(stream: *const Stream) -> f32 {
+    unsafe { (*stream).note() }.map_or(0.0, |note| note.clarity)
+}
+
+/// Changes what counts as a note. See `Settings`.
+///
+/// # Safety
+/// `stream` must come from `bassup_new`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bassup_configure(
+    stream: *mut Stream,
+    gate: f32,
+    min_clarity: f32,
+    stable: u32,
+) {
+    unsafe {
+        (*stream).configure(Settings {
+            gate,
+            min_clarity,
+            stable,
+        })
+    }
 }
