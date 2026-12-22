@@ -45,6 +45,9 @@ const schema = v.object({
   accidentals: v.fallback(v.boolean(), false),
   skippedStrings: v.fallback(v.array(v.number()), []),
   skippedNotes: v.fallback(v.array(v.number()), []),
+  sounds: v.fallback(v.boolean(), true),
+  voice: v.fallback(v.boolean(), false),
+  bassControl: v.fallback(v.boolean(), true),
   notation: v.fallback(v.picklist(NOTATIONS), "both"),
   language: v.fallback(v.picklist(languages), defaultLanguage),
 });

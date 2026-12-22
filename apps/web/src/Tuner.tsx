@@ -85,7 +85,7 @@ export function Tuner(props: { input: AudioInput; onBack: () => void }) {
   const other = () => {
     const now = cents();
     if (now === null || Math.abs(now) <= SCALE) return "\u00a0";
-    return t().sounds(noteName(Math.round((target()?.midi ?? 0) + now / 100)));
+    return t().soundsLike(noteName(Math.round((target()?.midi ?? 0) + now / 100)));
   };
   const name = (i: number) => {
     const { letter = "", accidental = "" } = strings[i] ?? {};
