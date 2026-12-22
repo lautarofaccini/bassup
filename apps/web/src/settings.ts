@@ -47,6 +47,8 @@ const schema = v.object({
   skippedNotes: v.fallback(v.array(v.number()), []),
   sounds: v.fallback(v.boolean(), true),
   voice: v.fallback(v.boolean(), false),
+  /** Metronome over the notes, not only before them. */
+  click: v.fallback(v.boolean(), false),
   bassControl: v.fallback(v.boolean(), true),
   notation: v.fallback(v.picklist(NOTATIONS), "both"),
   language: v.fallback(v.picklist(languages), defaultLanguage),

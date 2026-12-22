@@ -1,3 +1,5 @@
+import { midiToHz } from "@bassup/core";
+
 /**
  * Sounds of the app. The microphone hears them too: they are out of the range
  * of the bass, and what starts while they sound has to be ignored. Measured in
@@ -8,6 +10,17 @@ const CUES = {
   wrong: [1319, 1109],
   pause: [1319, 1319],
 } as const;
+/** A metronome click: pitch, seconds and volume. */
+const CLICKS = {
+  accent: [2093, 0.03, 0.3],
+  count: [1568, 0.03, 0.3],
+  /** Over the notes: the one that confuses the detector the least. */
+  soft: [8000, 0.03, 0.05],
+} as const;
+/** The notes of an ear exercise. */
+const LISTEN = 0.7;
+const LISTEN_VOLUME = 0.3;
+const LOWEST_LISTEN = 48;
 const TONE = 0.07;
 const VOLUME = 0.2;
 /** Until the microphone has heard the end, in seconds. */
@@ -17,21 +30,53 @@ export type Cue = keyof typeof CUES;
 
 export function createCues() {
   const context = new AudioContext();
+  const sounding = new Set<OscillatorNode>();
+
+  function tone(hz: number, start: number, length: number, volume: number, type: OscillatorType) {
+    const source = new OscillatorNode(context, { frequency: hz, type });
+    const gain = new GainNode(context, { gain: 0 });
+    const fade = Float32Array.from(
+      { length: 33 },
+      (_, step) => volume * Math.sin((Math.PI * step) / 32),
+    );
+    gain.gain.setValueCurveAtTime(fade, start, length - 0.001);
+    source.connect(gain).connect(context.destination);
+    source.onended = () => sounding.delete(source);
+    sounding.add(source);
+    source.start(start);
+    source.stop(start + length);
+  }
+
+  function silence() {
+    for (const source of sounding) source.stop();
+    sounding.clear();
+  }
+
   return {
+    silence,
+    /** A click in so many seconds. */
+    click(wait: number, kind: keyof typeof CLICKS) {
+      const [hz, length, volume] = CLICKS[kind];
+      tone(hz, context.currentTime + wait, length, volume, "sine");
+    },
+    /** Plays the notes and calls back at the end. Returns how to cancel. */
+    listen(midis: readonly number[], a4Hz: number, done: () => void): () => void {
+      // Small speakers cannot play the lowest notes.
+      const up = 12 * Math.max(0, Math.ceil((LOWEST_LISTEN - Math.min(...midis)) / 12));
+      midis.forEach((midi, i) => {
+        const start = context.currentTime + 0.05 + i * LISTEN;
+        tone(midiToHz(midi + up, a4Hz), start, LISTEN, LISTEN_VOLUME, "triangle");
+      });
+      const timer = setTimeout(done, 1000 * midis.length * LISTEN + 100);
+      return () => {
+        clearTimeout(timer);
+        silence();
+      };
+    },
     /** Returns for how many seconds to ignore the microphone. */
     play(cue: Cue): number {
       CUES[cue].forEach((hz, i) => {
-        const start = context.currentTime + i * TONE;
-        const tone = new OscillatorNode(context, { frequency: hz });
-        const gain = new GainNode(context, { gain: 0 });
-        const fade = Float32Array.from(
-          { length: 33 },
-          (_, step) => VOLUME * Math.sin((Math.PI * step) / 32),
-        );
-        gain.gain.setValueCurveAtTime(fade, start, TONE - 0.001);
-        tone.connect(gain).connect(context.destination);
-        tone.start(start);
-        tone.stop(start + TONE);
+        tone(hz, context.currentTime + i * TONE, TONE, VOLUME, "sine");
       });
       return CUES[cue].length * TONE + TAIL;
     },

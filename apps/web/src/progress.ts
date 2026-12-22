@@ -120,21 +120,28 @@ export async function importProgress(file: Blob): Promise<number> {
 export interface Past {
   readonly skills: ReadonlyMap<string, Skill>;
   readonly lastStep: LastStep | null;
+  /** Series with metronome, oldest first. */
+  readonly runs: readonly { readonly bpm: number; readonly clean: boolean }[];
 }
 
 /** Practice never waits for a database that is not there. */
 export async function loadPast(exercise: Exercise): Promise<Past> {
-  if (status() !== "ready") return { skills: new Map(), lastStep: null };
+  if (status() !== "ready") return { skills: new Map(), lastStep: null, runs: [] };
   await opened;
   const id = settings.profileId;
-  const [skills, lastStep] = await Promise.all([store.skills(id), store.lastStep(id, exercise.id)]);
-  return { skills, lastStep };
+  const [skills, lastStep, tempos] = await Promise.all([
+    store.skills(id),
+    store.lastStep(id, exercise.id),
+    store.tempos(id),
+  ]);
+  return { skills, lastStep, runs: tempos.filter((run) => run.exerciseId === exercise.id) };
 }
 
 type Attempt = Pick<Payload<"attempt.recorded">, "step" | "played" | "outcome" | "responseMs">;
 
 export interface Session {
   attempt(asked: Step, result: Attempt): void;
+  run(result: Omit<Payload<"run.recorded">, "exerciseId">): void;
   end(): void;
 }
 
@@ -168,7 +175,7 @@ export function startSession(exercise: Exercise, { input, noise, loudness }: Lis
       skippedStrings: [...skippedStrings],
       skippedNotes: [...skippedNotes],
     },
-    feedback: "immediate",
+    feedback: exercise.tempo ? "deferred" : "immediate",
   });
   void save("calibration.recorded", {
     engine: input.report().engine,
@@ -186,6 +193,7 @@ export function startSession(exercise: Exercise, { input, noise, loudness }: Lis
         ...result,
       });
     },
+    run: (result) => void save("run.recorded", { exerciseId: exercise.id, ...result }),
     end() {
       void save("session.ended", {});
       refresh().catch(() => {});

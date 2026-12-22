@@ -216,7 +216,8 @@ export function exerciseSteps(
           step({
             pitchClass: (root + semitones) % 12,
             semitones,
-            pattern: pattern.id,
+            // Naming the interval would give the answer away.
+            pattern: note === 0 ? null : pattern.id,
             root,
             guided: note === 0,
             prompt: note === 0 ? "note" : "ear",
