@@ -1,0 +1,60 @@
+// Runs in the audio thread: feeds the detector and reports what it finds.
+const BLOCK = 128;
+const REPORT_BLOCKS = 16; // one level report every 43 ms at 48 kHz
+
+class BassupProcessor extends AudioWorkletProcessor {
+  constructor({ processorOptions: { module, minHz, maxHz, recording } }) {
+    super();
+    const { exports } = new WebAssembly.Instance(module);
+    this.dsp = exports;
+    this.stream = exports.bassup_new(sampleRate, minHz, maxHz);
+    if (!this.stream) throw new Error("Invalid detection range");
+    this.input = new Float32Array(exports.memory.buffer, exports.bassup_input(this.stream), BLOCK);
+    this.recording = recording ? new Float32Array(recording.samples) : null;
+    this.recorded = recording ? new Int32Array(recording.length) : null;
+    this.blocks = 0;
+    this.level = 0;
+    this.previousLevel = 0;
+    this.nextFrame = currentFrame;
+    this.gaps = 0;
+    this.port.onmessage = ({ data }) => {
+      exports.bassup_configure(this.stream, data.gate, data.minClarity, data.stable);
+    };
+  }
+
+  process([input]) {
+    if (this.blocks > 0 && currentFrame !== this.nextFrame) this.gaps++;
+    this.nextFrame = currentFrame + BLOCK;
+    if (input[0]) this.input.set(input[0]);
+    else this.input.fill(0);
+    if (this.recording) {
+      const at = this.blocks * BLOCK;
+      if (at + BLOCK <= this.recording.length) {
+        this.recording.set(this.input, at);
+        Atomics.store(this.recorded, 0, at + BLOCK);
+      }
+    }
+    this.blocks++;
+    const found = this.dsp.bassup_push(this.stream);
+    this.level = Math.max(this.level, this.dsp.bassup_level(this.stream));
+    if (found & 2) {
+      const ago = this.blocks * BLOCK - this.dsp.bassup_note_attack(this.stream);
+      this.port.postMessage({
+        type: "note",
+        attack: (this.nextFrame - ago) / sampleRate,
+        confirmed: this.nextFrame / sampleRate,
+        hz: this.dsp.bassup_note_hz(this.stream),
+        clarity: this.dsp.bassup_note_clarity(this.stream),
+        level: Math.max(this.level, this.previousLevel),
+      });
+    }
+    if (this.blocks % REPORT_BLOCKS === 0) {
+      this.port.postMessage({ type: "level", level: this.level, gaps: this.gaps });
+      this.previousLevel = this.level;
+      this.level = 0;
+    }
+    return true;
+  }
+}
+
+registerProcessor("bassup", BassupProcessor);

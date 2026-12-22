@@ -35,6 +35,10 @@ impl Default for Settings {
     }
 }
 
+fn same_note(a: f32, b: f32) -> bool {
+    a < b * SAME_NOTE && b < a * SAME_NOTE
+}
+
 /// A confirmed note: exactly one per pluck.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Note {
@@ -65,6 +69,8 @@ pub struct Stream {
     pending: Option<Pending>,
     pitch: Option<Pitch>,
     note: Option<Note>,
+    /// Pitch of the last confirmed note, which may still be ringing.
+    ringing: Option<f32>,
 }
 
 impl Stream {
@@ -82,6 +88,7 @@ impl Stream {
             pending: None,
             pitch: None,
             note: None,
+            ringing: None,
             detector,
         };
         stream.configure(Settings::default());
@@ -147,18 +154,25 @@ impl Stream {
             .filter(|p| p.clarity >= self.settings.min_clarity)
         {
             Some(pitch) => {
-                let ratio = pitch.hz / pending.hz;
-                let same = ratio < SAME_NOTE && ratio > 1.0 / SAME_NOTE;
-                pending.run = if same { pending.run + 1 } else { 1 };
+                pending.run = if same_note(pitch.hz, pending.hz) {
+                    pending.run + 1
+                } else {
+                    1
+                };
                 pending.hz = pitch.hz;
                 if pending.run >= self.settings.stable {
                     let (hz, clarity) = (pitch.hz, pitch.clarity);
                     self.attacks.set_note(Some(hz));
-                    self.note = Some(Note {
-                        attack: pending.attack,
-                        hz,
-                        clarity,
-                    });
+                    // Skipped sound clicks like a pluck, but the note goes on.
+                    let ringing = self.ringing.is_some_and(|before| same_note(hz, before));
+                    if !ringing || !self.attacks.was_click(hz) {
+                        self.note = Some(Note {
+                            attack: pending.attack,
+                            hz,
+                            clarity,
+                        });
+                    }
+                    self.ringing = Some(hz);
                     self.pending = None;
                 }
             }

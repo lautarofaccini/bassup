@@ -24,11 +24,12 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - `crates/dsp`: detección en Rust, nativa y WASM.
 - `crates/dsp-cli`: mide la precisión y analiza grabaciones.
 - `fixtures`: grabaciones etiquetadas.
+- `packages/audio`: micrófono, AudioWorklet y nivel mínimo.
 - `packages/core`: lógica musical en TypeScript puro.
 - `packages/content`: afinaciones (y después ejercicios) como JSON validado con Valibot.
 - `docs/adr`: decisiones de arquitectura.
 
-Se crean cuando empieza su tarea: `packages/audio`, `packages/db`, `packages/vision` (Fase 4).
+Se crean cuando empieza su tarea: `packages/db`, `packages/vision` (Fase 4).
 
 ## Reglas
 

@@ -9,3 +9,6 @@ playwright-report/
 .wrangler/
 .claude/settings.local.json
 spikes/out/
+
+# Recordings to analyze. Only approved ones go to fixtures/.
+/grabaciones/

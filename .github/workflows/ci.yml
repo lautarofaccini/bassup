@@ -57,6 +57,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
       - run: pnpm build
       - run: pnpm size
       - run: pnpm --filter @bassup/web exec playwright install --with-deps chromium

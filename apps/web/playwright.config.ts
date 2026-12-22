@@ -5,6 +5,7 @@ const deployed = process.env.E2E_BASE_URL;
 
 export default defineConfig({
   testDir: "e2e",
+  fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL: deployed ?? local, trace: "retain-on-failure" },

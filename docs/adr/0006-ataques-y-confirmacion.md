@@ -8,6 +8,7 @@
 
 - **Ataque:** el sonido se divide en 7 bandas de una octava. Hay ataque cuando al menos dos superan 1,5 veces el máximo del período anterior. Los agudos se apagan rápido y permiten notar una nota repetida mientras la anterior suena.
 - **Confirmación:** después del ataque se analiza solo el sonido nuevo. La nota se confirma con 3 estimaciones seguidas iguales y claridad de al menos 0,7. Sale un único evento por ataque.
+- **Cortes de audio:** si el navegador saltea sonido, el corte parece un ataque. Cuando la nota es la misma que ya sonaba y el ataque es un salto de una sola muestra, tiene que seguir más fuerte después para contar.
 - **Tiempo:** el evento guarda el momento del ataque, no el de la confirmación.
 - El nivel mínimo, la claridad y la cantidad de estimaciones son configurables. El nivel mínimo va a salir de la calibración.
 
@@ -29,6 +30,12 @@ Frases sintéticas de Bb0 a B3 y de E1 a D#4, con cuatro tipos de señal, inclui
 - Confirmación (p95): hasta 57 ms en E estándar y 76 ms en C drop. Cumple los 80 ms del [ADR 0004](0004-latencia.md) y reemplaza los tiempos del [ADR 0005](0005-detector-de-notas.md), que no incluían la detección del ataque.
 - Con la entrada estimada de la PC (78 ms), el total llega a unos 154 ms. El límite es 160.
 - Error en el momento del ataque: hasta 4 ms (p95).
+
+## Cortes de audio
+
+Apareció en las pruebas de punta a punta: con un corte en medio de una nota, el detector inventaba otra en más del 90 % de los casos. La PC piloto tuvo 3 saltos en 45 segundos al medir la latencia.
+
+Con la verificación, según el tipo de corte, pasa entre el 0 y el 5 % de las veces (240 cortes de cada tipo). La precisión no bajó respecto de la línea de base. Aplicarla a todos los ataques, y no solo a los que parecen un corte, perdía hasta un 9 % más de repetidas suaves.
 
 ## Límites conocidos
 

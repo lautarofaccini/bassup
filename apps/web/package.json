@@ -11,7 +11,11 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "solid-js": "1.9.21"
+    "@bassup/audio": "workspace:*",
+    "@bassup/content": "workspace:*",
+    "@bassup/core": "workspace:*",
+    "solid-js": "1.9.21",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
