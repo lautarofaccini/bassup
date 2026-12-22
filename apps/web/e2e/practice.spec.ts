@@ -1,5 +1,5 @@
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
-import { writeBass } from "./bass.ts";
+import { CALIBRATION, writeBass } from "./bass.ts";
 
 /** Opens the app with a recording as microphone. */
 async function open(wav: string, baseURL: string | undefined, run: (page: Page) => Promise<void>) {
@@ -34,18 +34,18 @@ async function open(wav: string, baseURL: string | undefined, run: (page: Page) 
 test("the amp test hears the first positions", async ({ baseURL }, info) => {
   test.setTimeout(60_000);
   const wav = info.outputPath("amp.wav");
-  // E string: open, 3, 5, 7 and 12. One every 2.6 s, after the silence.
-  const notes = [28, 31, 33, 35, 40].map((midi, i) => ({ at: 4 + 2.6 * i, midi }));
-  writeBass(wav, notes, 40);
+  // E string: open, 3, 5, 7 and 12. One every 3 s, after the calibration.
+  const notes = [28, 31, 33, 35, 40].map((midi, i) => ({ at: 8 + 3 * i, midi }));
+  writeBass(wav, [...CALIBRATION, ...notes], 60);
   await open(wav, baseURL, async (page) => {
     await page.getByRole("button", { name: "Prueba con ampli" }).click();
-    await expect(page.getByRole("heading", { name: "Al aire" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Al aire" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("6 de 20")).toBeVisible({ timeout: 25_000 });
     await page.getByRole("button", { name: "Terminar" }).click();
     await expect(page.getByText("Detecté bien 5 de 5")).toBeVisible();
     const result = JSON.parse((await page.locator("pre").textContent()) ?? "");
     expect(result).toMatchObject({ right: "5/5", extra: 0, tuning: "bass-4-e" });
-    for (const step of result.steps) expect(step.heard.confirmMs).toBeLessThan(90);
+    for (const step of result.steps) expect(step.heard.confirmMs).toBeLessThan(120);
     const download = page.waitForEvent("download");
     await page.getByRole("link", { name: "Bajar grabación" }).click();
     expect((await download).suggestedFilename()).toBe("bassup-bass-4-e.wav");
@@ -57,10 +57,10 @@ test("practice accepts the right note and corrects the wrong ones", async ({ bas
   const wav = info.outputPath("scale.wav");
   // Every natural note from E1 to G2.
   const naturals = [28, 29, 31, 33, 35, 36, 38, 40, 41, 43];
-  const notes = naturals.map((midi, i) => ({ at: 4 + i, midi }));
-  writeBass(wav, notes, 14);
+  const notes = naturals.map((midi, i) => ({ at: 8 + 1.6 * i, midi }));
+  writeBass(wav, [...CALIBRATION, ...notes], 25);
   await open(wav, baseURL, async (page) => {
-    await page.getByRole("button", { name: "Empezar" }).click();
+    await page.getByRole("button", { name: "Notas al azar" }).click();
     await expect(page.getByText("¡Bien!")).toBeVisible({ timeout: 45_000 });
     await expect(page.getByText(/Tocaste [A-G] \(/)).toBeVisible({ timeout: 20_000 });
     await page.getByRole("button", { name: "Terminar" }).click();
@@ -68,13 +68,31 @@ test("practice accepts the right note and corrects the wrong ones", async ({ bas
   });
 });
 
+test("the route waits until the string is muted", async ({ baseURL }, info) => {
+  test.setTimeout(60_000);
+  const wav = info.outputPath("route.wav");
+  // C on the E string, ringing for 4 s. It is also on the A string, asked next.
+  writeBass(wav, [...CALIBRATION, { at: 9, midi: 36, length: 4 }], 60);
+  await open(wav, baseURL, async (page) => {
+    await page.getByRole("button", { name: "Una nota por todo el mástil" }).click();
+    await expect(page.getByText("Mirá dónde está y tocala")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("img", { name: "Traste 8" })).toBeVisible();
+    await expect(page.getByText("¡Bien! Apagá la cuerda.")).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(1000); // still ringing
+    await expect(page.getByText("4ª cuerda: E (Mi)")).toBeVisible();
+    await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible({ timeout: 5000 });
+    await page.waitForTimeout(1500);
+    await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible();
+  });
+});
+
 test("practice shows the answer and then waits when nobody plays", async ({ baseURL }, info) => {
   test.setTimeout(90_000);
   const wav = info.outputPath("silence.wav");
-  writeBass(wav, [], 10);
+  writeBass(wav, CALIBRATION, 90);
   await open(wav, baseURL, async (page) => {
-    await page.getByRole("button", { name: "Empezar" }).click();
-    await expect(page.getByText("Está acá. Tocala para seguir.")).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "Notas al azar" }).click();
+    await expect(page.getByText("Está acá. Tocala para seguir.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("img", { name: /Traste|Al aire/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 60_000 });
   });

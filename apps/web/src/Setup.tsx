@@ -2,6 +2,7 @@ import { tuningLibrary } from "@bassup/content";
 import { NOTATIONS, type Notation, writeName } from "@bassup/core";
 import { createResource, For, type JSX, Show } from "solid-js";
 import { LANGUAGES, type Language } from "./i18n.ts";
+import type { Exercise } from "./Practice.tsx";
 import { FRETS, setSettings, settings, t, ZONES } from "./settings.ts";
 
 function Choice<T extends string | number>(props: {
@@ -55,7 +56,7 @@ async function inputDevices(): Promise<[string, string][]> {
 
 export function Setup(props: {
   error: string | null;
-  onPractice: () => void;
+  onPractice: (exercise: Exercise) => void;
   onTest: () => void;
 }): JSX.Element {
   const [devices] = createResource(inputDevices, { initialValue: [] });
@@ -74,9 +75,14 @@ export function Setup(props: {
         </p>
       </Show>
       <div class="actions">
-        <button type="button" class="primary" onClick={() => props.onPractice()}>
-          {t().practice}
+        <button type="button" class="primary" onClick={() => props.onPractice("route")}>
+          {t().route}
         </button>
+        <small>{t().routeHint}</small>
+        <button type="button" onClick={() => props.onPractice("random")}>
+          {t().random}
+        </button>
+        <small>{t().randomHint}</small>
         <button type="button" onClick={() => props.onTest()}>
           {t().ampTest}
         </button>

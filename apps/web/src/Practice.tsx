@@ -6,6 +6,7 @@ import {
   judge,
   type NeckQuestion,
   neckQuestions,
+  neckRoute,
   nextQuestion,
   pitchClassName,
   questionKey,
@@ -13,31 +14,51 @@ import {
 } from "@bassup/core";
 import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { Level } from "./Level.tsx";
-import type { Listening } from "./listen.ts";
+import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, questionName, stringName } from "./names.ts";
 import { instrument, settings, t, tuning } from "./settings.ts";
 
 const REVEAL_AFTER = 8000;
 const SKIP_AFTER = 8000;
-const NEXT_AFTER = 900;
+/** With the neck in sight there is no hurry. */
+const GUIDED_PAUSE_AFTER = 20_000;
+/** Time to read "right" before it asks to mute the string. */
+const PRAISE = 700;
 /** Questions in a row without any sound before it waits for the player. */
 const PAUSE_AFTER = 3;
+
+/** One note across the neck, or any note. */
+export type Exercise = "route" | "random";
+
+interface Question extends NeckQuestion {
+  /** The neck is shown and the answer does not count. */
+  readonly guided: boolean;
+}
 
 type Phase = "asking" | "revealed" | "right" | "paused";
 
 export type Progress = ReadonlyMap<string, ItemProgress>;
 
-export function Practice(props: { listening: Listening; onFinish: (progress: Progress) => void }) {
-  const { input, noise } = props.listening;
+export function Practice(props: {
+  exercise: Exercise;
+  listening: Listening;
+  onFinish: (progress: Progress) => void;
+}) {
+  const { input, noise, loudness } = props.listening;
   const bass = instrument();
   const tuned = tuning();
-  const questions = neckQuestions(bass, tuned, {
-    maxFret: settings.zone,
-    accidentals: settings.accidentals,
-  });
+  const options = { maxFret: settings.zone, accidentals: settings.accidentals };
+  const questions = neckQuestions(bass, tuned, options);
+  const route = props.exercise === "route" ? neckRoute(bass, tuned, options) : [];
   const progress = new Map<string, ItemProgress>();
-  const [question, setQuestion] = createSignal(nextQuestion(questions, progress, null));
+  let position = 0;
+  function pick(previous: Question | null): Question {
+    const step = route[position++ % route.length];
+    return step ?? { ...nextQuestion(questions, progress, previous), guided: false };
+  }
+  const [question, setQuestion] = createSignal(pick(null));
+  const [muting, setMuting] = createSignal(false);
   const [phase, setPhase] = createSignal<Phase>("asking");
   const [mistake, setMistake] = createSignal<{ answer: Answer; midi: number } | null>(null);
   const [score, setScore] = createSignal({ right: 0, asked: 0 });
@@ -46,6 +67,7 @@ export function Practice(props: { listening: Listening; onFinish: (progress: Pro
   let heardSomething = false;
   let silent = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopWaiting = () => {};
 
   function later(ms: number, action: () => void) {
     clearTimeout(timer);
@@ -61,24 +83,36 @@ export function Practice(props: { listening: Listening; onFinish: (progress: Pro
     setScore(({ right: before, asked }) => ({ right: before + (right ? 1 : 0), asked: asked + 1 }));
   }
 
-  function ask(next: NeckQuestion) {
-    setQuestion(next);
-    setMistake(null);
-    setPhase("asking");
-    recorded = false;
-    heardSomething = false;
-    shownAt = input.now();
-    later(REVEAL_AFTER, reveal);
+  /** A string that rings on would answer the next question by itself. */
+  function askOnceMuted(next: Question) {
+    stopWaiting();
+    stopWaiting = whenStill(props.listening, () => ask(next));
   }
 
-  const askNext = () => ask(nextQuestion(questions, progress, question()));
+  function ask(next: Question) {
+    setQuestion(next);
+    setMistake(null);
+    setMuting(false);
+    setPhase("asking");
+    recorded = next.guided;
+    heardSomething = false;
+    shownAt = input.now();
+    if (next.guided) later(GUIDED_PAUSE_AFTER, pause);
+    else later(REVEAL_AFTER, reveal);
+  }
+
+  const askNext = () => askOnceMuted(pick(question()));
+
+  function pause() {
+    clearTimeout(timer);
+    setPhase("paused");
+  }
 
   function reveal() {
     silent = heardSomething ? 0 : silent + 1;
     if (silent >= PAUSE_AFTER) {
       // Nobody is playing: this question does not count.
-      clearTimeout(timer);
-      setPhase("paused");
+      pause();
       return;
     }
     record(false);
@@ -92,19 +126,39 @@ export function Practice(props: { listening: Listening; onFinish: (progress: Pro
       if (note.attack < shownAt || phase() === "right") return;
       heardSomething = true;
       silent = 0;
-      if (phase() === "paused") return ask(question());
+      if (phase() === "paused") return askOnceMuted(question());
       const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
       const answer = judge(bass, tuned, question(), midi);
       record(answer === "right");
       if (answer === "right") {
         setMistake(null);
         setPhase("right");
-        later(NEXT_AFTER, askNext);
+        later(PRAISE, () => {
+          setMuting(true);
+          askNext();
+        });
       } else setMistake({ answer, midi });
     }),
   );
-  onCleanup(() => clearTimeout(timer));
+  onCleanup(() => {
+    clearTimeout(timer);
+    stopWaiting();
+  });
   ask(question());
+
+  const shown = () => phase() !== "paused" && (question().guided || phase() === "revealed");
+  /** The same note on the other strings, to see the shape it makes. */
+  const others = () =>
+    question().guided
+      ? tuned.strings.flatMap((_, string) =>
+          string === question().string
+            ? []
+            : fretsFor(bass, tuned, { ...question(), string }, settings.zone).map((fret) => ({
+                string,
+                fret,
+              })),
+        )
+      : [];
 
   return (
     <main class="stage" classList={{ [phase()]: true, mistake: mistake() !== null }}>
@@ -120,9 +174,11 @@ export function Practice(props: { listening: Listening; onFinish: (progress: Pro
           <h1>{pitchClassName(question().pitchClass, settings.notation)}</h1>
         </Show>
         <p class="feedback">
-          <Switch fallback={"\u00a0"}>
+          <Switch fallback={question().guided ? t().guided : t().fromMemory}>
             <Match when={phase() === "paused"}>{t().pausedHint}</Match>
-            <Match when={phase() === "right"}>{t().answers.right}</Match>
+            <Match when={phase() === "right"}>
+              {t().answers.right} {muting() && t().mute}
+            </Match>
             <Match when={mistake()}>
               {(wrong) => (
                 <>
@@ -133,15 +189,19 @@ export function Practice(props: { listening: Listening; onFinish: (progress: Pro
             <Match when={phase() === "revealed"}>{t().reveal}</Match>
           </Switch>
         </p>
-        <Show when={phase() === "revealed"}>
-          <Neck string={question().string} frets={fretsFor(bass, tuned, question(), 12)} />
+        <Show when={shown()}>
+          <Neck
+            string={question().string}
+            frets={fretsFor(bass, tuned, question(), question().guided ? settings.zone : 12)}
+            others={others()}
+          />
         </Show>
       </section>
       <footer>
         <Show when={noise.loud}>
           <p class="error">{t().loud}</p>
         </Show>
-        <Level input={input} gate={noise.gate} />
+        <Level input={input} gate={loudness.gate} />
       </footer>
     </main>
   );
