@@ -22,9 +22,10 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - `apps/web`: interfaz SolidJS.
 - `crates/dsp`: detección en Rust, nativa y WASM.
 - `packages/core`: lógica musical en TypeScript puro.
+- `packages/content`: afinaciones (y después ejercicios) como JSON validado con Valibot.
 - `docs/adr`: decisiones de arquitectura.
 
-Se crean cuando empieza su tarea: `crates/dsp-cli`, `packages/audio`, `packages/db`, `packages/content`, `packages/vision` (Fase 4), `fixtures/`, `spikes/`.
+Se crean cuando empieza su tarea: `crates/dsp-cli`, `packages/audio`, `packages/db`, `packages/vision` (Fase 4), `fixtures/`, `spikes/`.
 
 ## Reglas
 
