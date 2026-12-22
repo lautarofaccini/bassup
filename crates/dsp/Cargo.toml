@@ -6,3 +6,6 @@ publish.workspace = true
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+realfft = "=3.5.1"

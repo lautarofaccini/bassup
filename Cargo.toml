@@ -11,3 +11,7 @@ publish = false
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# The accuracy tests analyze thousands of notes.
+[profile.test]
+opt-level = 3

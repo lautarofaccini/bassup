@@ -1,0 +1,98 @@
+//! Behavior outside of clean notes.
+
+mod synth;
+
+use bassup_dsp::{BLOCK, Pitch, PitchDetector, Stream};
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+use synth::{Pluck, RATE, Source, noise, pluck};
+
+thread_local!(static ALLOCATIONS: Cell<u32> = const { Cell::new(0) });
+
+struct Counting;
+
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        ALLOCATIONS.set(ALLOCATIONS.get() + 1);
+        unsafe { System.alloc(layout) }
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(ptr, layout) }
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
+fn detect(rate: f32, max_hz: f32, wave: impl FnMut(usize) -> f32) -> Option<Pitch> {
+    let mut detector = PitchDetector::new(rate, 27.5, max_hz);
+    let samples: Vec<f32> = (0..detector.window()).map(wave).collect();
+    detector.detect(&samples, &[])
+}
+
+fn sine(rate: f32, hz: f32) -> impl Fn(usize) -> f32 {
+    move |i| 0.1 * (std::f32::consts::TAU * hz * i as f32 / rate).sin()
+}
+
+#[test]
+fn silence_has_no_pitch() {
+    assert_eq!(detect(RATE, 500.0, |_| 0.0), None);
+    assert_eq!(detect(RATE, 500.0, |_| 0.3), None, "constant offset");
+}
+
+#[test]
+fn noise_is_not_clear() {
+    let mut hiss = noise(7);
+    let clarity = detect(RATE, 500.0, |_| 0.1 * hiss()).map_or(0.0, |p| p.clarity);
+    assert!(clarity < 0.5, "{clarity}");
+}
+
+#[test]
+fn notes_above_the_range_are_not_reported_lower() {
+    assert_eq!(detect(RATE, 300.0, sine(RATE, 440.0)), None);
+}
+
+#[test]
+fn an_offset_does_not_change_the_pitch() {
+    let wave = sine(RATE, 110.0);
+    let pitch = detect(RATE, 500.0, |i| 0.3 + wave(i)).unwrap();
+    assert!(
+        (pitch.hz - 110.0).abs() < 0.3 && pitch.clarity > 0.95,
+        "{pitch:?}"
+    );
+}
+
+#[test]
+fn works_at_other_sample_rates() {
+    for rate in [44_100.0, 96_000.0] {
+        let pitch = detect(rate, 500.0, sine(rate, 41.2)).unwrap();
+        assert!((pitch.hz - 41.2).abs() < 0.2, "{rate}: {pitch:?}");
+    }
+}
+
+#[test]
+fn the_window_follows_the_lowest_note() {
+    let window = |hz| PitchDetector::new(RATE, hz, 500.0).window();
+    assert_eq!(window(27.5), 4096);
+    assert!(window(38.9) < 3000);
+}
+
+#[test]
+fn audio_thread_does_not_allocate() {
+    let p = Pluck {
+        hz: 41.2,
+        source: Source::Direct,
+        position: 0.21,
+        snr_db: 40.0,
+    };
+    let sound = pluck(p, 0.3);
+    let mut stream = Stream::new(RATE, 38.9, 330.0);
+    let before = ALLOCATIONS.get();
+    assert!(before > 0, "the counter works");
+    for block in sound.as_chunks::<BLOCK>().0 {
+        stream.input().copy_from_slice(block);
+        stream.push();
+    }
+    assert_eq!(ALLOCATIONS.get(), before);
+    assert!(stream.pitch().is_some());
+}
