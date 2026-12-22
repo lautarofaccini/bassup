@@ -13,27 +13,107 @@ import {
   createEvent,
   type EventType,
   newId,
+  type Overview,
   type Payload,
+  type Profile,
   type Status,
 } from "@bassup/db";
-import { createSignal } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import type { Listening } from "./listen.ts";
-import { instrument, neckOptions, tuning } from "./settings.ts";
+import {
+  instrument,
+  neckOptions,
+  profileSettings,
+  settings,
+  tuning,
+  useProfile,
+} from "./settings.ts";
 
 const [status, setStatus] = createSignal<Status>("opening");
 const [history, setHistory] = createSignal<readonly ExerciseHistory[]>([]);
 
-export { history, status };
+const [profiles, setProfiles] = createSignal<readonly Profile[]>([]);
+
+export { history, profiles, status };
 
 const store = connectStore((now) => {
   setStatus(now);
   if (now === "ready") void refresh();
 });
-const profile = store.profile();
-profile.catch(() => {}); // The status already tells.
+/** Resolves once there is a profile to save to. */
+const opened = store.profiles().then((all) => {
+  setProfiles(all);
+  const [first] = all;
+  if (first && !all.some(({ id }) => id === settings.profileId)) {
+    useProfile(first.id, first.settings);
+  }
+});
+opened.catch(() => {}); // The status already tells.
 
 async function refresh() {
-  setHistory(await store.history(await profile));
+  await opened;
+  setHistory(await store.history(settings.profileId));
+}
+
+async function updateProfile(payload: Payload<"profile.updated">) {
+  await store.append(createEvent("profile.updated", settings.profileId, null, payload));
+  setProfiles(await store.profiles());
+}
+
+/** Keeps a copy of the settings in the profile, to take them along. */
+export function saveProfileSettings() {
+  createEffect(() => {
+    const active = profiles().find(({ id }) => id === settings.profileId);
+    const now = profileSettings();
+    if (!active || JSON.stringify(sorted(now)) === JSON.stringify(sorted(active.settings))) return;
+    updateProfile({ settings: now }).catch(console.warn);
+  });
+}
+const sorted = (all: object | null) =>
+  all && Object.entries(all).toSorted(([a], [b]) => (a < b ? -1 : 1));
+
+export const renameProfile = (name: string) => updateProfile({ name });
+
+export function switchProfile({ id, settings: saved }: Profile) {
+  useProfile(id, saved);
+  void refresh();
+}
+
+export async function createProfile() {
+  const id = newId();
+  await store.append(createEvent("profile.created", id, null, { name: "" }));
+  setProfiles(await store.profiles());
+  switchProfile({ id, name: "", settings: null });
+}
+
+export async function deleteProfile() {
+  await store.append(createEvent("profile.deleted", settings.profileId, null, {}));
+  const all = await store.profiles();
+  setProfiles(all);
+  if (all[0]) switchProfile(all[0]);
+}
+
+export const overview = (): Promise<Overview> => store.overview(settings.profileId);
+
+/** The progress of this profile, to open it on another device. */
+export async function exportProgress(): Promise<Blob> {
+  const backup = await store.exportProfile(settings.profileId);
+  return new Blob([JSON.stringify(backup)], { type: "application/json" });
+}
+
+/** Adds the progress saved in a file. Returns how many attempts are new. */
+export async function importProgress(file: Blob): Promise<number> {
+  const isNew = history().length === 0;
+  const {
+    added,
+    profileId,
+    settings: theirs,
+  } = await store.importBackup(settings.profileId, JSON.parse(await file.text()));
+  setProfiles(await store.profiles());
+  // A device that was just set up takes the settings too.
+  useProfile(profileId, isNew ? theirs : null);
+  await refresh();
+  return added;
 }
 
 /** What earlier sessions left for this one. */
@@ -45,7 +125,8 @@ export interface Past {
 /** Practice never waits for a database that is not there. */
 export async function loadPast(exercise: Exercise): Promise<Past> {
   if (status() !== "ready") return { skills: new Map(), lastStep: null };
-  const id = await profile;
+  await opened;
+  const id = settings.profileId;
   const [skills, lastStep] = await Promise.all([store.skills(id), store.lastStep(id, exercise.id)]);
   return { skills, lastStep };
 }
@@ -69,7 +150,8 @@ export function startSession(exercise: Exercise, { input, noise, loudness }: Lis
     const make = (profileId: string) => ({ ...event, profileId });
     const event = createEvent(type, "", id, payload);
     try {
-      await store.append(make(await profile));
+      await opened;
+      await store.append(make(settings.profileId));
     } catch (error) {
       if (status() === "ready") setStatus("failed");
       console.warn("Not saved:", error);
@@ -106,7 +188,7 @@ export function startSession(exercise: Exercise, { input, noise, loudness }: Lis
     },
     end() {
       void save("session.ended", {});
-      void profile.then(refresh, () => {});
+      refresh().catch(() => {});
     },
   };
 }

@@ -1,0 +1,297 @@
+import { exerciseLibrary, patternName } from "@bassup/content";
+import {
+  degreeName,
+  type Level,
+  levelOf,
+  noteItem,
+  pitchClassName,
+  pitchClassOf,
+  writeName,
+} from "@bassup/core";
+import type { Overview } from "@bassup/db";
+import { createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { stringName } from "./names.ts";
+import {
+  createProfile,
+  deleteProfile,
+  exportProgress,
+  history,
+  importProgress,
+  overview,
+  profiles,
+  renameProfile,
+  switchProfile,
+} from "./progress.ts";
+import { Choice } from "./Setup.tsx";
+import { settings, t, tuning } from "./settings.ts";
+
+const DAY = 86_400_000;
+const LEVELS = ["none", "failed", "learning", "known"] as const;
+const FRETS = Array.from({ length: 13 }, (_, fret) => fret);
+
+type Item = Overview["items"][number];
+
+function week({ days }: Overview) {
+  const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / DAY);
+  const latest = days.filter(({ day }) => day > today - 7);
+  const sum = (field: "asked" | "right" | "ms") =>
+    latest.reduce((total, day) => total + day[field], 0);
+  return {
+    days: latest.length,
+    minutes: Math.max(1, Math.round(sum("ms") / 60_000)),
+    asked: sum("asked"),
+    right: sum("right"),
+  };
+}
+
+/** "4th string: E, C", or "Major scale: 3". Null when it is of another tuning. */
+function itemName(key: string): string | null {
+  const [kind, first = "", second = ""] = key.split(":");
+  if (kind === "pattern") {
+    return `${patternName(first)?.[settings.language] ?? first}: ${degreeName(Number(second))}`;
+  }
+  const string = tuning().strings.findIndex(({ midi }) => String(midi) === first);
+  if (kind !== "string" || string < 0) return null;
+  return `${stringName(string)}, ${pitchClassName(Number(second), settings.notation)}`;
+}
+
+/** The ones that fail the most now, by name. */
+const weakest = ({ items }: Overview) =>
+  items
+    .filter(({ box }) => box === 0)
+    .toSorted((a, b) => a.right / a.asked - b.right / b.asked)
+    .flatMap((item) => {
+      const name = itemName(item.itemKey);
+      return name ? [`${name} (${item.right}/${item.asked})`] : [];
+    })
+    .slice(0, 6);
+
+/** Short text for a teacher or a chat. */
+function summary(all: Overview): string {
+  const { days, minutes, asked, right } = week(all);
+  const exercises = history().flatMap((past) => {
+    const found = exerciseLibrary.find(({ id }) => id === past.exerciseId);
+    const percent = Math.round((100 * past.right) / past.asked);
+    return found ? [`${found.name[settings.language]}: ${percent} %`] : [];
+  });
+  const weak = weakest(all);
+  return [
+    "Bassup",
+    days > 0 ? `${t().week(days, minutes)}. ${t().score(right, asked)}.` : t().weekNone,
+    ...exercises.map((line) => `- ${line}`),
+    ...(weak.length > 0 ? [`${t().weakest}: ${weak.join("; ")}`] : []),
+  ].join("\n");
+}
+
+function NeckLevels(props: { items: ReadonlyMap<string, Item> }) {
+  const levelAt = (string: number, fret: number): Level | "none" => {
+    const midi = (tuning().strings[string]?.midi ?? 0) + fret;
+    const item = props.items.get(noteItem(tuning(), string, pitchClassOf(midi)));
+    return item ? levelOf(item) : "none";
+  };
+  const noteAt = (string: number, fret: number) =>
+    pitchClassName(
+      pitchClassOf((tuning().strings[string]?.midi ?? 0) + fret),
+      settings.notation === "latin" ? "latin" : "american",
+    ).replace(/^.*\//, "");
+  return (
+    <div class="scroll">
+      <table class="levels">
+        <thead>
+          <tr>
+            <td />
+            <For each={FRETS}>{(fret) => <th scope="col">{fret}</th>}</For>
+          </tr>
+        </thead>
+        <tbody>
+          <For
+            each={tuning()
+              .strings.map((note, string) => ({ note, string }))
+              .toReversed()}
+          >
+            {({ note, string }) => (
+              <tr>
+                <th scope="row">{writeName(note.letter + note.accidental, "american")}</th>
+                <For each={FRETS}>
+                  {(fret) => (
+                    <td class={levelAt(string, fret)} title={t().levels[levelAt(string, fret)]}>
+                      {noteAt(string, fret)}
+                    </td>
+                  )}
+                </For>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+      <p class="legend">
+        <For each={LEVELS}>{(level) => <span class={level}>{t().levels[level]}</span>}</For>
+      </p>
+    </div>
+  );
+}
+
+function Patterns(props: { items: readonly Item[] }) {
+  const groups = () => {
+    const all = new Map<string, { semitones: number; item: Item }[]>();
+    for (const item of props.items) {
+      const [kind, pattern = "", semitones] = item.itemKey.split(":");
+      if (kind !== "pattern") continue;
+      all.set(pattern, [...(all.get(pattern) ?? []), { semitones: Number(semitones), item }]);
+    }
+    return [...all];
+  };
+  return (
+    <For each={groups()}>
+      {([pattern, degrees]) => (
+        <p class="legend">
+          {patternName(pattern)?.[settings.language]}
+          <For each={degrees.toSorted((a, b) => a.semitones - b.semitones)}>
+            {({ semitones, item }) => (
+              <span class={levelOf(item)} title={t().levels[levelOf(item)]}>
+                {degreeName(semitones)}
+              </span>
+            )}
+          </For>
+        </p>
+      )}
+    </For>
+  );
+}
+
+function download(blob: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+
+export function ProgressScreen(props: { onBack: () => void }) {
+  const [all, { refetch }] = createResource(() => settings.profileId, overview);
+  const [message, setMessage] = createSignal("");
+  const [deleting, setDeleting] = createSignal(false);
+  let picker: HTMLInputElement | undefined;
+  const active = () => profiles().find(({ id }) => id === settings.profileId);
+  // Only changes with the name, not each time that something is saved: that
+  // would erase what is being typed.
+  const name = createMemo(() => active()?.name ?? "");
+  const byKey = () => new Map(all()?.items.map((item) => [item.itemKey, item]));
+
+  async function open(file: File | undefined) {
+    if (!file) return;
+    try {
+      setMessage(t().imported(await importProgress(file)));
+      await refetch();
+    } catch (error) {
+      console.warn(error);
+      setMessage(t().notABackup);
+    }
+  }
+
+  return (
+    <main class="setup">
+      <h1>{t().progress}</h1>
+      <Show when={all()}>
+        {(now) => (
+          <>
+            <p>
+              {week(now()).days > 0
+                ? t().week(week(now()).days, week(now()).minutes)
+                : t().weekNone}
+            </p>
+            <h2>{t().neckNotes}</h2>
+            <NeckLevels items={byKey()} />
+            <Patterns items={now().items} />
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(summary(now()));
+                setMessage(t().copied);
+              }}
+            >
+              {t().copySummary}
+            </button>
+          </>
+        )}
+      </Show>
+      <h2>{t().otherDevices}</h2>
+      <div class="actions">
+        <button
+          type="button"
+          onClick={async () => {
+            const date = new Date().toISOString().slice(0, 10);
+            download(await exportProgress(), `bassup-${date}.json`);
+          }}
+        >
+          {t().exportProgress}
+        </button>
+        <button type="button" onClick={() => picker?.click()}>
+          {t().importProgress}
+        </button>
+        <input
+          ref={(element) => {
+            picker = element;
+          }}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(event) => {
+            void open(event.currentTarget.files?.[0]);
+            event.currentTarget.value = "";
+          }}
+        />
+        <p role="status">{message()}</p>
+      </div>
+      <form onSubmit={(event) => event.preventDefault()}>
+        <Choice
+          label={t().profile}
+          value={settings.profileId}
+          options={profiles().map(({ id, name }) => [id, name || t().unnamed] as const)}
+          onChange={(id) => {
+            const chosen = profiles().find((each) => each.id === id);
+            if (chosen) switchProfile(chosen);
+          }}
+        />
+        <label>
+          {t().name}
+          <input
+            type="text"
+            maxLength={40}
+            value={name()}
+            onChange={(event) => void renameProfile(event.currentTarget.value.trim())}
+          />
+        </label>
+        <button type="button" onClick={() => void createProfile()}>
+          {t().newProfile}
+        </button>
+        <Show
+          when={deleting()}
+          fallback={
+            <button type="button" onClick={() => setDeleting(true)}>
+              {t().deleteProfile}
+            </button>
+          }
+        >
+          <p class="error">{t().deleteWarning}</p>
+          <button
+            type="button"
+            class="error"
+            onClick={() => {
+              setDeleting(false);
+              void deleteProfile();
+            }}
+          >
+            {t().deleteConfirm}
+          </button>
+          <button type="button" onClick={() => setDeleting(false)}>
+            {t().cancel}
+          </button>
+        </Show>
+      </form>
+      <button type="button" onClick={() => props.onBack()}>
+        {t().back}
+      </button>
+    </main>
+  );
+}

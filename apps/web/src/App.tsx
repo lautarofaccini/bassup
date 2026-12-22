@@ -5,13 +5,14 @@ import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.t
 import { Calibration } from "./Calibration.tsx";
 import { keepAwake, type Listening, startListening } from "./listen.ts";
 import { Practice, type Progress, Summary } from "./Practice.tsx";
-import { keepProgress, loadPast, type Past } from "./progress.ts";
+import { ProgressScreen } from "./ProgressScreen.tsx";
+import { keepProgress, loadPast, type Past, saveProfileSettings } from "./progress.ts";
 import { Setup } from "./Setup.tsx";
 import { saveSettings, t } from "./settings.ts";
 
 type Screen =
   | { at: "setup"; error: string | null }
-  | { at: "opening" | "quiet" }
+  | { at: "opening" | "quiet" | "progress" }
   | { at: "playing"; heard: number; input: AudioInput; gate: number }
   | { at: "practice"; exercise: Exercise; listening: Listening; past: Past }
   | { at: "test"; listening: Listening }
@@ -20,6 +21,7 @@ type Screen =
 
 export function App() {
   saveSettings();
+  saveProfileSettings();
   const [screen, setScreen] = createSignal<Screen>({ at: "setup", error: null });
   let stop = () => {};
   onCleanup(() => stop());
@@ -77,7 +79,17 @@ export function App() {
   return (
     <Switch>
       <Match when={when("setup")}>
-        {(now) => <Setup error={now().error} onPractice={practice} onTest={() => start()} />}
+        {(now) => (
+          <Setup
+            error={now().error}
+            onPractice={practice}
+            onTest={() => start()}
+            onProgress={() => show({ at: "progress" })}
+          />
+        )}
+      </Match>
+      <Match when={screen().at === "progress"}>
+        <ProgressScreen onBack={() => home()} />
       </Match>
       <Match when={screen().at === "opening"}>{message(t().opening, "\u00a0")}</Match>
       <Match when={screen().at === "quiet"}>{message(t().quiet, t().quietHint)}</Match>
