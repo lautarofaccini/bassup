@@ -10,7 +10,7 @@ use crate::BLOCK;
 const BANDS: usize = 7;
 const LOWEST_BAND_HZ: f32 = 100.0;
 /// How much louder than before a band has to get.
-const RISE: f32 = 1.5;
+const RISE: f32 = 1.55;
 /// Bands that have to rise together: noise rises in one at a time.
 const RISING_BANDS: usize = 2;
 /// A second pluck cannot come before this, in seconds. A sixteenth note at
