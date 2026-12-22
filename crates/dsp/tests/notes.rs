@@ -144,3 +144,51 @@ fn noise_and_hum_are_not_notes() {
     let sound: Vec<f32> = (0..RATE as usize * 60).map(hum).collect();
     assert_eq!(listen(&sound, RATE, 22, 59, 440.0), []);
 }
+
+/// Browsers skip sound now and then. The cut clicks, but nobody played. Before
+/// telling clicks from plucks, more than 90 % of the cuts became a note.
+#[test]
+fn skipped_sound_is_rarely_a_note() {
+    // Samples that are lost and samples of silence in their place.
+    const CUTS: [(usize, usize); 6] = [
+        (128, 0),
+        (480, 0),
+        (2048, 0),
+        (0, 128),
+        (0, 480),
+        (480, 480),
+    ];
+    let count = |source: Source| {
+        let mut invented = [0; CUTS.len()];
+        for midi in [22, 28, 33, 38, 43, 52] {
+            let (sound, _) = play(
+                &[midi],
+                &Phrase {
+                    source,
+                    gap: 1.0,
+                    ..PHRASE
+                },
+            );
+            for (invented, (lost, silence)) in invented.iter_mut().zip(CUTS) {
+                for i in 0..10 {
+                    let at = 28_800 + i * 3_011;
+                    let mut cut = sound[..at].to_vec();
+                    cut.resize(at + silence, 0.0);
+                    cut.extend(&sound[at + lost..]);
+                    *invented += (listen(&cut, RATE, 22, 59, 440.0).len() != 1) as u32;
+                }
+            }
+        }
+        invented
+    };
+    let counts = std::thread::scope(|scope| {
+        SOURCES
+            .map(|source| scope.spawn(move || count(source)))
+            .map(|thread| thread.join().unwrap())
+    });
+    for (i, cut) in CUTS.iter().enumerate() {
+        let invented: u32 = counts.iter().map(|count| count[i]).sum();
+        println!("{cut:?}: {invented} of 240");
+        assert!(invented <= 20, "{cut:?}: {invented} of 240");
+    }
+}
