@@ -86,8 +86,8 @@ test("the route waits until the string is muted", async ({ baseURL }, info) => {
   });
 });
 
-test("a scale is played without muting between notes", async ({ baseURL }, info) => {
-  test.setTimeout(60_000);
+test("a scale is played without muting, saved and continued", async ({ baseURL }, info) => {
+  test.setTimeout(90_000);
   const wav = info.outputPath("scale.wav");
   // C major up and down: with help, and then from memory with a wrong third.
   const up = [36, 38, 40, 41, 43, 45, 47, 48];
@@ -106,6 +106,9 @@ test("a scale is played without muting between notes", async ({ baseURL }, info)
     await expect(page.getByText("14 de 15 a la primera")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Terminar" }).click();
     await expect(page.getByText("Escala mayor: 3 (1/2)")).toBeVisible();
+    await page.reload();
+    await page.getByRole("button", { name: "Escala mayor 93 %", exact: true }).click();
+    await expect(page.getByText("Escala mayor de F (Fa)")).toBeVisible({ timeout: 30_000 });
   });
 });
 
@@ -119,6 +122,22 @@ test("practice shows the answer and then waits when nobody plays", async ({ base
     await expect(page.getByRole("img", { name: /Traste|Al aire/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 60_000 });
   });
+});
+
+test("waits for the other tab to close", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ locale: "es-AR", ...(baseURL && { baseURL }) });
+  const first = await context.newPage();
+  await first.goto("/");
+  await expect(first.getByRole("button", { name: "Cuerdas al aire" }).first()).toBeEnabled();
+  await expect(first.locator(".primary")).toHaveText("Cuerdas al aire");
+  const second = await context.newPage();
+  await second.goto("/");
+  const warning = second.getByText("Bassup está abierto en otra pestaña");
+  await expect(warning).toBeVisible({ timeout: 10_000 });
+  await first.close();
+  await expect(warning).toBeHidden();
+  await expect(second.getByText("No se puede guardar")).toBeHidden();
+  await context.close();
 });
 
 test("remembers the settings", async ({ browser, baseURL }) => {

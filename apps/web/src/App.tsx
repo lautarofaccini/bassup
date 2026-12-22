@@ -5,14 +5,15 @@ import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.t
 import { Calibration } from "./Calibration.tsx";
 import { keepAwake, type Listening, startListening } from "./listen.ts";
 import { Practice, type Progress, Summary } from "./Practice.tsx";
+import { keepProgress, loadPast, type Past } from "./progress.ts";
 import { Setup } from "./Setup.tsx";
-import { saveSettings, setSettings, t } from "./settings.ts";
+import { saveSettings, t } from "./settings.ts";
 
 type Screen =
   | { at: "setup"; error: string | null }
   | { at: "opening" | "quiet" }
   | { at: "playing"; heard: number; input: AudioInput; gate: number }
-  | { at: "practice"; exercise: Exercise; listening: Listening }
+  | { at: "practice"; exercise: Exercise; listening: Listening; past: Past }
   | { at: "test"; listening: Listening }
   | { at: "summary"; exercise: Exercise; progress: Progress }
   | { at: "testSummary"; result: TestResult };
@@ -46,7 +47,8 @@ export function App() {
         onQuiet: () => setScreen({ at: "quiet" }),
         onPlay: (heard, input, gate) => setScreen({ at: "playing", heard, input, gate }),
       });
-      setScreen(exercise ? { at: "practice", exercise, listening } : { at: "test", listening });
+      if (!exercise) return setScreen({ at: "test", listening });
+      setScreen({ at: "practice", exercise, listening, past: await loadPast(exercise) });
     } catch (error) {
       sleep();
       home(t().errors[(error as Error).name] ?? t().unknownError);
@@ -60,7 +62,7 @@ export function App() {
     return now.at === at ? (now as Extract<Screen, { at: A }>) : undefined;
   };
   function practice(exercise: Exercise) {
-    setSettings("exerciseId", exercise.id);
+    keepProgress();
     void start(exercise);
   }
   const message = (title: string, hint: string) => (
@@ -90,10 +92,11 @@ export function App() {
         )}
       </Match>
       <Match when={when("practice")} keyed>
-        {({ exercise, listening }) => (
+        {({ exercise, listening, past }) => (
           <Practice
             exercise={exercise}
             listening={listening}
+            past={past}
             onFinish={(progress) => show({ at: "summary", exercise, progress })}
           />
         )}

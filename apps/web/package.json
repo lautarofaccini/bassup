@@ -14,6 +14,7 @@
     "@bassup/audio": "workspace:*",
     "@bassup/content": "workspace:*",
     "@bassup/core": "workspace:*",
+    "@bassup/db": "workspace:*",
     "solid-js": "1.9.21",
     "valibot": "1.6.0"
   },
@@ -28,8 +29,21 @@
   "size-limit": [
     {
       "name": "JS inicial",
-      "path": "dist/assets/*.js",
+      "path": [
+        "dist/assets/*.js",
+        "!dist/assets/worker-*.js",
+        "!dist/assets/sqlite3-*.js"
+      ],
       "limit": "100 kB",
+      "gzip": true
+    },
+    {
+      "name": "Base de datos",
+      "path": [
+        "dist/assets/worker-*.js",
+        "dist/assets/sqlite3-*.wasm"
+      ],
+      "limit": "560 kB",
       "gzip": true
     }
   ]

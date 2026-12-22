@@ -273,6 +273,11 @@ button:disabled {
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: 0.6rem;
 }
+.suggested {
+  display: grid;
+  gap: 0.6rem;
+}
+.suggested h2,
 .module h2 {
   grid-column: 1 / -1;
   font-size: 1.1rem;
