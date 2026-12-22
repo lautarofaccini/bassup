@@ -7,6 +7,8 @@ use std::sync::Arc;
 /// Periods of the lowest note that fit in the window. Gives 4096 samples at
 /// 48 kHz for a bass tuned down to Bb0, and less for higher tunings.
 const WINDOW_PERIODS: f32 = 2.3;
+/// Longest period compared, as a part of the frame: 1.7 periods have to fit.
+const MAX_LAG: f32 = 0.6;
 /// The first peak this close to the highest one marks the period.
 const PEAK_RATIO: f32 = 0.9;
 /// Below this level there is only silence.
@@ -23,6 +25,8 @@ pub struct PitchDetector {
     sample_rate: f32,
     max_hz: f32,
     window: usize,
+    /// Samples in the current frame, up to `window`.
+    len: usize,
     fft_len: usize,
     frame: Vec<f32>,
     time: Vec<f32>,
@@ -55,6 +59,7 @@ impl PitchDetector {
             sample_rate,
             max_hz,
             window,
+            len: 0,
             fft_len,
             frame: vec![0.0; window],
             time: vec![0.0; fft_len],
@@ -66,20 +71,22 @@ impl PitchDetector {
         }
     }
 
-    /// Samples that `detect` analyzes.
+    /// Longest frame that `detect` accepts.
     pub fn window(&self) -> usize {
         self.window
     }
 
-    /// Pitch of the last `window` samples, given in two consecutive parts so
-    /// a ring buffer can be read without copying it first.
+    /// Pitch of up to `window` samples, given in two consecutive parts so a
+    /// ring buffer can be read without copying it first.
     pub fn detect(&mut self, older: &[f32], newer: &[f32]) -> Option<Pitch> {
-        self.frame[..older.len()].copy_from_slice(older);
-        self.frame[older.len()..].copy_from_slice(newer);
-        let mean = self.frame.iter().sum::<f32>() / self.window as f32;
-        self.frame.iter_mut().for_each(|x| *x -= mean);
-        let energy: f32 = self.frame.iter().map(|x| x * x).sum();
-        if energy < MIN_RMS * MIN_RMS * self.window as f32 {
+        self.len = older.len() + newer.len();
+        let frame = &mut self.frame[..self.len];
+        frame[..older.len()].copy_from_slice(older);
+        frame[older.len()..].copy_from_slice(newer);
+        let mean = frame.iter().sum::<f32>() / frame.len().max(1) as f32;
+        frame.iter_mut().for_each(|x| *x -= mean);
+        let energy: f32 = frame.iter().map(|x| x * x).sum();
+        if energy <= MIN_RMS * MIN_RMS * frame.len() as f32 {
             return None;
         }
         self.autocorrelate();
@@ -89,8 +96,8 @@ impl PitchDetector {
 
     /// Leaves the autocorrelation of `frame` in `time`, scaled by `fft_len`.
     fn autocorrelate(&mut self) {
-        self.time[..self.window].copy_from_slice(&self.frame);
-        self.time[self.window..].fill(0.0);
+        self.time[..self.len].copy_from_slice(&self.frame[..self.len]);
+        self.time[self.len..].fill(0.0);
         let scratch = &mut self.scratch[..self.forward.get_scratch_len()];
         self.forward
             .process_with_scratch(&mut self.time, &mut self.freq, scratch)
@@ -104,23 +111,30 @@ impl PitchDetector {
             .expect("buffers match the plan");
     }
 
+    /// Longest delay to compare: the period of the lowest note, or what fits.
+    fn lags(&self) -> usize {
+        self.nsdf.len().min((self.len as f32 * MAX_LAG) as usize)
+    }
+
     /// Divides by the energy of the overlapping parts: 1 is a perfect repeat.
     fn normalize(&mut self, energy: f32) {
         let scale = 2.0 / self.fft_len as f32;
         let mut norm = 2.0 * energy;
-        for lag in 0..self.nsdf.len() {
+        for lag in 0..self.lags() {
             if lag > 0 {
-                norm -= self.frame[lag - 1].powi(2) + self.frame[self.window - lag].powi(2);
+                norm -= self.frame[lag - 1].powi(2) + self.frame[self.len - lag].powi(2);
             }
             self.nsdf[lag] = scale * self.time[lag] / norm.max(1e-12);
         }
     }
 
     fn pick_peak(&self) -> Option<Pitch> {
-        let n = &self.nsdf;
+        let n = &self.nsdf[..self.lags()];
         let start = n.iter().position(|v| *v <= 0.0)?.max(1);
-        let peaks =
-            || (start..n.len() - 1).filter(|&i| n[i] > 0.0 && n[i] >= n[i - 1] && n[i] > n[i + 1]);
+        let peaks = || {
+            (start..n.len().saturating_sub(1))
+                .filter(|&i| n[i] > 0.0 && n[i] >= n[i - 1] && n[i] > n[i + 1])
+        };
         let best = peaks().map(|i| n[i]).fold(0.0, f32::max);
         let i = peaks().find(|&i| n[i] >= PEAK_RATIO * best)?;
         // Parabola through the peak, for precision below one sample.
