@@ -1,10 +1,11 @@
-// Deploys apps/web/dist to Cloudflare Pages from CI and exposes the resulting URL.
+// Deploys DIR (the web app by default) to Cloudflare Pages from CI and exposes the resulting URL.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const PROJECT = "bassup";
+const DIR = process.env.DIR ?? "apps/web/dist";
 const { BRANCH, COMMIT, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, GITHUB_OUTPUT } = process.env;
 for (const [name, value] of Object.entries({
   BRANCH,
@@ -34,7 +35,7 @@ function wrangler(...args) {
 if (project.status === 404) wrangler("project", "create", PROJECT, "--production-branch", "main");
 wrangler(
   "deploy",
-  "apps/web/dist",
+  DIR,
   `--project-name=${PROJECT}`,
   `--branch=${BRANCH}`,
   `--commit-hash=${COMMIT}`,

@@ -1,6 +1,6 @@
 import { createReadStream, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, resolve } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 
 export const here = import.meta.dirname;
 export const out = join(here, "out");
@@ -22,6 +22,7 @@ const sqliteDir = join(here, "node_modules/@sqlite.org/sqlite-wasm/dist");
 function locate(path) {
   if (path === "/dsp.wasm") return wasm;
   if (path === "/signal.f32") return join(out, "signal.f32");
+  if (path.startsWith("/latency/")) return join(here, "latency", basename(path));
   const [dir, rel] = path.startsWith("/sqlite/")
     ? [sqliteDir, path.slice(8)]
     : [join(here, "web"), path.slice(1)];
