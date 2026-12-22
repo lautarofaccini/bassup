@@ -159,7 +159,7 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
         <p class="string-name">{stringName(step().string)}</p>
         <h1>{t().fret(step().fret)}</h1>
         <p class="feedback">{t().testSteps[phase()]}</p>
-        <Neck string={step().string} frets={[step().fret]} />
+        <Neck at={[step()]} />
       </section>
       <footer>
         <Show when={loudness.noisy}>

@@ -8,7 +8,7 @@ export interface RouteStep extends NeckQuestion {
 }
 
 /** Circle of fourths from C: the way the open strings of a bass move. */
-const FOURTHS: readonly PitchClass[] = Array.from({ length: 12 }, (_, i) => (5 * i) % 12);
+export const FOURTHS: readonly PitchClass[] = Array.from({ length: 12 }, (_, i) => (5 * i) % 12);
 
 /**
  * One note at a time across the whole neck: up and down looking at it, up and

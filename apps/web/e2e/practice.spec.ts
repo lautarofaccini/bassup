@@ -86,6 +86,29 @@ test("the route waits until the string is muted", async ({ baseURL }, info) => {
   });
 });
 
+test("a scale is played without muting between notes", async ({ baseURL }, info) => {
+  test.setTimeout(60_000);
+  const wav = info.outputPath("scale.wav");
+  // C major up and down: with help, and then from memory with a wrong third.
+  const up = [36, 38, 40, 41, 43, 45, 47, 48];
+  const scale = [...up, ...up.toReversed().slice(1)];
+  const at = (start: number, notes: number[]) =>
+    notes.map((midi, i) => ({ at: start + 0.5 * i, midi, length: 0.55 }));
+  const second = [36, 38, 39, ...scale.slice(2)];
+  writeBass(wav, [...CALIBRATION, ...at(9, scale), ...at(20, second)], 60);
+  await open(wav, baseURL, async (page) => {
+    await page.getByRole("button", { name: "Escala mayor", exact: true }).click();
+    await expect(page.getByText("Escala mayor de C (Do)")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "B (Si)" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("De memoria")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Tocaste D#/Eb (Re#/Mib)")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "b7" })).toHaveCount(0);
+    await expect(page.getByText("14 de 15 a la primera")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Terminar" }).click();
+    await expect(page.getByText("Escala mayor: 3 (1/2)")).toBeVisible();
+  });
+});
+
 test("practice shows the answer and then waits when nobody plays", async ({ baseURL }, info) => {
   test.setTimeout(90_000);
   const wav = info.outputPath("silence.wav");

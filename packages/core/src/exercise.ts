@@ -1,0 +1,254 @@
+import { type Instrument, midiAt, type Position, positionsOf, type Tuning } from "./instrument.ts";
+import { type Answer, fretsFor, judge, type NeckOptions, neckQuestions } from "./neck-map.ts";
+import { FOURTHS, neckRoute } from "./neck-route.ts";
+import { isNatural, type PitchClass, pitchClassOf } from "./notation.ts";
+
+/** What an exercise asks for. The content package has the list. */
+export type ExerciseSpec =
+  /** Any note, more often the ones that fail. */
+  | { readonly kind: "random" }
+  /** One note on every string. */
+  | { readonly kind: "note" }
+  /** The open strings, skipping some. */
+  | { readonly kind: "openStrings" }
+  /** The same pitch on two neighbor strings. */
+  | { readonly kind: "unison" }
+  /** The notes at each of these frets. */
+  | { readonly kind: "frets"; readonly frets: readonly number[] }
+  /** Fret by fret along each string. */
+  | { readonly kind: "chromatic" }
+  /** All twelve notes, jumping the same interval. */
+  | { readonly kind: "cycle"; readonly semitones: number }
+  /** Scales, chords and intervals from a root that changes. */
+  | {
+      readonly kind: "pattern";
+      readonly patterns: readonly Pattern[];
+      /** Also goes back down to the root. */
+      readonly back: boolean;
+      /** Plays the root before each note. */
+      readonly fromRoot: boolean;
+    };
+
+export interface Pattern {
+  readonly id: string;
+  /** Distance of each note to the root, going up. The root is not listed. */
+  readonly semitones: readonly number[];
+}
+
+export interface Step {
+  readonly pitchClass: PitchClass;
+  /** String to play it on, or null for any. */
+  readonly string: number | null;
+  /** Exact pitch, or null for any octave. */
+  readonly midi: number | null;
+  /** Distance to the root of its pattern. */
+  readonly semitones: number | null;
+  readonly pattern: string | null;
+  readonly root: PitchClass | null;
+  /** The neck is shown while it is asked. */
+  readonly guided: boolean;
+  /** What is shown from memory: the note, its degree or nothing. */
+  readonly prompt: "note" | "degree" | "next";
+  /** Where to play it. */
+  readonly at: readonly Position[];
+  /** The rest of the shape. */
+  readonly around: readonly Position[];
+  readonly first: boolean;
+  /** After the last one the strings have to be muted; before it, they do not. */
+  readonly last: boolean;
+}
+
+const DEGREES = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"];
+
+/** Name of a distance to the root, as in "b3". The octave is 8. */
+export const degreeName = (semitones: number): string =>
+  semitones > 0 && semitones % 12 === 0 ? "8" : (DEGREES[semitones % 12] ?? "");
+
+type Draft = Partial<Step> & Pick<Step, "pitchClass">;
+
+const step = (draft: Draft): Step => ({
+  string: null,
+  midi: null,
+  semitones: null,
+  pattern: null,
+  root: null,
+  guided: false,
+  prompt: "note",
+  at: [],
+  around: [],
+  first: true,
+  last: true,
+  ...draft,
+});
+
+/** Notes played in a row: with help first and then from memory. */
+const run = (drafts: readonly Draft[]): Step[] =>
+  [true, false].flatMap((guided) =>
+    drafts.map((draft, i) =>
+      step({ ...draft, guided, first: i === 0, last: i === drafts.length - 1 }),
+    ),
+  );
+
+/** Up and down, without repeating the turn. */
+const roundTrip = <T>(up: readonly T[]): T[] => [...up, ...up.toReversed().slice(1)];
+
+/**
+ * Every step of an exercise, in order. After the last one it starts over. Empty
+ * when nothing fits the options, and for random notes, which have no order.
+ */
+export function exerciseSteps(
+  spec: ExerciseSpec,
+  instrument: Instrument,
+  tuning: Tuning,
+  options: NeckOptions,
+): Step[] {
+  const { maxFret, accidentals, skippedStrings = [], skippedNotes = [] } = options;
+  const strings = tuning.strings.map((_, i) => i).filter((i) => !skippedStrings.includes(i));
+  const wanted = (note: PitchClass) => !skippedNotes.includes(note);
+  const place = (string: number, fret: number): Draft[] => {
+    const midi = midiAt(instrument, tuning, { string, fret });
+    if (midi === null || !wanted(pitchClassOf(midi))) return [];
+    return [{ pitchClass: pitchClassOf(midi), string, midi, at: [{ string, fret }] }];
+  };
+
+  switch (spec.kind) {
+    case "random":
+      return [];
+    case "note":
+      return neckRoute(instrument, tuning, options).map((question) => {
+        const on = (string: number) =>
+          fretsFor(instrument, tuning, { ...question, string }, maxFret).map((fret) => ({
+            string,
+            fret,
+          }));
+        const others = strings.filter((string) => string !== question.string);
+        return step({ ...question, at: on(question.string), around: others.flatMap(on) });
+      });
+    case "openStrings": {
+      if (strings.length < 2) return [];
+      // Neighbors, then every other one, and so on.
+      const jumps = strings.slice(1).map((_, i) => i + 1);
+      const orders = jumps.map((jump) =>
+        strings.slice(0, -jump).flatMap((from, i) => [from, strings[i + jump] ?? from]),
+      );
+      return orders
+        .map((order) => order.filter((string, i) => string !== order[i - 1]))
+        .flatMap((order) => run(roundTrip(order).flatMap((string) => place(string, 0))));
+    }
+    case "unison":
+      return strings.slice(1).flatMap((high, i) => {
+        const low = strings[i] ?? high;
+        const gap = (tuning.strings[high]?.midi ?? 0) - (tuning.strings[low]?.midi ?? 0);
+        const pairs = Array.from({ length: Math.max(0, maxFret - gap + 1) }, (_, fret) => [
+          ...place(low, fret + gap),
+          ...place(high, fret),
+        ]).flat();
+        const natural = pairs.filter((pair) => accidentals || isNatural(pair.pitchClass));
+        return [true, false].flatMap((guided) => natural.map((pair) => step({ ...pair, guided })));
+      });
+    case "frets":
+      return spec.frets
+        .filter((fret) => fret <= maxFret)
+        .flatMap((fret) => {
+          const lap = roundTrip(strings).flatMap((string) => place(string, fret));
+          const around = lap.flatMap((each) => each.at ?? []);
+          return run(lap.map((each) => ({ ...each, around })));
+        });
+    case "chromatic":
+      return strings.flatMap((string) => {
+        const frets = Array.from({ length: Math.min(maxFret, instrument.frets) + 1 }, (_, i) => i);
+        return run(roundTrip(frets).flatMap((fret) => place(string, fret)));
+      });
+    case "cycle": {
+      if (strings.length === 0) return [];
+      const notes = Array.from({ length: 13 }, (_, i) => (i * spec.semitones) % 12);
+      return run(
+        notes.map((pitchClass, i) => {
+          const all = strings.flatMap((string) =>
+            fretsFor(instrument, tuning, { string, pitchClass }).map((fret) => ({ string, fret })),
+          );
+          const [nearest] = all.toSorted((a, b) => a.fret - b.fret);
+          return { pitchClass, at: nearest ? [nearest] : [], prompt: i === 0 ? "note" : "next" };
+        }),
+      );
+    }
+    case "pattern":
+      return FOURTHS.filter((root) => wanted(root) && (accidentals || isNatural(root))).flatMap(
+        (root) =>
+          spec.patterns.flatMap((pattern) => {
+            const shape = shapeOf(instrument, tuning, strings, root, [0, ...pattern.semitones]);
+            if (!shape) return [];
+            const up = spec.fromRoot
+              ? shape.slice(1).flatMap((each) => [...shape.slice(0, 1), each])
+              : shape;
+            const around = shape.map((each) => each.position);
+            const order = spec.back && !spec.fromRoot ? roundTrip(up) : up;
+            return run(
+              order.map(({ semitones, position }, i) => ({
+                pitchClass: (root + semitones) % 12,
+                semitones,
+                pattern: pattern.id,
+                root,
+                prompt: i === 0 ? "note" : "degree",
+                at: [position],
+                around,
+              })),
+            );
+          }),
+      );
+  }
+}
+
+/**
+ * Places a pattern without moving the hand, as low as it fits. The player may
+ * use any other place: this one is only the example.
+ */
+function shapeOf(
+  instrument: Instrument,
+  tuning: Tuning,
+  strings: readonly number[],
+  root: PitchClass,
+  semitones: readonly number[],
+): { semitones: number; position: Position }[] | null {
+  for (const string of strings) {
+    for (const fret of fretsFor(instrument, tuning, { string, pitchClass: root }, 12)) {
+      const low = midiAt(instrument, tuning, { string, fret }) ?? 0;
+      const shape = semitones.flatMap((distance) => {
+        if (distance === 0) return [{ semitones: 0, position: { string, fret } }];
+        const reach = (at: Position) => Math.abs(at.fret - fret - 1);
+        const [position] = positionsOf(instrument, tuning, low + distance)
+          .filter((at) => strings.includes(at.string) && at.string >= string)
+          .toSorted((a, b) => reach(a) - reach(b));
+        return position ? [{ semitones: distance, position }] : [];
+      });
+      if (shape.length === semitones.length) return shape;
+    }
+  }
+  return null;
+}
+
+/** `root` is the pitch that the player chose as root, once known. */
+export function judgeStep(
+  instrument: Instrument,
+  tuning: Tuning,
+  { pitchClass, string, midi, semitones }: Step,
+  played: number,
+  root: number | null,
+): Answer {
+  if (pitchClassOf(played) !== pitchClass) return "wrong_note";
+  const exact = semitones !== null && root !== null ? root + semitones : midi;
+  if (exact !== null) return played === exact ? "right" : "wrong_octave";
+  if (string !== null) return judge(instrument, tuning, { string, pitchClass }, played);
+  return "right";
+}
+
+/** Whether there is anything to play with these options. */
+export function hasSteps(
+  spec: ExerciseSpec,
+  instrument: Instrument,
+  tuning: Tuning,
+  options: NeckOptions,
+): boolean {
+  const all = spec.kind === "random" ? neckQuestions : exerciseSteps.bind(null, spec);
+  return all(instrument, tuning, options).length > 0;
+}

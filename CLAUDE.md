@@ -30,7 +30,7 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - `fixtures`: grabaciones etiquetadas.
 - `packages/audio`: micrófono, AudioWorklet y nivel mínimo.
 - `packages/core`: lógica musical en TypeScript puro.
-- `packages/content`: afinaciones (y después ejercicios) como JSON validado con Valibot.
+- `packages/content`: afinaciones y ejercicios como JSON validado con Valibot.
 - `docs/adr`: decisiones de arquitectura.
 
 Se crean cuando empieza su tarea: `packages/db`, `packages/vision` (Fase 4).

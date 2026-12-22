@@ -1,18 +1,19 @@
 import type { AudioInput } from "@bassup/audio";
+import type { Exercise } from "@bassup/content";
 import { createSignal, Match, onCleanup, Switch } from "solid-js";
 import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.tsx";
 import { Calibration } from "./Calibration.tsx";
 import { keepAwake, type Listening, startListening } from "./listen.ts";
-import { type Exercise, Practice, type Progress, Summary } from "./Practice.tsx";
+import { Practice, type Progress, Summary } from "./Practice.tsx";
 import { Setup } from "./Setup.tsx";
-import { saveSettings, t } from "./settings.ts";
+import { saveSettings, setSettings, t } from "./settings.ts";
 
-type Mode = Exercise | "test";
 type Screen =
   | { at: "setup"; error: string | null }
   | { at: "opening" | "quiet" }
   | { at: "playing"; heard: number; input: AudioInput; gate: number }
-  | { at: Mode; listening: Listening }
+  | { at: "practice"; exercise: Exercise; listening: Listening }
+  | { at: "test"; listening: Listening }
   | { at: "summary"; exercise: Exercise; progress: Progress }
   | { at: "testSummary"; result: TestResult };
 
@@ -29,11 +30,12 @@ export function App() {
   }
   const home = (error: string | null = null) => show({ at: "setup", error });
 
-  async function start(mode: Mode) {
+  /** Without an exercise, the amp test. */
+  async function start(exercise?: Exercise) {
     show({ at: "opening" });
     const sleep = keepAwake();
     try {
-      const listening = await startListening(mode === "test" ? TEST_SECONDS : 0, {
+      const listening = await startListening(exercise ? 0 : TEST_SECONDS, {
         onOpen(input) {
           stop = () => {
             sleep();
@@ -44,7 +46,7 @@ export function App() {
         onQuiet: () => setScreen({ at: "quiet" }),
         onPlay: (heard, input, gate) => setScreen({ at: "playing", heard, input, gate }),
       });
-      setScreen({ at: mode, listening });
+      setScreen(exercise ? { at: "practice", exercise, listening } : { at: "test", listening });
     } catch (error) {
       sleep();
       home(t().errors[(error as Error).name] ?? t().unknownError);
@@ -57,23 +59,10 @@ export function App() {
     const now = screen();
     return now.at === at ? (now as Extract<Screen, { at: A }>) : undefined;
   };
-  // These screens share a shape, so they are told apart by hand.
-  const listeningFor = (mode: Mode) => {
-    const now = screen();
-    return now.at === mode && "listening" in now ? now.listening : undefined;
-  };
-
-  const exercise = (kind: Exercise) => (
-    <Match when={listeningFor(kind)} keyed>
-      {(listening) => (
-        <Practice
-          exercise={kind}
-          listening={listening}
-          onFinish={(progress) => show({ at: "summary", exercise: kind, progress })}
-        />
-      )}
-    </Match>
-  );
+  function practice(exercise: Exercise) {
+    setSettings("exerciseId", exercise.id);
+    void start(exercise);
+  }
   const message = (title: string, hint: string) => (
     <main class="stage">
       <section class="prompt" aria-live="polite">
@@ -86,7 +75,7 @@ export function App() {
   return (
     <Switch>
       <Match when={when("setup")}>
-        {(now) => <Setup error={now().error} onPractice={start} onTest={() => start("test")} />}
+        {(now) => <Setup error={now().error} onPractice={practice} onTest={() => start()} />}
       </Match>
       <Match when={screen().at === "opening"}>{message(t().opening, "\u00a0")}</Match>
       <Match when={screen().at === "quiet"}>{message(t().quiet, t().quietHint)}</Match>
@@ -100,10 +89,17 @@ export function App() {
           />
         )}
       </Match>
-      {exercise("route")}
-      {exercise("random")}
-      <Match when={listeningFor("test")} keyed>
-        {(listening) => (
+      <Match when={when("practice")} keyed>
+        {({ exercise, listening }) => (
+          <Practice
+            exercise={exercise}
+            listening={listening}
+            onFinish={(progress) => show({ at: "summary", exercise, progress })}
+          />
+        )}
+      </Match>
+      <Match when={when("test")} keyed>
+        {({ listening }) => (
           <AmpTest
             listening={listening}
             onFinish={(result) => show({ at: "testSummary", result })}
@@ -121,7 +117,7 @@ export function App() {
       </Match>
       <Match when={when("testSummary")}>
         {(now) => (
-          <TestSummary result={now().result} onAgain={() => start("test")} onBack={() => home()} />
+          <TestSummary result={now().result} onAgain={() => start()} onBack={() => home()} />
         )}
       </Match>
     </Switch>

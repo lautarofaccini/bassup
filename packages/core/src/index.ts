@@ -1,3 +1,4 @@
+export * from "./exercise.ts";
 export * from "./instrument.ts";
 export * from "./neck-map.ts";
 export * from "./neck-route.ts";

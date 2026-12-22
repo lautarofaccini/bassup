@@ -1,17 +1,16 @@
 import { isDesktop, nativeDevices } from "@bassup/audio";
-import { tuningLibrary } from "@bassup/content";
+import { type Exercise, exerciseLibrary, MODULES, tuningLibrary } from "@bassup/content";
 import {
+  hasSteps,
   isNatural,
   NOTATIONS,
   type Notation,
-  neckQuestions,
   pitchClassName,
   stringNumber,
   writeName,
 } from "@bassup/core";
 import { createResource, For, type JSX, Show } from "solid-js";
 import { LANGUAGES, type Language } from "./i18n.ts";
-import type { Exercise } from "./Practice.tsx";
 import {
   FRETS,
   instrument,
@@ -127,7 +126,8 @@ export function Setup(props: {
     Array.from({ length: 12 }, (_, note) => note)
       .filter((note) => settings.accidentals || isNatural(note))
       .map((note) => [note, pitchClassName(note, settings.notation)] as const);
-  const empty = () => neckQuestions(instrument(), tuning(), neckOptions()).length === 0;
+  const ready = (exercise: Exercise) => hasSteps(exercise, instrument(), tuning(), neckOptions());
+  const last = () => exerciseLibrary.find(({ id }) => id === settings.exerciseId);
   return (
     <main class="setup">
       <h1>Bassup</h1>
@@ -137,28 +137,38 @@ export function Setup(props: {
           {props.error}
         </p>
       </Show>
-      <div class="actions">
-        <Show when={empty()}>
-          <p class="error">{t().empty}</p>
-        </Show>
-        <button
-          type="button"
-          class="primary"
-          disabled={empty()}
-          onClick={() => props.onPractice("route")}
-        >
-          {t().route}
-        </button>
-        <small>{t().routeHint}</small>
-        <button type="button" disabled={empty()} onClick={() => props.onPractice("random")}>
-          {t().random}
-        </button>
-        <small>{t().randomHint}</small>
-        <button type="button" onClick={() => props.onTest()}>
-          {t().ampTest}
-        </button>
-        <small>{t().ampTestHint}</small>
-      </div>
+      <Show when={last()}>
+        {(exercise) => (
+          <button
+            type="button"
+            class="primary"
+            disabled={!ready(exercise())}
+            onClick={() => props.onPractice(exercise())}
+          >
+            {exercise().name[settings.language]}
+          </button>
+        )}
+      </Show>
+      <For each={MODULES}>
+        {(module) => (
+          <section class="module">
+            <h2>{t().modules[module]}</h2>
+            <For each={exerciseLibrary.filter((each) => each.module === module)}>
+              {(exercise) => (
+                <Show when={exercise.id !== settings.exerciseId}>
+                  <button
+                    type="button"
+                    disabled={!ready(exercise)}
+                    onClick={() => props.onPractice(exercise)}
+                  >
+                    {exercise.name[settings.language]}
+                  </button>
+                </Show>
+              )}
+            </For>
+          </section>
+        )}
+      </For>
       <form onSubmit={(event) => event.preventDefault()}>
         <Choice
           label={t().tuning}
@@ -221,6 +231,12 @@ export function Setup(props: {
           onChange={(language) => setSettings("language", language)}
         />
       </form>
+      <div class="actions">
+        <button type="button" onClick={() => props.onTest()}>
+          {t().ampTest}
+        </button>
+        <small>{t().ampTestHint}</small>
+      </div>
     </main>
   );
 }
