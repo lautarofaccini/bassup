@@ -47,6 +47,14 @@ const SPECS: ExerciseSpec[] = [
   { kind: "chromatic" },
   { kind: "cycle", semitones: 5 },
   pattern([12]),
+  {
+    kind: "ear",
+    patterns: [
+      { id: "p", semitones: [4] },
+      { id: "q", semitones: [12] },
+    ],
+  },
+  { kind: "pulse", notes: 8 },
   pattern([4, 7, 11], { back: true }),
   pattern(MAJOR, { back: true }),
   pattern(MAJOR, { fromRoot: true }),
@@ -103,7 +111,7 @@ test("every example is right, in any tuning and with fewer strings", () => {
 });
 
 test("without muting, the same pitch is never asked twice in a row", () => {
-  for (const spec of SPECS) {
+  for (const spec of SPECS.filter(({ kind }) => kind !== "pulse")) {
     const list = steps(spec, { ...all, accidentals: true });
     list.forEach((step, i) => {
       const next = list[i + 1];

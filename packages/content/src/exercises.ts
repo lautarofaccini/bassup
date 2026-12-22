@@ -5,7 +5,7 @@ import { localized } from "./localized.ts";
 import patterns from "./patterns.json" with { type: "json" };
 
 /** In the order to learn them. So are the exercises inside each one. */
-export const MODULES = ["fretboard", "intervals", "scales"] as const;
+export const MODULES = ["fretboard", "intervals", "scales", "ear", "tempo"] as const;
 export type Module = (typeof MODULES)[number];
 
 const fret = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(24));
@@ -26,6 +26,13 @@ const base = {
   id: v.pipe(v.string(), v.regex(/^[a-z]+(-[a-z]+)*$/)),
   module: v.picklist(MODULES),
   name: localized,
+  /** Played with a metronome. The player starts here and speeds up. */
+  tempo: v.optional(
+    v.strictObject({
+      bpm: v.pipe(v.number(), v.integer(), v.minValue(40), v.maxValue(200)),
+      notesPerBeat: v.picklist([1, 2]),
+    }),
+  ),
 };
 
 export const exerciseLibrarySchema = v.pipe(
@@ -43,6 +50,16 @@ export const exerciseLibrarySchema = v.pipe(
       v.strictObject({ ...base, kind: v.literal("cycle"), semitones: v.picklist([5, 7]) }),
       v.strictObject({
         ...base,
+        kind: v.literal("pulse"),
+        notes: v.pipe(v.number(), v.integer(), v.minValue(4), v.maxValue(32)),
+      }),
+      v.strictObject({
+        ...base,
+        kind: v.literal("ear"),
+        patterns: v.pipe(v.array(pattern), v.minLength(1)),
+      }),
+      v.strictObject({
+        ...base,
         kind: v.literal("pattern"),
         patterns: v.pipe(v.array(pattern), v.minLength(1)),
         back: v.optional(v.boolean(), false),
@@ -57,6 +74,7 @@ export interface ExerciseInfo {
   readonly id: string;
   readonly module: Module;
   readonly name: v.InferOutput<typeof localized>;
+  readonly tempo?: { readonly bpm: number; readonly notesPerBeat: 1 | 2 } | undefined;
 }
 export type Exercise = ExerciseInfo & ExerciseSpec;
 

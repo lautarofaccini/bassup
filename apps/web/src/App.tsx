@@ -9,6 +9,7 @@ import { ProgressScreen } from "./ProgressScreen.tsx";
 import { keepProgress, loadPast, type Past, saveProfileSettings } from "./progress.ts";
 import { Setup } from "./Setup.tsx";
 import { saveSettings, t } from "./settings.ts";
+import { Tempo, TempoSummary, type TempoSummaryData } from "./Tempo.tsx";
 import { Tuner } from "./Tuner.tsx";
 
 type Screen =
@@ -17,6 +18,8 @@ type Screen =
   | { at: "playing"; heard: number; input: AudioInput; gate: number }
   | { at: "tuner"; input: AudioInput }
   | { at: "practice"; exercise: Exercise; listening: Listening; past: Past }
+  | { at: "tempo"; exercise: Exercise; listening: Listening; past: Past }
+  | { at: "tempoSummary"; exercise: Exercise; summary: TempoSummaryData }
   | { at: "test"; listening: Listening }
   | { at: "summary"; exercise: Exercise; progress: Progress }
   | { at: "testSummary"; result: TestResult };
@@ -52,7 +55,8 @@ export function App() {
         onPlay: (heard, input, gate) => setScreen({ at: "playing", heard, input, gate }),
       });
       if (!exercise) return setScreen({ at: "test", listening });
-      setScreen({ at: "practice", exercise, listening, past: await loadPast(exercise) });
+      const past = await loadPast(exercise);
+      setScreen({ at: exercise.tempo ? "tempo" : "practice", exercise, listening, past });
     } catch (error) {
       sleep();
       fail(error);
@@ -137,6 +141,25 @@ export function App() {
             listening={listening}
             past={past}
             onFinish={(progress) => show({ at: "summary", exercise, progress })}
+          />
+        )}
+      </Match>
+      <Match when={when("tempo")} keyed>
+        {({ exercise, listening, past }) => (
+          <Tempo
+            exercise={exercise}
+            listening={listening}
+            past={past}
+            onFinish={(summary) => show({ at: "tempoSummary", exercise, summary })}
+          />
+        )}
+      </Match>
+      <Match when={when("tempoSummary")}>
+        {(now) => (
+          <TempoSummary
+            summary={now().summary}
+            onAgain={() => start(now().exercise)}
+            onBack={() => home()}
           />
         )}
       </Match>

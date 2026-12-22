@@ -38,9 +38,13 @@ const SKIP_AFTER = 8000;
 const GUIDED_PAUSE_AFTER = 20_000;
 /** Time to read "right" before it asks to mute the string. */
 const PRAISE = 700;
+/** The same, and to read which interval it was. */
+const EAR_PRAISE = 1800;
 /** Questions in a row without any sound before it waits for the player. */
 const PAUSE_AFTER = 3;
 
+/** Before an ear exercise plays its notes again, in milliseconds. */
+const REPLAY = 1200;
 /** Until the room is quiet after the voice, in seconds. */
 const AFTER_VOICE = 0.3;
 
@@ -117,8 +121,10 @@ export function Practice(props: {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopWaiting = () => {};
   let stopVoice = () => {};
-  const cues = settings.sounds ? createCues() : null;
-  onCleanup(() => cues?.close());
+  const cues = createCues();
+  onCleanup(cues.close);
+  /** An ear exercise is playing its notes. */
+  const [sounding, setSounding] = createSignal(false);
   /** While the app sounds, the microphone hears it. */
   let deaf = { from: 0, to: 0 };
   const gestures = settings.bassControl ? createGestures(tuned) : null;
@@ -126,7 +132,7 @@ export function Practice(props: {
   let doubt: { confirm: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
 
   function cue(name: Cue) {
-    if (!cues) return;
+    if (!settings.sounds) return;
     const now = input.now();
     deaf = { from: now, to: now + cues.play(name) };
   }
@@ -188,11 +194,39 @@ export function Practice(props: {
     setPhase("asking");
     recorded = next.guided;
     heardSomething = false;
+    stopVoice();
+    if (next.prompt === "ear") return playNotes(next, () => begin(next, input.now() + AFTER_VOICE));
     if (!settings.voice || !next.first) return begin(next, since);
     shownAt = Number.POSITIVE_INFINITY;
     stopVoice = speak(spokenStep(next), settings.language, () =>
       begin(next, input.now() + AFTER_VOICE),
     );
+  }
+
+  function playNotes(next: Step, done: () => void) {
+    const [at] = next.at;
+    const target = at ? (tuned.strings[at.string]?.midi ?? 0) + at.fret : 0;
+    const from = root ?? target - (next.semitones ?? 0);
+    shownAt = Number.POSITIVE_INFINITY;
+    setSounding(true);
+    const cancel = cues.listen([from, from + (next.semitones ?? 0)], tuned.a4Hz, () => {
+      setSounding(false);
+      done();
+    });
+    stopVoice = () => {
+      setSounding(false);
+      cancel();
+    };
+  }
+
+  function playAgain(next: Step) {
+    const again = setTimeout(() => {
+      playNotes(next, () => {
+        shownAt = input.now() + AFTER_VOICE;
+      });
+    }, REPLAY);
+    stopVoice();
+    stopVoice = () => clearTimeout(again);
   }
 
   /** From now on the player can answer. */
@@ -207,6 +241,7 @@ export function Practice(props: {
 
   function pause() {
     clearTimeout(timer);
+    stopVoice();
     unheard = [];
     setPhase("paused");
   }
@@ -260,6 +295,7 @@ export function Practice(props: {
       const answer = judgeStep(bass, tuned, asked, midi, root);
       if (answer === "right") {
         settleDoubt(true);
+        stopVoice();
         record(answer, note);
         if (asked.semitones !== null) root ??= midi - asked.semitones;
         ringing = midi;
@@ -271,12 +307,13 @@ export function Practice(props: {
         setMistake(null);
         setPhase("right");
         cue("right");
-        later(PRAISE, () => {
+        later(asked.prompt === "ear" ? EAR_PRAISE : PRAISE, () => {
           setMuting(true);
           askNext();
         });
       } else {
         setMistake({ answer, midi });
+        if (asked.prompt === "ear") playAgain(asked);
         const confirm = () => {
           record(answer, note);
           cue("wrong");
@@ -295,9 +332,12 @@ export function Practice(props: {
   ask(question(), input.now());
 
   const shown = () => phase() !== "paused" && (question().guided || phase() === "revealed");
+  const solved = () => phase() === "right" || phase() === "revealed";
   const heading = () => {
     const { prompt, pitchClass, semitones } = question();
-    if (shown() || prompt === "note") return pitchClassName(pitchClass, settings.notation);
+    if (prompt === "ear" && !solved()) return sounding() ? t().listen : t().repeatIt;
+    if (solved() || shown() || prompt === "note")
+      return pitchClassName(pitchClass, settings.notation);
     return prompt === "degree" ? degreeName(semitones ?? 0) : t().next;
   };
 
@@ -311,11 +351,19 @@ export function Practice(props: {
       </header>
       <section class="prompt" aria-live="polite">
         <Show when={phase() !== "paused"} fallback={<h1>{t().paused}</h1>}>
-          <p class="string-name">{stepTitle(question())}</p>
+          <p class="string-name">{stepTitle(question(), solved())}</p>
           <h1>{heading()}</h1>
         </Show>
         <p class="feedback">
-          <Switch fallback={question().guided ? t().guided : t().fromMemory}>
+          <Switch
+            fallback={
+              question().guided
+                ? t().guided
+                : question().prompt === "ear"
+                  ? "\u00a0"
+                  : t().fromMemory
+            }
+          >
             <Match when={phase() === "paused"}>{t().pausedHint}</Match>
             <Match when={phase() === "right"}>
               {t().answers.right} {muting() && t().mute}

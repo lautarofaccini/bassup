@@ -7,4 +7,5 @@ export * from "./notation.ts";
 export * from "./note.ts";
 export { hzToMidi, midiToHz } from "./pitch.ts";
 export * from "./skill.ts";
+export * from "./tempo.ts";
 export * from "./tuner.ts";

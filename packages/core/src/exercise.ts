@@ -19,6 +19,10 @@ export type ExerciseSpec =
   | { readonly kind: "chromatic" }
   /** All twelve notes, jumping the same interval. */
   | { readonly kind: "cycle"; readonly semitones: number }
+  /** One note many times, to keep the pulse. */
+  | { readonly kind: "pulse"; readonly notes: number }
+  /** The root is named and the rest only heard. */
+  | { readonly kind: "ear"; readonly patterns: readonly Pattern[] }
   /** Scales, chords and intervals from a root that changes. */
   | {
       readonly kind: "pattern";
@@ -48,7 +52,7 @@ export interface Step {
   /** The neck is shown while it is asked. */
   readonly guided: boolean;
   /** What is shown from memory: the note, its degree or nothing. */
-  readonly prompt: "note" | "degree" | "next";
+  readonly prompt: "note" | "degree" | "next" | "ear";
   /** Where to play it. */
   readonly at: readonly Position[];
   /** The rest of the shape. */
@@ -89,6 +93,19 @@ const run = (drafts: readonly Draft[]): Step[] =>
     ),
   );
 
+/** Times in a row the same interval may be asked. */
+const EAR_REPEATS = 3;
+/** Laps around the roots before an ear exercise starts over. */
+const EAR_LAPS = 6;
+
+/** Looks random and is always the same, so an exercise can be continued. */
+function scramble(seed: number): number {
+  let x = Math.imul(seed + 1, 0x9e3779b1);
+  x = Math.imul(x ^ (x >>> 15), 0x85ebca6b);
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
 /** Up and down, without repeating the turn. */
 const roundTrip = <T>(up: readonly T[]): T[] => [...up, ...up.toReversed().slice(1)];
 
@@ -110,6 +127,8 @@ export function exerciseSteps(
     if (midi === null || !wanted(pitchClassOf(midi))) return [];
     return [{ pitchClass: pitchClassOf(midi), string, midi, at: [{ string, fret }] }];
   };
+
+  const roots = FOURTHS.filter((root) => wanted(root) && (accidentals || isNatural(root)));
 
   switch (spec.kind) {
     case "random":
@@ -172,29 +191,65 @@ export function exerciseSteps(
         }),
       );
     }
-    case "pattern":
-      return FOURTHS.filter((root) => wanted(root) && (accidentals || isNatural(root))).flatMap(
-        (root) =>
-          spec.patterns.flatMap((pattern) => {
-            const shape = shapeOf(instrument, tuning, strings, root, [0, ...pattern.semitones]);
-            if (!shape) return [];
-            const up = spec.fromRoot
-              ? shape.slice(1).flatMap((each) => [...shape.slice(0, 1), each])
-              : shape;
-            const around = shape.map((each) => each.position);
-            const order = spec.back && !spec.fromRoot ? roundTrip(up) : up;
-            return run(
-              order.map(({ semitones, position }, i) => ({
-                pitchClass: (root + semitones) % 12,
-                semitones,
-                pattern: pattern.id,
-                root,
-                prompt: i === 0 ? "note" : "degree",
-                at: [position],
-                around,
-              })),
-            );
+    case "pulse":
+      return roots.flatMap((pitchClass) => {
+        const [string] = strings;
+        if (string === undefined) return [];
+        const [fret] = fretsFor(instrument, tuning, { string, pitchClass }, maxFret);
+        const at = fret === undefined ? [] : place(string, fret);
+        return run(at.flatMap((note) => Array.from({ length: spec.notes }, () => note)));
+      });
+    case "ear": {
+      const order: Pattern[] = [];
+      return Array.from({ length: EAR_LAPS * roots.length }, (_, i) => i).flatMap((i) => {
+        const root = roots[i % roots.length] ?? 0;
+        let chosen = scramble(i) % spec.patterns.length;
+        const latest = order.slice(-EAR_REPEATS);
+        if (latest.length === EAR_REPEATS && latest.every((each) => each === spec.patterns[chosen]))
+          chosen = (chosen + 1) % spec.patterns.length;
+        const pattern = spec.patterns[chosen];
+        if (pattern) order.push(pattern);
+        const shape =
+          pattern && shapeOf(instrument, tuning, strings, root, [0, ...pattern.semitones]);
+        if (!shape) return [];
+        return shape.map(({ semitones, position }, note) =>
+          step({
+            pitchClass: (root + semitones) % 12,
+            semitones,
+            // Naming the interval would give the answer away.
+            pattern: note === 0 ? null : pattern.id,
+            root,
+            guided: note === 0,
+            prompt: note === 0 ? "note" : "ear",
+            at: [position],
+            first: note === 0,
+            last: note === shape.length - 1,
           }),
+        );
+      });
+    }
+    case "pattern":
+      return roots.flatMap((root) =>
+        spec.patterns.flatMap((pattern) => {
+          const shape = shapeOf(instrument, tuning, strings, root, [0, ...pattern.semitones]);
+          if (!shape) return [];
+          const up = spec.fromRoot
+            ? shape.slice(1).flatMap((each) => [...shape.slice(0, 1), each])
+            : shape;
+          const around = shape.map((each) => each.position);
+          const order = spec.back && !spec.fromRoot ? roundTrip(up) : up;
+          return run(
+            order.map(({ semitones, position }, i) => ({
+              pitchClass: (root + semitones) % 12,
+              semitones,
+              pattern: pattern.id,
+              root,
+              prompt: i === 0 ? "note" : "degree",
+              at: [position],
+              around,
+            })),
+          );
+        }),
       );
   }
 }

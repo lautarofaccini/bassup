@@ -41,6 +41,19 @@ const payloads = {
     playing: v.number(),
     gate: v.number(),
   }),
+  /** A series with metronome, judged at the end. */
+  "run.recorded": v.strictObject({
+    exerciseId: id,
+    bpm: integer,
+    notesPerBeat: integer,
+    notes: integer,
+    right: integer,
+    extra: integer,
+    spreadMs: integer,
+    driftMs: integer,
+    offsetMs: integer,
+    clean: v.boolean(),
+  }),
   "attempt.recorded": v.strictObject({
     exerciseId: id,
     itemKey: id,

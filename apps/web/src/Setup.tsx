@@ -319,6 +319,11 @@ export function Setup(props: {
           onChange={(on) => setSettings("voice", on)}
         />
         <Check
+          label={t().click}
+          checked={settings.click}
+          onChange={(on) => setSettings("click", on)}
+        />
+        <Check
           label={t().bassControl}
           checked={settings.bassControl}
           onChange={(on) => setSettings("bassControl", on)}

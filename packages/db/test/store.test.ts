@@ -128,6 +128,28 @@ test("the derived tables come from the events alone", () => {
   expect(dump()).toEqual(before);
 });
 
+test("a run with metronome counts as one attempt", () => {
+  const payload = {
+    exerciseId: "tempo-pulse",
+    bpm: 60,
+    notesPerBeat: 1,
+    notes: 8,
+    right: 8,
+    extra: 0,
+    spreadMs: 12,
+    driftMs: 0,
+    offsetMs: 150,
+    clean: true,
+  };
+  store.append(createEvent("run.recorded", profile, "s1", payload));
+  store.append(createEvent("run.recorded", profile, "s1", { ...payload, clean: false }));
+  expect(store.history(profile)).toMatchObject([{ exerciseId: "tempo-pulse", asked: 2, right: 1 }]);
+  expect(store.tempos(profile).map(({ bpm }) => bpm)).toEqual([60, 60]);
+  const before = dump();
+  store.rebuild();
+  expect(dump()).toEqual(before);
+});
+
 test("does not touch a database from a newer version", () => {
   db.exec("PRAGMA user_version = 999");
   expect(() => openStore(db)).toThrow("newer");

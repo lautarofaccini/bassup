@@ -52,5 +52,6 @@ export function connectStore(onStatus: (status: Status) => void): StoreClient {
     history: bind("history"),
     skills: bind("skills"),
     lastStep: bind("lastStep"),
+    tempos: bind("tempos"),
   } as StoreClient;
 }

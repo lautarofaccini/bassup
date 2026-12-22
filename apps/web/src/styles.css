@@ -364,3 +364,36 @@ input[type="text"] {
 .right .needle .mark {
   background: var(--right);
 }
+
+.series {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.series li {
+  display: grid;
+  min-width: 3.4rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  border: 2px solid transparent;
+}
+.series .active {
+  background: var(--accent);
+  color: #1b1200;
+}
+.series .good {
+  border-color: var(--right);
+}
+.series .bad {
+  border-color: var(--wrong);
+}
+.bpm {
+  align-self: center;
+  color: var(--text);
+  font-weight: 700;
+}

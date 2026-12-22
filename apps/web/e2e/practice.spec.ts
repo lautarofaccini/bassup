@@ -162,6 +162,49 @@ test("says the question and then listens", async ({ baseURL }, info) => {
   });
 });
 
+test("follows a series with metronome", async ({ baseURL }, info) => {
+  test.setTimeout(60_000);
+  const wav = info.outputPath("tempo.wav");
+  // One C per second: the count and the series fall over some of them.
+  const notes = Array.from({ length: 16 }, (_, i) => ({ at: 9.1 + i, midi: 36, length: 0.6 }));
+  writeBass(wav, [...CALIBRATION, ...notes], 60);
+  await open(wav, baseURL, async (page) => {
+    await page.getByRole("button", { name: "Pulso en una nota" }).click();
+    await expect(page.getByText("60 bpm")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "4", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "¡Limpia!" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("1 de 3 limpias para subir")).toBeVisible();
+    await page.getByRole("button", { name: "Más rápido" }).click();
+    await expect(page.getByText("65 bpm")).toBeVisible();
+    await page.getByRole("button", { name: "Terminar" }).click();
+    await expect(page.getByText("1 de 1 series limpias")).toBeVisible();
+  });
+});
+
+test("asks to repeat an interval by ear", async ({ baseURL }, info) => {
+  test.setTimeout(60_000);
+  const wav = info.outputPath("ear.wav");
+  // The root, a wrong note and both possible answers.
+  writeBass(
+    wav,
+    [
+      ...CALIBRATION,
+      ...[36, 38, 43, 48].map((midi, i) => ({ at: [10, 14, 18, 22][i] ?? 0, midi })),
+    ],
+    60,
+  );
+  await open(wav, baseURL, async (page) => {
+    await page.getByRole("button", { name: "De oído: quintas y octavas" }).click();
+    await expect(page.getByRole("heading", { name: "C (Do)" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Escuchá" })).toBeVisible();
+    await expect(page.getByText("Desde C (Do)")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Repetila" })).toBeVisible();
+    await expect(page.getByText("Tocaste D (Re)")).toBeVisible({ timeout: 6000 });
+    await expect(page.getByText("¡Bien!")).toBeVisible({ timeout: 12_000 });
+    await expect(page.getByText(/^(Quinta|Octava).* de C/)).toBeVisible();
+  });
+});
+
 test("the tuner goes from string to string", async ({ baseURL }, info) => {
   const wav = info.outputPath("tuner.wav");
   writeBass(

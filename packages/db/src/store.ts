@@ -56,12 +56,20 @@ interface Tables {
     occurred_at: number;
     day: number;
   };
+  runs: {
+    event_id: string;
+    profile_id: string;
+    exercise_id: string;
+    bpm: number;
+    clean: number;
+    occurred_at: number;
+  };
   skills: { profile_id: string; item_key: string; box: number; due_at: number };
 }
 
 /** Raise it when the derived tables are filled in another way. */
-const PROJECTION = "2";
-const DERIVED = ["aliases", "profiles", "sessions", "attempts", "skills"] as const;
+const PROJECTION = "3";
+const DERIVED = ["aliases", "profiles", "sessions", "attempts", "skills", "runs"] as const;
 const DAY = 86_400_000;
 
 /** Only writes the SQL: the queries run on the open database. */
@@ -198,41 +206,65 @@ export function openStore(db: Database) {
       case "session.ended":
         run(query.updateTable("sessions").set("ended_at", occurredAt).where("id", "=", sessionId));
         return;
-      case "attempt.recorded": {
-        const { exerciseId, itemKey, outcome, responseMs } = event.payload;
-        const correct = outcome === "correct";
+      case "run.recorded": {
+        const { exerciseId, bpm, clean } = event.payload;
         run(
-          query.insertInto("attempts").values({
+          query.insertInto("runs").values({
             event_id: id,
             profile_id: profileId,
-            session_id: sessionId,
             exercise_id: exerciseId,
-            item_key: itemKey,
-            correct: correct ? 1 : 0,
-            response_ms: responseMs,
+            bpm,
+            clean: clean ? 1 : 0,
             occurred_at: occurredAt,
-            day: Math.floor((occurredAt + event.tzOffsetMin * 60_000) / DAY),
           }),
         );
-        const [before] = run(
-          query
-            .selectFrom("skills")
-            .select(["box", "due_at as dueAt"])
-            .where("profile_id", "=", profileId)
-            .where("item_key", "=", itemKey),
-        );
-        const { box, dueAt } = review(before, correct, occurredAt);
-        run(
-          query
-            .replaceInto("skills")
-            .values({ profile_id: profileId, item_key: itemKey, box, due_at: dueAt }),
-        );
+        attempt(`tempo:${exerciseId}`, exerciseId, clean, null);
+        return;
+      }
+      case "attempt.recorded": {
+        const { exerciseId, itemKey, outcome, responseMs } = event.payload;
+        attempt(itemKey, exerciseId, outcome === "correct", responseMs);
         return;
       }
       case "profile.linked": // Taken into account before the rest.
       case "profile.deleted":
       case "calibration.recorded":
         return;
+    }
+
+    /** A series with metronome counts as one attempt. */
+    function attempt(
+      itemKey: string,
+      exerciseId: string,
+      correct: boolean,
+      responseMs: number | null,
+    ) {
+      run(
+        query.insertInto("attempts").values({
+          event_id: id,
+          profile_id: profileId,
+          session_id: sessionId,
+          exercise_id: exerciseId,
+          item_key: itemKey,
+          correct: correct ? 1 : 0,
+          response_ms: responseMs,
+          occurred_at: occurredAt,
+          day: Math.floor((occurredAt + event.tzOffsetMin * 60_000) / DAY),
+        }),
+      );
+      const [before] = run(
+        query
+          .selectFrom("skills")
+          .select(["box", "due_at as dueAt"])
+          .where("profile_id", "=", profileId)
+          .where("item_key", "=", itemKey),
+      );
+      const { box, dueAt } = review(before, correct, occurredAt);
+      run(
+        query
+          .replaceInto("skills")
+          .values({ profile_id: profileId, item_key: itemKey, box, due_at: dueAt }),
+      );
     }
   }
 
@@ -479,6 +511,17 @@ export function openStore(db: Database) {
           .where("profile_id", "=", canonical(profileId)),
       );
       return new Map(rows.map(({ item_key, box, dueAt }) => [item_key, { box, dueAt }]));
+    },
+
+    /** Latest runs of each exercise with metronome, oldest first. */
+    tempos(profileId: string): { exerciseId: string; bpm: number; clean: boolean }[] {
+      return run(
+        query
+          .selectFrom("runs")
+          .select(["exercise_id as exerciseId", "bpm", "clean"])
+          .where("profile_id", "=", canonical(profileId))
+          .orderBy("occurred_at"),
+      ).map((row) => ({ ...row, clean: row.clean === 1 }));
     },
 
     /** Where the player left an exercise. */

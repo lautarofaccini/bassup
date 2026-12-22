@@ -98,3 +98,42 @@ fn ignoring_what_starts_during_a_cue_is_enough() {
     // Otherwise there would be no need to ignore anything.
     assert!(confused > 40, "{confused} of 54");
 }
+
+/// The `soft` click of apps/web/src/cues.ts, over a note or close to it.
+#[test]
+fn a_soft_high_click_hardly_adds_notes() {
+    let melody: Vec<i32> = (0..24).map(|i| 24 + (i * 7) % 36).collect();
+    let (mut played, mut heard) = (0, 0);
+    for source in [Source::Direct, Source::SmallMic] {
+        for offset in [-0.12, -0.06, -0.03, 0.0, 0.03, 0.06, 0.12] {
+            let phrase = Phrase {
+                source,
+                touch: Touch::Ringing,
+                snr_db: 30.0,
+                gap: 0.5,
+                softer: false,
+            };
+            let (mut sound, notes) = play(&melody, &phrase);
+            let length = (0.03 * RATE) as usize;
+            for note in &notes {
+                let at = (note.at.unwrap() as f32 + offset * RATE) as usize;
+                for (i, sample) in sound[at..at + length].iter_mut().enumerate() {
+                    let fade = (PI * i as f32 / length as f32).sin();
+                    *sample += 0.03 * fade * (TAU * 8000.0 * i as f32 / RATE).sin();
+                }
+            }
+            let mut stream = Stream::new(RATE, midi_to_hz(21.0), midi_to_hz(64.0));
+            stream.configure(Settings {
+                gate: 0.02,
+                ..Settings::default()
+            });
+            for block in sound.as_chunks::<BLOCK>().0 {
+                stream.input().copy_from_slice(block);
+                stream.push();
+                heard += stream.note().is_some() as i32;
+            }
+            played += notes.len() as i32;
+        }
+    }
+    assert!((heard - played).abs() <= 3, "{heard} of {played}");
+}
