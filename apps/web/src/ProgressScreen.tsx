@@ -9,7 +9,7 @@ import {
   writeName,
 } from "@bassup/core";
 import type { Overview } from "@bassup/db";
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, Show } from "solid-js";
 import { stringName } from "./names.ts";
 import {
   createProfile,
@@ -173,6 +173,9 @@ export function ProgressScreen(props: { onBack: () => void }) {
   const [deleting, setDeleting] = createSignal(false);
   let picker: HTMLInputElement | undefined;
   const active = () => profiles().find(({ id }) => id === settings.profileId);
+  // Only changes with the name, not each time that something is saved: that
+  // would erase what is being typed.
+  const name = createMemo(() => active()?.name ?? "");
   const byKey = () => new Map(all()?.items.map((item) => [item.itemKey, item]));
 
   async function open(file: File | undefined) {
@@ -255,7 +258,7 @@ export function ProgressScreen(props: { onBack: () => void }) {
           <input
             type="text"
             maxLength={40}
-            value={active()?.name ?? ""}
+            value={name()}
             onChange={(event) => void renameProfile(event.currentTarget.value.trim())}
           />
         </label>
