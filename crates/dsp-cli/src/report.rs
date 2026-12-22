@@ -155,8 +155,15 @@ pub fn measure(fixtures: &Path) -> Result<Report, String> {
             .flat_map(|t| t.join().expect("no panics"))
             .collect()
     });
+    report.append(&mut recordings(fixtures)?);
+    Ok(report)
+}
+
+/// Measures only the recordings of a folder.
+pub fn recordings(folder: &Path) -> Result<Report, String> {
+    let mut report = Report::new();
     let mut recorded: BTreeMap<String, Score> = BTreeMap::new();
-    for path in fixture::find(fixtures)? {
+    for path in fixture::find(folder)? {
         let (input, score) = fixture::measure(&path)?;
         recorded.entry(input).or_default().add(score);
     }

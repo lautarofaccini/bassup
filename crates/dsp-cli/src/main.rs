@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 const USAGE: &str = "usage:
   bassup-dsp report [--update]            compare the accuracy with crates/dsp-cli/baseline.json
+  bassup-dsp measure <folder>             measure the labeled recordings of a folder
   bassup-dsp listen <file.wav> [low high]   print the notes of a recording, for example B0 G4";
 const FIXTURES: &str = "fixtures";
 const BASELINE: &str = "crates/dsp-cli/baseline.json";
@@ -14,6 +15,8 @@ fn main() -> ExitCode {
     let result = match args[..] {
         ["report"] => compare(),
         ["report", "--update"] => update(),
+        ["measure", folder] => report::recordings(Path::new(folder))
+            .map(|measured| print!("{}", report::table(&measured))),
         ["listen", file] => listen(file, "B0", "C5"),
         ["listen", file, low, high] => listen(file, low, high),
         _ => Err(USAGE.into()),

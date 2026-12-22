@@ -2,17 +2,19 @@ import { encodeWav, type HeardNote } from "@bassup/audio";
 import { hzToMidi } from "@bassup/core";
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { Level } from "./Level.tsx";
-import type { Listening } from "./listen.ts";
+import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, stringName } from "./names.ts";
 import { settings, t, tuning } from "./settings.ts";
 
-/** Longest test: every position missed, plus the initial silence. */
+/** Longest recording. A test at an easy pace takes about half. */
 export const TEST_SECONDS = 300;
 const FRETS = [0, 3, 5, 7, 12];
-const GIVE_UP = 8000;
+/** Without hurry: it only moves on alone when nothing is ever heard. */
+const REMIND = 10_000;
+const GIVE_UP = 30_000;
 /** The note rings first, so the recording has all of it. */
-const REST = 1800;
+const RING = 1500;
 
 interface Heard {
   midi: number;
@@ -45,7 +47,7 @@ const isRight = ({ heard, expected }: Step) =>
   heard !== null && Math.round(heard.midi) === expected;
 
 export function AmpTest(props: { listening: Listening; onFinish: (result: TestResult) => void }) {
-  const { input, noise } = props.listening;
+  const { input, noise, loudness } = props.listening;
   const tuned = tuning();
   const steps: Step[] = tuned.strings.flatMap((open, string) =>
     FRETS.map((fret) => ({
@@ -58,22 +60,32 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
     })),
   );
   const [index, setIndex] = createSignal(0);
-  const [resting, setResting] = createSignal(false);
+  const [phase, setPhase] = createSignal<"play" | "remind" | "ring" | "mute">("play");
+  const resting = () => phase() === "ring" || phase() === "mute";
   const step = () => steps[index()] as Step;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopWaiting = () => {};
 
   function ask(at: number) {
     if (at >= steps.length) return finish(steps.length);
     setIndex(at);
-    setResting(false);
+    setPhase("play");
     step().askedAt = round(input.now(), 3);
-    timer = setTimeout(rest, GIVE_UP);
+    timer = setTimeout(() => {
+      setPhase("remind");
+      timer = setTimeout(mute, GIVE_UP - REMIND);
+    }, REMIND);
   }
 
-  function rest() {
+  function ring() {
     clearTimeout(timer);
-    setResting(true);
-    timer = setTimeout(() => ask(index() + 1), REST);
+    setPhase("ring");
+    timer = setTimeout(mute, RING);
+  }
+
+  function mute() {
+    setPhase("mute");
+    stopWaiting = whenStill(props.listening, () => ask(index() + 1));
   }
 
   function describe(note: HeardNote): Heard {
@@ -88,16 +100,18 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
 
   function finish(done: number) {
     clearTimeout(timer);
+    stopWaiting();
     const asked = steps.slice(0, done);
     const recording = input.recording();
     const result = {
       test: "amp",
-      schema: 1,
+      schema: 2,
       right: `${asked.filter(isRight).length}/${asked.length}`,
       extra: asked.reduce((sum, each) => sum + each.extra.length, 0),
       tuning: settings.tuningId,
       noise: round(noise.noise, 5),
-      gate: round(noise.gate, 5),
+      playing: round(loudness.playing, 4),
+      gate: round(loudness.gate, 5),
       ...input.report(),
       userAgent: navigator.userAgent,
       steps: asked,
@@ -119,11 +133,14 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
       if (resting() || note.attack < step().askedAt) step().extra.push(describe(note));
       else {
         step().heard = describe(note);
-        rest();
+        ring();
       }
     }),
   );
-  onCleanup(() => clearTimeout(timer));
+  onCleanup(() => {
+    clearTimeout(timer);
+    stopWaiting();
+  });
   ask(0);
 
   return (
@@ -137,14 +154,14 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
       <section class="prompt" aria-live="polite">
         <p class="string-name">{stringName(step().string)}</p>
         <h1>{t().fret(step().fret)}</h1>
-        <p class="feedback">{resting() ? t().mute : t().play}</p>
+        <p class="feedback">{t().testSteps[phase()]}</p>
         <Neck string={step().string} frets={[step().fret]} />
       </section>
       <footer>
         <Show when={noise.loud}>
           <p class="error">{t().loud}</p>
         </Show>
-        <Level input={input} gate={noise.gate} />
+        <Level input={input} gate={loudness.gate} />
       </footer>
     </main>
   );

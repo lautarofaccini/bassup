@@ -177,6 +177,11 @@ pre {
 .neck .spot {
   fill: var(--accent);
 }
+.neck .other {
+  fill: var(--background);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
 .neck .number {
   fill: var(--muted);
   font-size: 16px;
@@ -210,4 +215,30 @@ pre {
   width: 2px;
   height: 100%;
   background: var(--text);
+}
+
+/* A phone lying on its side: everything has to fit without scrolling. */
+@media (max-height: 34rem) {
+  .stage {
+    padding: 0.5rem 1rem;
+  }
+  .prompt {
+    gap: 0.2rem;
+  }
+  .string-name {
+    font-size: 9vh;
+  }
+  .prompt h1 {
+    font-size: 17vh;
+  }
+  .prompt h1.small {
+    font-size: 12vh;
+  }
+  .feedback {
+    font-size: 6.5vh;
+    min-height: 1.4em;
+  }
+  .neck {
+    max-height: 36vh;
+  }
 }

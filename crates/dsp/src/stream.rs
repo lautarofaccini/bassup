@@ -15,11 +15,18 @@ const GIVE_UP: f32 = 0.4;
 /// Two estimates closer than this ratio are the same note (50 cents).
 const SAME_NOTE: f32 = 1.029_302_2;
 
+/// Poor microphones never sound that clear. From `RELAX_FROM` to `RELAX_TO`
+/// seconds after the pluck, the clarity needed goes down to `RELAXED`.
+const RELAX_FROM: f32 = 0.085;
+const RELAX_TO: f32 = 0.11;
+const RELAXED: f32 = 0.7;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
     /// Level that a pluck has to pass, from 0 to 1.
     pub gate: f32,
-    /// Clarity that an estimate needs to count, from 0 to 1.
+    /// Clarity that an estimate needs to count at first, from 0 to 1. A real
+    /// pluck starts out confused and often looks like another note.
     pub min_clarity: f32,
     /// Equal estimates in a row that confirm a note.
     pub stable: u32,
@@ -29,8 +36,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             gate: 0.005,
-            min_clarity: 0.7,
-            stable: 3,
+            min_clarity: 0.95,
+            stable: 2,
         }
     }
 }
@@ -57,6 +64,7 @@ struct Pending {
 
 pub struct Stream {
     settings: Settings,
+    sample_rate: f32,
     attacks: AttackDetector,
     detector: PitchDetector,
     input: [f32; BLOCK],
@@ -78,6 +86,7 @@ impl Stream {
         let detector = PitchDetector::new(sample_rate, min_hz, max_hz);
         let mut stream = Self {
             settings: Settings::default(),
+            sample_rate,
             attacks: AttackDetector::new(sample_rate, min_hz),
             input: [0.0; BLOCK],
             ring: vec![0.0; detector.window()],
@@ -149,10 +158,11 @@ impl Stream {
         let Some(pending) = &mut self.pending else {
             return;
         };
-        match self
-            .pitch
-            .filter(|p| p.clarity >= self.settings.min_clarity)
-        {
+        let since = (self.time - pending.attack) as f32 / self.sample_rate;
+        let relaxed = ((since - RELAX_FROM) / (RELAX_TO - RELAX_FROM)).clamp(0.0, 1.0);
+        let strict = self.settings.min_clarity;
+        let min_clarity = strict + relaxed * (RELAXED.min(strict) - strict);
+        match self.pitch.filter(|p| p.clarity >= min_clarity) {
             Some(pitch) => {
                 pending.run = if same_note(pitch.hz, pending.hz) {
                     pending.run + 1

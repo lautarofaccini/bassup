@@ -1,6 +1,6 @@
 # ADR 0006: Ataques y confirmación de notas
 
-- Estado: aceptado
+- Estado: aceptado. El [ADR 0009](0009-ajuste-con-bajo-real.md) cambia la confirmación y el nivel mínimo
 - Fecha: 2026-12-21
 - Tarea 8 de la Fase 0. Código en `crates/dsp`.
 

@@ -47,8 +47,9 @@ export interface AudioInput {
   close(): Promise<void>;
 }
 
-const MIN_CLARITY = 0.7;
-const STABLE = 3;
+// Same as `Settings::default` in crates/dsp, tuned with a real bass (ADR 0009).
+const MIN_CLARITY = 0.95;
+const STABLE = 2;
 
 function listeners<T>() {
   const all = new Set<(value: T) => void>();

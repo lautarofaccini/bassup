@@ -1,3 +1,4 @@
+import type { Position } from "@bassup/core";
 import { For } from "solid-js";
 import { instrument, t, tuning } from "./settings.ts";
 
@@ -8,7 +9,12 @@ const TOP = 20;
 const DOTS = [3, 5, 7, 9, 12];
 
 /** Shows where a note is: the lowest string at the bottom, like a tab. */
-export function Neck(props: { string: number; frets: readonly number[] }) {
+export function Neck(props: {
+  string: number;
+  frets: readonly number[];
+  /** Shown dimmed: the same note on the other strings. */
+  others?: readonly Position[];
+}) {
   const last = 12;
   const strings = () => tuning().strings.length;
   const y = (string: number) => TOP + (strings() - 1 - string) * STRING;
@@ -53,6 +59,9 @@ export function Neck(props: { string: number; frets: readonly number[] }) {
             y2={y(string())}
           />
         )}
+      </For>
+      <For each={props.others}>
+        {({ string, fret }) => <circle class="other" cx={spot(fret)} cy={y(string)} r="13" />}
       </For>
       <For each={props.frets}>
         {(fret) => <circle class="spot" cx={spot(fret)} cy={y(props.string)} r="13" />}

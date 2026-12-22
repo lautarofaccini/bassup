@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { encodeWav, measureNoise } from "../src/index.ts";
+import { encodeWav, measureNoise, measurePlaying, realPlucks } from "../src/index.ts";
 
 test("the gate follows the usual noise, not a single knock", () => {
   const quiet = Array.from({ length: 30 }, () => 0.004);
@@ -18,4 +18,21 @@ test("writes a valid WAV and clips instead of wrapping", () => {
   expect([0, 1, 2, 3].map((i) => view.getInt16(44 + 2 * i, true))).toEqual([
     0, 16384, 32767, -32767,
   ]);
+});
+
+test("finger noise passes neither as a pluck nor over the gate", () => {
+  // Levels from a real bass through an amp and the microphone of a PC.
+  const levels = [0.75, 0.0208, 0.608, 0.0115, 0.3302];
+  expect(realPlucks(levels)).toEqual([0.75, 0.608, 0.3302]);
+  const { playing, gate, still } = measurePlaying(measureNoise([0.00328]), levels);
+  expect(playing).toBe(0.608);
+  expect(gate).toBeCloseTo(0.12, 2);
+  expect(still).toBeCloseTo(0.06, 2);
+});
+
+test("a noisy room keeps the gate over the noise", () => {
+  const { gate, still } = measurePlaying(measureNoise([0.03]), [0.1, 0.1, 0.1]);
+  expect(gate).toBeCloseTo(0.075);
+  expect(still).toBeGreaterThan(0.03);
+  expect(still).toBeLessThan(gate);
 });

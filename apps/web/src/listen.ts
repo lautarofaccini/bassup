@@ -1,4 +1,13 @@
-import { type AudioInput, measureNoise, type Noise, openInput } from "@bassup/audio";
+import {
+  type AudioInput,
+  CALIBRATION_NOTES,
+  type Loudness,
+  measureNoise,
+  measurePlaying,
+  type Noise,
+  openInput,
+  realPlucks,
+} from "@bassup/audio";
 import processorUrl from "@bassup/audio/processor.js?url&no-inline";
 import { detectionRange } from "@bassup/core";
 import wasmUrl from "../../../target/wasm32-unknown-unknown/release/bassup_dsp.wasm?url";
@@ -7,17 +16,30 @@ import { instrument, setSettings, settings, tuning } from "./settings.ts";
 /** Lets the microphone settle, then listens to the room. */
 const SETTLE_MS = 500;
 const NOISE_MS = 1500;
+/** Level reports in a row, 43 ms each, that count as muted strings. */
+const STILL_REPORTS = 3;
+/** With constant noise the strings never look muted: goes on anyway. */
+const STILL_TIMEOUT = 8;
 
 export interface Listening {
   readonly input: AudioInput;
   readonly noise: Noise;
+  readonly loudness: Loudness;
+}
+
+export interface ListeningSteps {
+  /** The input is open: from now on it can be closed. */
+  onOpen(input: AudioInput): void;
+  onQuiet(): void;
+  /** Waits for the player to pluck a few notes. */
+  onPlay(heard: number): void;
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function startListening(
   recordSeconds: number,
-  onQuiet: () => void,
+  steps: ListeningSteps,
 ): Promise<Listening> {
   const range = detectionRange(instrument(), tuning());
   const input = await openInput({
@@ -29,7 +51,8 @@ export async function startListening(
     recordSeconds,
   });
   if (settings.deviceId) setSettings("deviceId", input.deviceId);
-  onQuiet();
+  steps.onOpen(input);
+  steps.onQuiet();
   await wait(SETTLE_MS);
   const levels: number[] = [];
   const stop = input.onLevel((level) => levels.push(level));
@@ -37,7 +60,40 @@ export async function startListening(
   stop();
   const noise = measureNoise(levels);
   input.setGate(noise.gate);
-  return { input, noise };
+  const loudness = measurePlaying(noise, await plucks(input, steps));
+  input.setGate(loudness.gate);
+  const listening = { input, noise, loudness };
+  await new Promise<void>((resolve) => whenStill(listening, resolve));
+  return listening;
+}
+
+/** Levels of the first notes that sound like real plucks. */
+function plucks(input: AudioInput, { onPlay }: ListeningSteps): Promise<number[]> {
+  onPlay(0);
+  const levels: number[] = [];
+  return new Promise((resolve) => {
+    const stop = input.onNote(({ level }) => {
+      levels.push(level);
+      const heard = realPlucks(levels).length;
+      onPlay(heard);
+      if (heard < CALIBRATION_NOTES) return;
+      stop();
+      resolve(levels);
+    });
+  });
+}
+
+/** Calls back once the strings are muted. Returns how to cancel. */
+export function whenStill({ input, loudness }: Listening, done: () => void): () => void {
+  const start = input.now();
+  let calm = 0;
+  const stop = input.onLevel((level) => {
+    calm = level < loudness.still ? calm + 1 : 0;
+    if (calm < STILL_REPORTS && input.now() - start < STILL_TIMEOUT) return;
+    stop();
+    done();
+  });
+  return stop;
 }
 
 /** Keeps the screen on: nobody touches it while playing. Returns how to stop. */
