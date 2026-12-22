@@ -1,3 +1,4 @@
+import { isDesktop, nativeDevices } from "@bassup/audio";
 import { tuningLibrary } from "@bassup/content";
 import {
   isNatural,
@@ -96,6 +97,7 @@ function Toggles(props: {
 
 /** Names are only known after the permission was given once. */
 async function inputDevices(): Promise<[string, string][]> {
+  if (isDesktop()) return (await nativeDevices()).map(({ id, name }) => [id, name]);
   const all = (await navigator.mediaDevices?.enumerateDevices()) ?? [];
   return all
     .filter((d) => d.kind === "audioinput" && d.label && d.deviceId !== "default")

@@ -1,0 +1,82 @@
+// No console window next to the app.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::sync::Mutex;
+
+use bassup_capture::{Capture, Device, Event, Info, OpenError, Options, devices, open};
+use tauri::ipc::{Channel, Response};
+use tauri::{State, command, generate_context, generate_handler};
+
+/// The open input, if any. Only one at a time.
+#[derive(Default)]
+struct Input(Mutex<Option<Capture>>);
+
+impl Input {
+    fn with<T>(&self, action: impl FnOnce(&mut Option<Capture>) -> T) -> T {
+        action(&mut self.0.lock().unwrap_or_else(|broken| broken.into_inner()))
+    }
+}
+
+#[command(async)]
+fn audio_devices() -> Vec<Device> {
+    devices()
+}
+
+#[command(async)]
+fn audio_open(
+    options: Options,
+    events: Channel<Event>,
+    input: State<Input>,
+) -> Result<Info, OpenError> {
+    input.with(|input| {
+        *input = None;
+        let capture = open(options, move |event| {
+            // Fails only when the page is gone.
+            let _ = events.send(event);
+        })?;
+        let info = capture.info.clone();
+        *input = Some(capture);
+        Ok(info)
+    })
+}
+
+#[command]
+fn audio_gate(gate: f32, input: State<Input>) {
+    input.with(|input| {
+        if let Some(input) = input {
+            input.set_gate(gate);
+        }
+    });
+}
+
+/// Raw 32 bit samples: as JSON it would take seconds.
+#[command(async)]
+fn audio_recording(input: State<Input>) -> Response {
+    let samples = input.with(|input| input.as_ref().map(Capture::recording));
+    let samples = samples.unwrap_or_default();
+    Response::new(
+        samples
+            .iter()
+            .flat_map(|x| x.to_le_bytes())
+            .collect::<Vec<u8>>(),
+    )
+}
+
+#[command(async)]
+fn audio_close(input: State<Input>) {
+    input.with(|input| *input = None);
+}
+
+fn main() {
+    tauri::Builder::default()
+        .manage(Input::default())
+        .invoke_handler(generate_handler![
+            audio_devices,
+            audio_open,
+            audio_gate,
+            audio_recording,
+            audio_close
+        ])
+        .run(generate_context!())
+        .expect("the window could not be opened");
+}

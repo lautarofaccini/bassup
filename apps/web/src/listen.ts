@@ -1,11 +1,13 @@
 import {
   type AudioInput,
   CALIBRATION_NOTES,
+  isDesktop,
   type Loudness,
   measureNoise,
   measurePlaying,
   type Noise,
   openInput,
+  openNativeInput,
   realPlucks,
 } from "@bassup/audio";
 import processorUrl from "@bassup/audio/processor.js?url&no-inline";
@@ -42,7 +44,7 @@ export async function startListening(
   steps: ListeningSteps,
 ): Promise<Listening> {
   const range = detectionRange(instrument(), tuning());
-  const input = await openInput({
+  const input = await (isDesktop() ? openNativeInput : openInput)({
     wasmUrl,
     processorUrl,
     minHz: range.min,

@@ -35,7 +35,11 @@ Misma grabación, 21 notas etiquetadas a mano:
 - El total estimado en la PC pasa de 154 a unos 175 ms y supera el límite de 160 del ADR 0004. Se acepta: responder rápido y mal es peor. Vuelve a abrir la opción de audio nativo si se siente lento.
 - La línea de base se reescribió a propósito. En aciertos, el único grupo que baja es el de repetidas suaves con el peor micrófono (1193 a 1182 de 1216).
 
+## Confirmación
+
+Con los ajustes nuevos, el usuario repitió la prueba en E estándar: 20 de 20 en la PC, que esta vez captaba seis veces más bajo, y 20 de 20 en el Poco X6 Pro. Las notas de más fueron 3 y 2, todas con la altura de la nota que ya sonaba.
+
 ## Límites conocidos
 
-- Es una sola grabación: un bajo, un micrófono y una afinación. Los ajustes salieron de ahí y falta confirmarlos con otra, con el celular y en C drop.
+- Los ajustes salieron de una sola grabación, y confirmarlos en C drop.
 - La grabación no está en `fixtures/`, porque el repo es público. Se mide en la PC del usuario con `bassup-dsp measure grabaciones`.

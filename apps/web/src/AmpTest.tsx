@@ -65,6 +65,7 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
   const step = () => steps[index()] as Step;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopWaiting = () => {};
+  let finished = false;
 
   function ask(at: number) {
     if (at >= steps.length) return finish(steps.length);
@@ -98,21 +99,24 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
     };
   }
 
-  function finish(done: number) {
+  async function finish(done: number) {
+    if (finished) return;
+    finished = true;
     clearTimeout(timer);
     stopWaiting();
     const asked = steps.slice(0, done);
-    const recording = input.recording();
+    const report = input.report();
+    const recording = await input.recording();
     const result = {
       test: "amp",
-      schema: 2,
+      schema: 3,
       right: `${asked.filter(isRight).length}/${asked.length}`,
       extra: asked.reduce((sum, each) => sum + each.extra.length, 0),
       tuning: settings.tuningId,
       noise: round(noise.noise, 5),
       playing: round(loudness.playing, 4),
       gate: round(loudness.gate, 5),
-      ...input.report(),
+      ...report,
       userAgent: navigator.userAgent,
       steps: asked,
     };

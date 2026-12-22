@@ -1,0 +1,69 @@
+use std::sync::Arc;
+
+use bassup_capture::{Engine, Event, Shared};
+use bassup_dsp_cli::phrase::{Phrase, Touch, play};
+use bassup_dsp_cli::synth::{RATE, Source, hz_to_midi, midi_to_hz};
+
+#[test]
+fn notes_levels_and_recording() {
+    let phrase = Phrase {
+        source: Source::Direct,
+        touch: Touch::Muted,
+        snr_db: 40.0,
+        gap: 0.5,
+        softer: false,
+    };
+    let melody = [28, 33, 38, 43];
+    let (sound, played) = play(&melody, &phrase);
+    let shared = Arc::new(Shared::new(1000));
+    let (low, high) = (midi_to_hz(27.0), midi_to_hz(64.0));
+    let mut engine = Engine::new(RATE, low, high, shared.clone()).unwrap();
+    for _ in 0..19 {
+        engine.delayed(10.4);
+    }
+    engine.delayed(90.0);
+    engine.lost_sound();
+    let mut events = Vec::new();
+    for &sample in &sound {
+        engine.push(sample, |event| events.push(event));
+    }
+    let mut heard = Vec::new();
+    for event in &events {
+        match *event {
+            Event::Note {
+                attack,
+                confirmed,
+                hz,
+                level,
+                ..
+            } => {
+                assert!(confirmed > attack && confirmed < attack + 0.12);
+                assert!(level > 0.05);
+                heard.push((attack, hz_to_midi(hz).round() as i32));
+            }
+            Event::Level {
+                gaps, latency_ms, ..
+            } => assert_eq!((gaps, latency_ms), (1, 10)),
+            Event::Lost => panic!("lost"),
+        }
+    }
+    assert_eq!(heard.iter().map(|h| h.1).collect::<Vec<_>>(), melody);
+    assert_eq!(played.len(), heard.len());
+    // It keeps what fits.
+    assert_eq!(shared.recording(), &sound[..1000]);
+}
+
+#[test]
+fn nothing_passes_a_high_gate() {
+    let shared = Arc::new(Shared::new(0));
+    shared.set_gate(0.9);
+    let mut engine = Engine::new(RATE, 40.0, 400.0, shared).unwrap();
+    for i in 0..48_000 {
+        let on = if i > 24_000 { 0.5 } else { 0.0 };
+        let sample = on * (i as f32 / RATE * 100.0 * std::f32::consts::TAU).sin();
+        engine.push(sample, |event| {
+            assert!(!matches!(event, Event::Note { .. }))
+        });
+    }
+    assert!(Engine::new(RATE, 400.0, 40.0, Arc::new(Shared::new(0))).is_none());
+}
