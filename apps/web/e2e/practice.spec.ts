@@ -107,3 +107,18 @@ test("remembers the settings", async ({ browser, baseURL }) => {
   await expect(page.getByLabel("Afinación")).toHaveValue("bass-4-c-drop-bb");
   await page.close();
 });
+
+test("asks only for the chosen strings and notes", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+  await page.goto("/");
+  const start = page.getByRole("button", { name: "Notas al azar" });
+  for (const name of ["1 · G (Sol)", "2 · D (Re)", "3 · A (La)"]) {
+    await page.getByRole("button", { name }).click();
+  }
+  await expect(start).toBeEnabled();
+  await page.getByRole("button", { name: "4 · E (Mi)" }).click();
+  await expect(start).toBeDisabled();
+  await page.reload();
+  await expect(start).toBeDisabled();
+  await page.close();
+});

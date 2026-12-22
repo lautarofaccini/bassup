@@ -7,8 +7,8 @@ test("the gate follows the usual noise, not a single knock", () => {
 });
 
 test("the gate stays within limits", () => {
-  expect(measureNoise([])).toEqual({ noise: 0, gate: 0.0015, loud: false });
-  expect(measureNoise([0.5])).toEqual({ noise: 0.5, gate: 0.1, loud: true });
+  expect(measureNoise([])).toEqual({ noise: 0, gate: 0.0015 });
+  expect(measureNoise([0.5])).toEqual({ noise: 0.5, gate: 0.1 });
 });
 
 test("writes a valid WAV and clips instead of wrapping", () => {
@@ -24,14 +24,16 @@ test("finger noise passes neither as a pluck nor over the gate", () => {
   // Levels from a real bass through an amp and the microphone of a PC.
   const levels = [0.75, 0.0208, 0.608, 0.0115, 0.3302];
   expect(realPlucks(levels)).toEqual([0.75, 0.608, 0.3302]);
-  const { playing, gate, still } = measurePlaying(measureNoise([0.00328]), levels);
+  const { playing, gate, still, noisy } = measurePlaying(measureNoise([0.00328]), levels);
+  expect(noisy).toBe(false);
   expect(playing).toBe(0.608);
   expect(gate).toBeCloseTo(0.12, 2);
   expect(still).toBeCloseTo(0.06, 2);
 });
 
 test("a noisy room keeps the gate over the noise", () => {
-  const { gate, still } = measurePlaying(measureNoise([0.03]), [0.1, 0.1, 0.1]);
+  const { gate, still, noisy } = measurePlaying(measureNoise([0.03]), [0.1, 0.1, 0.1]);
+  expect(noisy).toBe(true);
   expect(gate).toBeCloseTo(0.075);
   expect(still).toBeGreaterThan(0.03);
   expect(still).toBeLessThan(gate);

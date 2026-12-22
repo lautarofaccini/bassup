@@ -1,5 +1,5 @@
 import { tuningLibrary } from "@bassup/content";
-import { type Instrument, NOTATIONS, type Tuning } from "@bassup/core";
+import { type Instrument, type NeckOptions, NOTATIONS, type Tuning } from "@bassup/core";
 import { createEffect } from "solid-js";
 import { createStore } from "solid-js/store";
 import * as v from "valibot";
@@ -19,6 +19,8 @@ const schema = v.object({
   leftHanded: v.fallback(v.boolean(), false),
   zone: v.fallback(v.picklist(ZONES), 12),
   accidentals: v.fallback(v.boolean(), false),
+  skippedStrings: v.fallback(v.array(v.number()), []),
+  skippedNotes: v.fallback(v.array(v.number()), []),
   notation: v.fallback(v.picklist(NOTATIONS), "both"),
   language: v.fallback(v.picklist(languages), defaultLanguage),
   deviceId: v.fallback(v.string(), ""),
@@ -53,6 +55,13 @@ export const instrument = (): Instrument => ({
   kind: "bass",
   frets: settings.frets,
   handedness: settings.leftHanded ? "left" : "right",
+});
+
+export const neckOptions = (): NeckOptions => ({
+  maxFret: settings.zone,
+  accidentals: settings.accidentals,
+  skippedStrings: settings.skippedStrings,
+  skippedNotes: settings.skippedNotes,
 });
 
 export function tuning(): Tuning {

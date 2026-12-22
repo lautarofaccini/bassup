@@ -158,7 +158,7 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
         <Neck string={step().string} frets={[step().fret]} />
       </section>
       <footer>
-        <Show when={noise.loud}>
+        <Show when={loudness.noisy}>
           <p class="error">{t().loud}</p>
         </Show>
         <Level input={input} gate={loudness.gate} />

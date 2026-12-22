@@ -14,6 +14,9 @@ export interface NeckOptions {
   /** Only asks for notes found up to this fret. */
   readonly maxFret: number;
   readonly accidentals: boolean;
+  /** Left out of the exercise. */
+  readonly skippedStrings?: readonly number[];
+  readonly skippedNotes?: readonly PitchClass[];
 }
 
 /** Frets where the asked note is, up to `maxFret`. */
@@ -32,11 +35,13 @@ export function fretsFor(
 export function neckQuestions(
   instrument: Instrument,
   tuning: Tuning,
-  { maxFret, accidentals }: NeckOptions,
+  { maxFret, accidentals, skippedStrings = [], skippedNotes = [] }: NeckOptions,
 ): NeckQuestion[] {
   return tuning.strings.flatMap((_, string) =>
     Array.from({ length: 12 }, (_, pitchClass) => ({ string, pitchClass })).filter(
       (question) =>
+        !skippedStrings.includes(string) &&
+        !skippedNotes.includes(question.pitchClass) &&
         (accidentals || isNatural(question.pitchClass)) &&
         fretsFor(instrument, tuning, question, maxFret).length > 0,
     ),

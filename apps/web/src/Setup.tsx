@@ -1,9 +1,26 @@
 import { tuningLibrary } from "@bassup/content";
-import { NOTATIONS, type Notation, writeName } from "@bassup/core";
+import {
+  isNatural,
+  NOTATIONS,
+  type Notation,
+  neckQuestions,
+  pitchClassName,
+  stringNumber,
+  writeName,
+} from "@bassup/core";
 import { createResource, For, type JSX, Show } from "solid-js";
 import { LANGUAGES, type Language } from "./i18n.ts";
 import type { Exercise } from "./Practice.tsx";
-import { FRETS, setSettings, settings, t, ZONES } from "./settings.ts";
+import {
+  FRETS,
+  instrument,
+  neckOptions,
+  setSettings,
+  settings,
+  t,
+  tuning,
+  ZONES,
+} from "./settings.ts";
 
 function Choice<T extends string | number>(props: {
   label: string;
@@ -45,6 +62,38 @@ function Check(props: { label: string; checked: boolean; onChange: (on: boolean)
   );
 }
 
+/** Turns each one on or off. Keeps the ones that are off. */
+function Toggles(props: {
+  label: string;
+  options: readonly (readonly [number, string])[];
+  skipped: readonly number[];
+  onChange: (skipped: number[]) => void;
+}) {
+  const isOff = (value: number) => props.skipped.includes(value);
+  return (
+    <fieldset class="toggles">
+      <legend>{props.label}</legend>
+      <For each={props.options}>
+        {([value, text]) => (
+          <button
+            type="button"
+            aria-pressed={!isOff(value)}
+            onClick={() =>
+              props.onChange(
+                isOff(value)
+                  ? props.skipped.filter((each) => each !== value)
+                  : [...props.skipped, value],
+              )
+            }
+          >
+            {text}
+          </button>
+        )}
+      </For>
+    </fieldset>
+  );
+}
+
 /** Names are only known after the permission was given once. */
 async function inputDevices(): Promise<[string, string][]> {
   const all = (await navigator.mediaDevices?.enumerateDevices()) ?? [];
@@ -65,6 +114,18 @@ export function Setup(props: {
       const notes = strings.map((note) => writeName(note.letter + note.accidental, "american"));
       return [id, `${name[settings.language]}: ${notes.join(" ")}`] as const;
     });
+  const strings = () =>
+    tuning()
+      .strings.map(({ letter, accidental }, string) => {
+        const name = writeName(letter + accidental, settings.notation);
+        return [string, `${stringNumber(tuning(), string)} · ${name}`] as const;
+      })
+      .toReversed();
+  const notes = () =>
+    Array.from({ length: 12 }, (_, note) => note)
+      .filter((note) => settings.accidentals || isNatural(note))
+      .map((note) => [note, pitchClassName(note, settings.notation)] as const);
+  const empty = () => neckQuestions(instrument(), tuning(), neckOptions()).length === 0;
   return (
     <main class="setup">
       <h1>Bassup</h1>
@@ -75,11 +136,19 @@ export function Setup(props: {
         </p>
       </Show>
       <div class="actions">
-        <button type="button" class="primary" onClick={() => props.onPractice("route")}>
+        <Show when={empty()}>
+          <p class="error">{t().empty}</p>
+        </Show>
+        <button
+          type="button"
+          class="primary"
+          disabled={empty()}
+          onClick={() => props.onPractice("route")}
+        >
           {t().route}
         </button>
         <small>{t().routeHint}</small>
-        <button type="button" onClick={() => props.onPractice("random")}>
+        <button type="button" disabled={empty()} onClick={() => props.onPractice("random")}>
           {t().random}
         </button>
         <small>{t().randomHint}</small>
@@ -93,7 +162,19 @@ export function Setup(props: {
           label={t().tuning}
           value={settings.tuningId}
           options={tunings()}
-          onChange={(id) => setSettings("tuningId", id)}
+          onChange={(id) => setSettings({ tuningId: id, skippedStrings: [] })}
+        />
+        <Toggles
+          label={t().strings}
+          options={strings()}
+          skipped={settings.skippedStrings}
+          onChange={(skipped) => setSettings("skippedStrings", skipped)}
+        />
+        <Toggles
+          label={t().notes}
+          options={notes()}
+          skipped={settings.skippedNotes}
+          onChange={(skipped) => setSettings("skippedNotes", skipped)}
         />
         <Choice
           label={t().zone}

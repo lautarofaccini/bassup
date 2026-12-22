@@ -24,6 +24,22 @@ test("goes up and down with help, then from memory, then mixes two notes", () =>
   expect(route.slice(26, 34).join(" ")).toBe("0C 1F 1C 2F 2C 3F 3C 0B*");
 });
 
+test("a single string goes through its notes in order", () => {
+  const only = { maxFret: 5, accidentals: false, skippedStrings: [1, 2, 3] };
+  const route = neckRoute(bass, standard, only).map(write).join(" ");
+  expect(route).toBe("0E* 0F* 0G* 0A* 0G* 0F* 0E* 0F 0G 0A 0G 0F");
+  const one = neckRoute(bass, standard, { ...only, skippedNotes: [4, 7, 9] }).map(write);
+  expect(one).toEqual(["0F*", "0F"]);
+});
+
+test("leaves out strings and notes, and may end up empty", () => {
+  const options = { maxFret: 12, accidentals: false, skippedStrings: [0, 3], skippedNotes: [5] };
+  const route = neckRoute(bass, standard, options);
+  expect(new Set(route.map((step) => step.string))).toEqual(new Set([1, 2]));
+  expect(route.some((step) => step.pitchClass === 5)).toBe(false);
+  expect(neckRoute(bass, standard, { ...options, skippedStrings: [0, 1, 2, 3] })).toEqual([]);
+});
+
 test("never asks for the same position twice in a row and covers every note", () => {
   for (const tuned of [standard, cDrop]) {
     for (const maxFret of [5, 7, 12]) {
