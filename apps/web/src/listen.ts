@@ -32,7 +32,7 @@ export interface ListeningSteps {
   onOpen(input: AudioInput): void;
   onQuiet(): void;
   /** Waits for the player to pluck a few notes. */
-  onPlay(heard: number): void;
+  onPlay(heard: number, input: AudioInput, gate: number): void;
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -60,7 +60,7 @@ export async function startListening(
   stop();
   const noise = measureNoise(levels);
   input.setGate(noise.gate);
-  const loudness = measurePlaying(noise, await plucks(input, steps));
+  const loudness = measurePlaying(noise, await plucks(input, noise.gate, steps));
   input.setGate(loudness.gate);
   const listening = { input, noise, loudness };
   await new Promise<void>((resolve) => whenStill(listening, resolve));
@@ -68,14 +68,14 @@ export async function startListening(
 }
 
 /** Levels of the first notes that sound like real plucks. */
-function plucks(input: AudioInput, { onPlay }: ListeningSteps): Promise<number[]> {
-  onPlay(0);
+function plucks(input: AudioInput, gate: number, { onPlay }: ListeningSteps): Promise<number[]> {
+  onPlay(0, input, gate);
   const levels: number[] = [];
   return new Promise((resolve) => {
     const stop = input.onNote(({ level }) => {
       levels.push(level);
       const heard = realPlucks(levels).length;
-      onPlay(heard);
+      onPlay(heard, input, gate);
       if (heard < CALIBRATION_NOTES) return;
       stop();
       resolve(levels);

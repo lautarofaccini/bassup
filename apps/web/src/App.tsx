@@ -1,6 +1,7 @@
-import { CALIBRATION_NOTES } from "@bassup/audio";
+import type { AudioInput } from "@bassup/audio";
 import { createSignal, Match, onCleanup, Switch } from "solid-js";
 import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.tsx";
+import { Calibration } from "./Calibration.tsx";
 import { keepAwake, type Listening, startListening } from "./listen.ts";
 import { type Exercise, Practice, type Progress, Summary } from "./Practice.tsx";
 import { Setup } from "./Setup.tsx";
@@ -10,7 +11,7 @@ type Mode = Exercise | "test";
 type Screen =
   | { at: "setup"; error: string | null }
   | { at: "opening" | "quiet" }
-  | { at: "playing"; heard: number }
+  | { at: "playing"; heard: number; input: AudioInput; gate: number }
   | { at: Mode; listening: Listening }
   | { at: "summary"; exercise: Exercise; progress: Progress }
   | { at: "testSummary"; result: TestResult };
@@ -41,7 +42,7 @@ export function App() {
           input.onLost(() => home(t().errors.lost));
         },
         onQuiet: () => setScreen({ at: "quiet" }),
-        onPlay: (heard) => setScreen({ at: "playing", heard }),
+        onPlay: (heard, input, gate) => setScreen({ at: "playing", heard, input, gate }),
       });
       setScreen({ at: mode, listening });
     } catch (error) {
@@ -91,20 +92,12 @@ export function App() {
       <Match when={screen().at === "quiet"}>{message(t().quiet, t().quietHint)}</Match>
       <Match when={when("playing")}>
         {(now) => (
-          <main class="stage">
-            <header>
-              <span>{t().step(now().heard, CALIBRATION_NOTES)}</span>
-              <button type="button" onClick={() => home()}>
-                {t().back}
-              </button>
-            </header>
-            <section class="prompt" aria-live="polite">
-              <h1 class="small">{t().calibrate}</h1>
-              <p class="feedback">
-                {now().heard < CALIBRATION_NOTES ? t().calibrateHint : t().mute}
-              </p>
-            </section>
-          </main>
+          <Calibration
+            heard={now().heard}
+            input={now().input}
+            gate={now().gate}
+            onBack={() => home()}
+          />
         )}
       </Match>
       {exercise("route")}

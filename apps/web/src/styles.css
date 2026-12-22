@@ -242,3 +242,28 @@ pre {
     max-height: 36vh;
   }
 }
+
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+}
+.toggles legend {
+  padding: 0;
+  margin-bottom: 0.3rem;
+}
+.toggles button {
+  padding: 0.5rem 0.9rem;
+}
+.toggles [aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

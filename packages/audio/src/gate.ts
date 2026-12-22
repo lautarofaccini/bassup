@@ -6,16 +6,13 @@ const HIGHEST = 0.1;
 export interface Noise {
   readonly noise: number;
   readonly gate: number;
-  /** So loud that soft notes would be lost. */
-  readonly loud: boolean;
 }
 
 /** Uses the median, so a single knock while measuring does not matter. */
 export function measureNoise(levels: readonly number[]): Noise {
   const sorted = [...levels].sort((a, b) => a - b);
   const noise = sorted[Math.floor(sorted.length / 2)] ?? 0;
-  const wanted = noise * ABOVE_NOISE;
-  return { noise, gate: Math.min(HIGHEST, Math.max(LOWEST, wanted)), loud: wanted > HIGHEST };
+  return { noise, gate: Math.min(HIGHEST, Math.max(LOWEST, noise * ABOVE_NOISE)) };
 }
 
 /** Plucks used to learn how loud the player sounds. */
@@ -38,11 +35,14 @@ export interface Loudness {
   readonly gate: number;
   /** Below this the strings count as muted. */
   readonly still: number;
+  /** The noise is so close to the plucks that soft notes would be lost. */
+  readonly noisy: boolean;
 }
 
 export function measurePlaying({ noise, gate }: Noise, levels: readonly number[]): Loudness {
   const sorted = realPlucks(levels).sort((a, b) => a - b);
   const playing = sorted[Math.floor(sorted.length / 2)] ?? 0;
-  const wanted = Math.max(gate, BELOW_PLAYING * playing);
-  return { playing, gate: wanted, still: Math.max(wanted / 2, 2 * noise) };
+  const enough = BELOW_PLAYING * playing;
+  const wanted = Math.max(gate, enough);
+  return { playing, gate: wanted, still: Math.max(wanted / 2, 2 * noise), noisy: gate > enough };
 }

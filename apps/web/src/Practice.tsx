@@ -17,7 +17,7 @@ import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, questionName, stringName } from "./names.ts";
-import { instrument, settings, t, tuning } from "./settings.ts";
+import { instrument, neckOptions, settings, t, tuning } from "./settings.ts";
 
 const REVEAL_AFTER = 8000;
 const SKIP_AFTER = 8000;
@@ -45,10 +45,10 @@ export function Practice(props: {
   listening: Listening;
   onFinish: (progress: Progress) => void;
 }) {
-  const { input, noise, loudness } = props.listening;
+  const { input, loudness } = props.listening;
   const bass = instrument();
   const tuned = tuning();
-  const options = { maxFret: settings.zone, accidentals: settings.accidentals };
+  const options = neckOptions();
   const questions = neckQuestions(bass, tuned, options);
   const route = props.exercise === "route" ? neckRoute(bass, tuned, options) : [];
   const progress = new Map<string, ItemProgress>();
@@ -151,7 +151,7 @@ export function Practice(props: {
   const others = () =>
     question().guided
       ? tuned.strings.flatMap((_, string) =>
-          string === question().string
+          string === question().string || settings.skippedStrings.includes(string)
             ? []
             : fretsFor(bass, tuned, { ...question(), string }, settings.zone).map((fret) => ({
                 string,
@@ -198,7 +198,7 @@ export function Practice(props: {
         </Show>
       </section>
       <footer>
-        <Show when={noise.loud}>
+        <Show when={loudness.noisy}>
           <p class="error">{t().loud}</p>
         </Show>
         <Level input={input} gate={loudness.gate} />
