@@ -28,6 +28,7 @@ fn notes_levels_and_recording() {
         engine.push(sample, |event| events.push(event));
     }
     let mut heard = Vec::new();
+    let mut sounding = 0;
     for event in &events {
         match *event {
             Event::Note {
@@ -42,13 +43,21 @@ fn notes_levels_and_recording() {
                 heard.push((attack, hz_to_midi(hz).round() as i32));
             }
             Event::Level {
-                gaps, latency_ms, ..
-            } => assert_eq!((gaps, latency_ms), (1, 10)),
+                gaps,
+                latency_ms,
+                hz,
+                clarity,
+                ..
+            } => {
+                assert_eq!((gaps, latency_ms), (1, 10));
+                sounding += (hz > 0.0 && clarity > 0.9) as u32;
+            }
             Event::Lost => panic!("lost"),
         }
     }
     assert_eq!(heard.iter().map(|h| h.1).collect::<Vec<_>>(), melody);
     assert_eq!(played.len(), heard.len());
+    assert!(sounding > 20);
     // It keeps what fits.
     assert_eq!(shared.recording(), &sound[..1000]);
 }

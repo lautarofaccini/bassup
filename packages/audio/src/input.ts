@@ -10,6 +10,14 @@ export interface HeardNote {
   readonly level: number;
 }
 
+/** What sounds right now, for the tuner. */
+export interface Reading {
+  /** 0 when nothing has a pitch. */
+  readonly hz: number;
+  readonly clarity: number;
+  readonly level: number;
+}
+
 export interface InputOptions {
   readonly wasmUrl: string;
   readonly processorUrl: string;
@@ -37,6 +45,17 @@ export interface InputReport {
   readonly lostMs: number | null;
 }
 
+/** The audio clock may fall this far behind for a moment, in milliseconds. */
+const LATE = 60;
+
+/** Whether sound was lost between two reports. What was played then is unknown. */
+export function soundWasLost(
+  before: Pick<InputReport, "gaps" | "lostMs">,
+  after: Pick<InputReport, "gaps" | "lostMs">,
+): boolean {
+  return after.gaps > before.gaps || (after.lostMs ?? 0) - (before.lostMs ?? 0) > LATE;
+}
+
 export interface AudioInput {
   readonly deviceId: string;
   /** Seconds of the input clock, comparable with `HeardNote.attack`. */
@@ -45,6 +64,8 @@ export interface AudioInput {
   setGate(gate: number): void;
   onNote(listener: (note: HeardNote) => void): () => void;
   onLevel(listener: (level: number) => void): () => void;
+  /** As often as the level. */
+  onReading(listener: (reading: Reading) => void): () => void;
   /** The device was unplugged or its permission was taken away. */
   onLost(listener: () => void): () => void;
   report(): InputReport;
@@ -89,6 +110,7 @@ async function connect(
 ): Promise<AudioInput> {
   const notes = listeners<HeardNote>();
   const levels = listeners<number>();
+  const readings = listeners<Reading>();
   const lost = listeners<void>();
   // Reserved up front: the audio thread only writes into it.
   const recording =
@@ -109,6 +131,7 @@ async function connect(
     else {
       gaps = data.gaps;
       levels.send(data.level);
+      readings.send(data);
     }
   };
   node.onprocessorerror = () => lost.send();
@@ -127,6 +150,7 @@ async function connect(
     setGate: (gate) => node.port.postMessage({ gate, minClarity: MIN_CLARITY, stable: STABLE }),
     onNote: notes.add,
     onLevel: levels.add,
+    onReading: readings.add,
     onLost: lost.add,
     report: () => ({
       engine: "browser",

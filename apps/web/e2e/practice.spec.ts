@@ -124,6 +124,46 @@ test("practice shows the answer and then waits when nobody plays", async ({ base
   });
 });
 
+test("the tuner goes from string to string", async ({ baseURL }, info) => {
+  const wav = info.outputPath("tuner.wav");
+  writeBass(
+    wav,
+    [
+      { at: 3, midi: 28.3, length: 2.5 },
+      { at: 6, midi: 28, length: 2.5 },
+      { at: 9, midi: 30, length: 2.5 },
+    ],
+    30,
+  );
+  await open(wav, baseURL, async (page) => {
+    await page.getByRole("button", { name: "Afinador" }).click();
+    await expect(page.getByText("Tocala y dejala sonar")).toBeVisible();
+    await expect(page.getByText("Bajala")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("¡Afinada!")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: "A (La)" })).toBeVisible();
+    await expect(page.getByText("Subila")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Suena F#/Gb (Fa#/Solb)")).toBeVisible();
+    await page.getByRole("button", { name: "Volver" }).click();
+    await expect(page.getByRole("button", { name: "Afinador" })).toBeVisible();
+  });
+});
+
+test("a custom tuning can have any notes and more strings", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+  await page.goto("/");
+  await page.getByLabel("Afinación").selectOption("bass-4-c");
+  await page.getByLabel("Afinación").selectOption("Personalizada");
+  await expect(page.getByLabel("4ª cuerda")).toHaveValue("24");
+  await page.getByLabel("4ª cuerda").selectOption("A (La)0");
+  await page.getByLabel("Cantidad de cuerdas").selectOption("5");
+  await expect(page.getByLabel("4ª cuerda")).toHaveValue("29");
+  await page.reload();
+  await expect(page.getByLabel("Afinación")).toHaveValue("custom");
+  await expect(page.getByRole("button", { name: /^\d · / })).toHaveCount(5);
+  await expect(page.getByRole("button", { name: "Notas al azar" })).toBeEnabled();
+  await page.close();
+});
+
 test("waits for the other tab to close", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ locale: "es-AR", ...(baseURL && { baseURL }) });
   const first = await context.newPage();

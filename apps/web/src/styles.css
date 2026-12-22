@@ -337,3 +337,30 @@ input[type="text"] {
   background: var(--right);
   color: #04200e;
 }
+
+.needle {
+  position: relative;
+  width: min(90vw, 40rem);
+  height: 3.5rem;
+  border-radius: 0.6rem;
+  /* The middle is the note. */
+  background: linear-gradient(
+    to right,
+    var(--surface) 45%,
+    var(--muted) 45%,
+    var(--muted) 55%,
+    var(--surface) 55%
+  );
+}
+.needle .mark {
+  position: absolute;
+  top: -0.4rem;
+  width: 0.5rem;
+  height: calc(100% + 0.8rem);
+  margin-left: -0.25rem;
+  border-radius: 0.25rem;
+  background: var(--accent);
+}
+.right .needle .mark {
+  background: var(--right);
+}

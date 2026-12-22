@@ -32,6 +32,9 @@ pub enum Event {
         gaps: u32,
         /// From the microphone to the detector, p95.
         latency_ms: u32,
+        /// What sounds now, or 0.
+        hz: f32,
+        clarity: f32,
     },
     /// The device is gone. Nothing else will come.
     Lost,
@@ -163,11 +166,14 @@ impl Engine {
             });
         }
         if self.blocks.is_multiple_of(REPORT_BLOCKS) {
+            let pitch = self.stream.pitch();
             send(Event::Level {
                 time,
                 level: self.level,
                 gaps: self.gaps,
                 latency_ms: self.delays.p95(),
+                hz: pitch.map_or(0.0, |pitch| pitch.hz),
+                clarity: pitch.map_or(0.0, |pitch| pitch.clarity),
             });
             self.previous_level = self.level;
             self.level = 0.0;

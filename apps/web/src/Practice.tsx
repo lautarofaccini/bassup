@@ -1,4 +1,4 @@
-import type { HeardNote } from "@bassup/audio";
+import { type HeardNote, soundWasLost } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
   type Answer,
@@ -7,6 +7,7 @@ import {
   fretsFor,
   hzToMidi,
   type ItemProgress,
+  isOutOfTune,
   itemKey,
   judgeStep,
   neckQuestions,
@@ -92,6 +93,10 @@ export function Practice(props: {
   const [mistake, setMistake] = createSignal<{ answer: Answer; midi: number } | null>(null);
   const [score, setScore] = createSignal({ right: 0, asked: 0 });
   let shownAt = 0;
+  let reportThen = input.report();
+  /** How far from their pitch the right notes were, in cents, by string. */
+  const offsets = new Map<number | null, number[]>();
+  const [outOfTune, setOutOfTune] = createSignal(false);
   /** Pitch chosen by the player as root of the pattern. */
   let root: number | null = null;
   /** The latest right note: it may trigger again while it rings. */
@@ -113,6 +118,8 @@ export function Practice(props: {
   function record(answer: Answer | "timeout", note?: HeardNote) {
     if (recorded) return;
     recorded = true;
+    // The mistake may be of the computer.
+    if (soundWasLost(reportThen, input.report())) return;
     const right = answer === "right";
     const asked = question();
     const step = steps.indexOf(asked);
@@ -151,6 +158,7 @@ export function Practice(props: {
     recorded = next.guided;
     heardSomething = false;
     shownAt = since;
+    reportThen = input.report();
     if (next.guided) later(GUIDED_PAUSE_AFTER, pause);
     else later(REVEAL_AFTER, reveal);
   }
@@ -192,6 +200,10 @@ export function Practice(props: {
       if (answer === "right") {
         if (asked.semitones !== null) root ??= midi - asked.semitones;
         ringing = midi;
+        const latest = offsets.get(asked.string) ?? [];
+        latest.push(100 * (hzToMidi(note.hz, tuned.a4Hz) - midi));
+        offsets.set(asked.string, latest.slice(-4));
+        setOutOfTune([...offsets.values()].some(isOutOfTune));
         if (!asked.last) return ask(pick(), note.attack);
         setMistake(null);
         setPhase("right");
@@ -249,6 +261,9 @@ export function Practice(props: {
         </Show>
       </section>
       <footer>
+        <Show when={outOfTune()}>
+          <p class="error">{t().outOfTune}</p>
+        </Show>
         <Show when={loudness.noisy}>
           <p class="error">{t().loud}</p>
         </Show>

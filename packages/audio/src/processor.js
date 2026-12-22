@@ -49,7 +49,13 @@ class BassupProcessor extends AudioWorkletProcessor {
       });
     }
     if (this.blocks % REPORT_BLOCKS === 0) {
-      this.port.postMessage({ type: "level", level: this.level, gaps: this.gaps });
+      this.port.postMessage({
+        type: "level",
+        level: this.level,
+        gaps: this.gaps,
+        hz: this.dsp.bassup_hz(this.stream),
+        clarity: this.dsp.bassup_clarity(this.stream),
+      });
       this.previousLevel = this.level;
       this.level = 0;
     }

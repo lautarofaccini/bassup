@@ -34,7 +34,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const level = (time: number) => ({ type: "level", time, level: 0.1, gaps: 2, latencyMs: 10 });
+const level = (time: number) => ({
+  type: "level",
+  time,
+  level: 0.1,
+  gaps: 2,
+  latencyMs: 10,
+  hz: 41,
+  clarity: 1,
+});
 
 test("delivers notes and levels, and keeps the time of the input", async () => {
   const input = await openNativeInput({ ...OPTIONS, recordSeconds: 1 });
@@ -42,6 +50,8 @@ test("delivers notes and levels, and keeps the time of the input", async () => {
   const levels = vi.fn();
   input.onNote(notes);
   const stop = input.onLevel(levels);
+  const readings = vi.fn();
+  input.onReading(readings);
   vi.advanceTimersByTime(1000);
   send(level(0.9));
   vi.advanceTimersByTime(100);
@@ -53,6 +63,7 @@ test("delivers notes and levels, and keeps the time of the input", async () => {
   stop();
   send(level(1));
   expect(levels).toHaveBeenCalledTimes(2);
+  expect(readings).toHaveBeenLastCalledWith(expect.objectContaining({ hz: 41, clarity: 1 }));
   expect(input.report()).toMatchObject({ engine: "wasapi", inputLatencyMs: 10, gaps: 2 });
   expect(await input.recording()).toEqual({
     samples: new Float32Array([0.5, -0.5]),
