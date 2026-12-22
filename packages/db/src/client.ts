@@ -45,7 +45,10 @@ export function connectStore(onStatus: (status: Status) => void): StoreClient {
       call(method, args);
   return {
     append: bind("append"),
-    profile: bind("profile"),
+    profiles: bind("profiles"),
+    exportProfile: bind("exportProfile"),
+    importBackup: bind("importBackup"),
+    overview: bind("overview"),
     history: bind("history"),
     skills: bind("skills"),
     lastStep: bind("lastStep"),

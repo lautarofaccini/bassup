@@ -3,9 +3,19 @@ import * as v from "valibot";
 const id = v.pipe(v.string(), v.nonEmpty());
 const integer = v.pipe(v.number(), v.integer());
 
+export const SCHEMA_VERSION = 1;
+
 /** Version 1 of each payload. A change of shape adds a version. */
 const payloads = {
   "profile.created": v.strictObject({ name: v.string() }),
+  /** What changed. The settings are whole and belong to the interface. */
+  "profile.updated": v.strictObject({
+    name: v.optional(v.string()),
+    settings: v.optional(v.record(v.string(), v.unknown())),
+  }),
+  /** Another id of the same person, from another device. */
+  "profile.linked": v.strictObject({ profileId: id }),
+  "profile.deleted": v.strictObject({}),
   "session.started": v.strictObject({
     exerciseId: id,
     /** Copied, so later changes of the settings do not alter the past. */
@@ -64,10 +74,34 @@ export type NewEvent = {
   };
 }[EventType];
 
-export const SCHEMA_VERSION = 1;
-
 /** Throws when the payload does not have the shape of its type. */
 export const checkPayload = (type: EventType, payload: unknown) => v.parse(payloads[type], payload);
+
+const row = v.strictObject({
+  id,
+  deviceId: id,
+  deviceSeq: integer,
+  profileId: id,
+  sessionId: v.nullable(v.string()),
+  type: v.picklist(Object.keys(payloads) as EventType[]),
+  schemaVersion: v.literal(SCHEMA_VERSION),
+  occurredAt: integer,
+  tzOffsetMin: integer,
+  payload: v.unknown(),
+});
+
+/** The progress of a profile, to take it to another device. */
+export const backupSchema = v.object({
+  format: v.literal("bassup-progress"),
+  version: v.literal(1),
+  events: v.pipe(
+    v.array(row),
+    v.check((events) => events.some(({ type }) => type === "profile.created")),
+    v.check((events) => events.every(({ type }) => type !== "profile.deleted")),
+    v.check((events) => events.every((e) => v.safeParse(payloads[e.type], e.payload).success)),
+  ),
+});
+export type Backup = v.InferOutput<typeof backupSchema>;
 
 /** UUIDv7: sorts by creation time. */
 export function newId(now = Date.now()): string {

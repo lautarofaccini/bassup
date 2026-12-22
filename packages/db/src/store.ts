@@ -9,7 +9,17 @@ import {
   SqliteQueryCompiler,
   sql,
 } from "kysely";
-import { checkPayload, createEvent, type NewEvent, newId, SCHEMA_VERSION } from "./events.ts";
+import * as v from "valibot";
+import {
+  type Backup,
+  backupSchema,
+  checkPayload,
+  createEvent,
+  type NewEvent,
+  newId,
+  type Payload,
+  SCHEMA_VERSION,
+} from "./events.ts";
 import { migrations } from "./migrations.ts";
 
 interface Tables {
@@ -26,7 +36,8 @@ interface Tables {
     payload: string;
   };
   meta: { key: string; value: string };
-  profiles: { id: string; name: string; created_at: number };
+  profiles: { id: string; name: string; settings: string | null; created_at: number };
+  aliases: { id: string; profile_id: string };
   sessions: {
     id: string;
     profile_id: string;
@@ -37,6 +48,7 @@ interface Tables {
   attempts: {
     event_id: string;
     profile_id: string;
+    session_id: string | null;
     exercise_id: string;
     item_key: string;
     correct: number;
@@ -48,8 +60,8 @@ interface Tables {
 }
 
 /** Raise it when the derived tables are filled in another way. */
-const PROJECTION = "1";
-const DERIVED = ["profiles", "sessions", "attempts", "skills"] as const;
+const PROJECTION = "2";
+const DERIVED = ["aliases", "profiles", "sessions", "attempts", "skills"] as const;
 const DAY = 86_400_000;
 
 /** Only writes the SQL: the queries run on the open database. */
@@ -61,6 +73,39 @@ const query = new Kysely<Tables>({
     createQueryCompiler: () => new SqliteQueryCompiler(),
   },
 });
+
+export interface Profile {
+  readonly id: string;
+  readonly name: string;
+  readonly settings: Readonly<Record<string, unknown>> | null;
+}
+
+export interface Imported {
+  /** New attempts. */
+  readonly added: number;
+  /** The id that stays after joining both. */
+  readonly profileId: string;
+  /** The ones used on the other device. */
+  readonly settings: Profile["settings"];
+}
+
+/** What the progress screen shows. */
+export interface Overview {
+  readonly items: readonly {
+    readonly itemKey: string;
+    readonly asked: number;
+    readonly right: number;
+    readonly box: number;
+    readonly dueAt: number;
+  }[];
+  /** Local days with practice, counted from 1970, latest first. */
+  readonly days: readonly {
+    readonly day: number;
+    readonly asked: number;
+    readonly right: number;
+    readonly ms: number;
+  }[];
+}
 
 export type Store = ReturnType<typeof openStore>;
 
@@ -87,13 +132,56 @@ export function openStore(db: Database) {
     return value;
   }
 
+  /** The id that stands for all the ids of a person. */
+  function canonical(id: string): string {
+    const [alias] = run(query.selectFrom("aliases").select("profile_id").where("id", "=", id));
+    return alias?.profile_id ?? id;
+  }
+
+  /** The oldest id wins, so every device picks the same without talking. */
+  function link(a: string, b: string) {
+    const [keep = a, drop = b] = [canonical(a), canonical(b)].sort();
+    if (keep === drop) return;
+    run(query.updateTable("aliases").set("profile_id", keep).where("profile_id", "=", drop));
+    run(query.insertInto("aliases").values({ id: drop, profile_id: keep }));
+  }
+
+  /** Every id that leads to the same person. */
+  function group(id: string): string[] {
+    const main = canonical(id);
+    const others = run(query.selectFrom("aliases").select("id").where("profile_id", "=", main));
+    return [main, ...others.map((other) => other.id)];
+  }
+
   /** Updates the derived tables with one event. */
   function project(event: NewEvent) {
-    const { id, profileId, sessionId, occurredAt } = event;
+    const { id, sessionId, occurredAt } = event;
+    const profileId = canonical(event.profileId);
     switch (event.type) {
       case "profile.created": {
         const { name } = event.payload;
-        run(query.insertInto("profiles").values({ id: profileId, name, created_at: occurredAt }));
+        run(
+          query
+            .insertInto("profiles")
+            .values({ id: profileId, name, settings: null, created_at: occurredAt })
+            .onConflict((conflict) =>
+              name ? conflict.column("id").doUpdateSet({ name }) : conflict.doNothing(),
+            ),
+        );
+        return;
+      }
+      case "profile.updated": {
+        const { name, settings } = event.payload;
+        if (name === undefined && settings === undefined) return;
+        run(
+          query
+            .updateTable("profiles")
+            .set({
+              ...(name !== undefined && { name }),
+              ...(settings && { settings: JSON.stringify(settings) }),
+            })
+            .where("id", "=", profileId),
+        );
         return;
       }
       case "session.started":
@@ -117,6 +205,7 @@ export function openStore(db: Database) {
           query.insertInto("attempts").values({
             event_id: id,
             profile_id: profileId,
+            session_id: sessionId,
             exercise_id: exerciseId,
             item_key: itemKey,
             correct: correct ? 1 : 0,
@@ -140,6 +229,8 @@ export function openStore(db: Database) {
         );
         return;
       }
+      case "profile.linked": // Taken into account before the rest.
+      case "profile.deleted":
       case "calibration.recorded":
         return;
     }
@@ -150,6 +241,9 @@ export function openStore(db: Database) {
     const rows = run(
       query.selectFrom("events").selectAll().orderBy("occurred_at").orderBy("device_seq"),
     );
+    for (const row of rows) {
+      if (row.type === "profile.linked") link(row.profile_id, JSON.parse(row.payload).profileId);
+    }
     for (const row of rows) {
       project({
         id: row.id,
@@ -164,45 +258,190 @@ export function openStore(db: Database) {
     setMeta("projection", PROJECTION);
   }
 
+  function log(event: NewEvent) {
+    const payload = checkPayload(event.type, event.payload);
+    const [last] = run(
+      query
+        .selectFrom("events")
+        .select(({ fn }) => fn.max("device_seq").as("seq"))
+        .where("device_id", "=", deviceId),
+    );
+    run(
+      query.insertInto("events").values({
+        id: event.id,
+        device_id: deviceId,
+        device_seq: (last?.seq ?? 0) + 1,
+        profile_id: event.profileId,
+        session_id: event.sessionId,
+        type: event.type,
+        schema_version: SCHEMA_VERSION,
+        occurred_at: event.occurredAt,
+        tz_offset_min: event.tzOffsetMin,
+        payload: JSON.stringify(payload),
+      }),
+    );
+  }
+
   /** The event and what it changes are saved together, or not at all. */
   function append(event: NewEvent) {
-    const payload = checkPayload(event.type, event.payload);
-    db.transaction(() => {
-      const [last] = run(
-        query
-          .selectFrom("events")
-          .select(({ fn }) => fn.max("device_seq").as("seq"))
-          .where("device_id", "=", deviceId),
-      );
-      run(
-        query.insertInto("events").values({
-          id: event.id,
-          device_id: deviceId,
-          device_seq: (last?.seq ?? 0) + 1,
-          profile_id: event.profileId,
-          session_id: event.sessionId,
-          type: event.type,
-          schema_version: SCHEMA_VERSION,
-          occurred_at: event.occurredAt,
-          tz_offset_min: event.tzOffsetMin,
-          payload: JSON.stringify(payload),
-        }),
-      );
-      project(event);
+    db.savepoint(() => {
+      log(event);
+      if (event.type === "profile.linked") rebuild();
+      else if (event.type === "profile.deleted") purge(event.profileId);
+      else project(event);
     });
+  }
+
+  function purge(profileId: string) {
+    const ids = group(profileId);
+    for (const id of ids) {
+      if (id !== profileId) log(createEvent("profile.deleted", id, null, {}));
+    }
+    run(
+      query
+        .deleteFrom("events")
+        .where("profile_id", "in", ids)
+        .where("type", "!=", "profile.deleted"),
+    );
+    rebuild();
   }
 
   return {
     append,
     rebuild: () => db.transaction(rebuild),
 
-    /** The first profile. It is created the first time. */
-    profile(): string {
-      const [first] = run(query.selectFrom("profiles").select("id").orderBy("created_at").limit(1));
-      if (first) return first.id;
-      const id = newId();
-      append(createEvent("profile.created", id, null, { name: "" }));
-      return id;
+    /** Oldest first. There is always one. */
+    profiles(): Profile[] {
+      const all = () => run(query.selectFrom("profiles").selectAll().orderBy("created_at"));
+      if (all().length === 0) append(createEvent("profile.created", newId(), null, { name: "" }));
+      return all().map(({ id, name, settings }) => ({
+        id,
+        name,
+        settings: settings === null ? null : JSON.parse(settings),
+      }));
+    },
+
+    exportProfile(profileId: string): Backup {
+      const rows = run(
+        query
+          .selectFrom("events")
+          .selectAll()
+          .where("profile_id", "in", group(profileId))
+          .orderBy("occurred_at"),
+      );
+      return {
+        format: "bassup-progress",
+        version: 1,
+        events: rows.map((row) => ({
+          id: row.id,
+          deviceId: row.device_id,
+          deviceSeq: row.device_seq,
+          profileId: row.profile_id,
+          sessionId: row.session_id,
+          type: row.type as NewEvent["type"],
+          schemaVersion: SCHEMA_VERSION,
+          occurredAt: row.occurred_at,
+          tzOffsetMin: row.tz_offset_min,
+          payload: JSON.parse(row.payload),
+        })),
+      };
+    },
+
+    /**
+     * Adds the progress of another device to a profile. What was already here is
+     * skipped.
+     */
+    importBackup(profileId: string, backup: unknown): Imported {
+      const { events } = v.parse(backupSchema, backup);
+      const count = () =>
+        run(query.selectFrom("attempts").select(({ fn }) => fn.countAll<number>().as("n")))[0]?.n ??
+        0;
+      const before = count();
+      db.transaction(() => {
+        for (const event of events) {
+          run(
+            query
+              .insertInto("events")
+              .values({
+                id: event.id,
+                device_id: event.deviceId,
+                device_seq: event.deviceSeq,
+                profile_id: event.profileId,
+                session_id: event.sessionId,
+                type: event.type,
+                schema_version: event.schemaVersion,
+                occurred_at: event.occurredAt,
+                tz_offset_min: event.tzOffsetMin,
+                payload: JSON.stringify(event.payload),
+              })
+              .onConflict((conflict) => conflict.doNothing()),
+          );
+        }
+        rebuild();
+        const known = new Set(group(profileId));
+        for (const other of new Set(events.map((event) => event.profileId))) {
+          if (known.has(other)) continue;
+          append(createEvent("profile.linked", profileId, null, { profileId: other }));
+          for (const id of group(profileId)) known.add(id);
+        }
+      });
+      const updates = events
+        .filter(({ type }) => type === "profile.updated")
+        .toSorted((a, b) => a.occurredAt - b.occurredAt)
+        .map(({ payload }) => payload as Payload<"profile.updated">);
+      return {
+        added: count() - before,
+        profileId: canonical(profileId),
+        settings: updates.findLast((update) => update.settings)?.settings ?? null,
+      };
+    },
+
+    overview(profileId: string): Overview {
+      const id = canonical(profileId);
+      const items = run(
+        query
+          .selectFrom("attempts")
+          .innerJoin("skills", (join) =>
+            join
+              .onRef("skills.item_key", "=", "attempts.item_key")
+              .onRef("skills.profile_id", "=", "attempts.profile_id"),
+          )
+          .select(({ fn }) => [
+            "attempts.item_key as itemKey",
+            "skills.box",
+            "skills.due_at as dueAt",
+            fn.countAll<number>().as("asked"),
+            fn.sum<number>("correct").as("right"),
+          ])
+          .where("attempts.profile_id", "=", id)
+          .groupBy("attempts.item_key"),
+      );
+      const sessions = query
+        .selectFrom("attempts")
+        .leftJoin("sessions", "sessions.id", "attempts.session_id")
+        .select(({ fn }) => [
+          "day",
+          fn.countAll<number>().as("asked"),
+          fn.sum<number>("correct").as("right"),
+          // Up to the last answer: the app may stay open after practising.
+          sql<number>`max(occurred_at) - min(coalesce(started_at, occurred_at))`.as("ms"),
+        ])
+        .where("attempts.profile_id", "=", id)
+        .groupBy(["day", "attempts.session_id"])
+        .as("sessions");
+      const days = run(
+        query
+          .selectFrom(sessions)
+          .select(({ fn }) => [
+            "day",
+            fn.sum<number>("asked").as("asked"),
+            fn.sum<number>("right").as("right"),
+            fn.sum<number>("ms").as("ms"),
+          ])
+          .groupBy("day")
+          .orderBy("day", "desc"),
+      );
+      return { items, days };
     },
 
     /** How the latest attempts of each exercise went. */
@@ -215,7 +454,7 @@ export function openStore(db: Database) {
             "age",
           ),
         )
-        .where("profile_id", "=", profileId)
+        .where("profile_id", "=", canonical(profileId))
         .as("latest");
       return run(
         query
@@ -237,7 +476,7 @@ export function openStore(db: Database) {
         query
           .selectFrom("skills")
           .select(["item_key", "box", "due_at as dueAt"])
-          .where("profile_id", "=", profileId),
+          .where("profile_id", "=", canonical(profileId)),
       );
       return new Map(rows.map(({ item_key, box, dueAt }) => [item_key, { box, dueAt }]));
     },
@@ -249,7 +488,7 @@ export function openStore(db: Database) {
           .selectFrom("attempts")
           .innerJoin("events", "events.id", "attempts.event_id")
           .select("events.payload")
-          .where("attempts.profile_id", "=", profileId)
+          .where("attempts.profile_id", "=", canonical(profileId))
           .where("attempts.exercise_id", "=", exerciseId)
           .orderBy("attempts.occurred_at", "desc")
           .orderBy("events.device_seq", "desc")

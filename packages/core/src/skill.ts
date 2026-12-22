@@ -20,12 +20,22 @@ export function review(skill: Skill | undefined, right: boolean, now: number): S
   return { box, dueAt: now + (WAIT[box] ?? 0) * DAY };
 }
 
+export type Level = "failed" | "learning" | "known";
+const KNOWN_BOX = 3;
+
+export const levelOf = ({ box }: Pick<Skill, "box">): Level =>
+  box === 0 ? "failed" : box < KNOWN_BOX ? "learning" : "known";
+
 /** What a session starts with: failed first, then due, new and known. */
 export function startingProgress(skill: Skill | undefined, now: number): ItemProgress {
   const due = skill !== undefined && skill.dueAt <= now;
   const weight = !skill ? 1 : !due ? 0.3 : skill.box === 0 ? 4 : 2;
   return { asked: 0, right: 0, weight };
 }
+
+/** Item of a note on a string, whatever the string is called. */
+export const noteItem = (tuning: Tuning, string: number, pitchClass: number) =>
+  `string:${tuning.strings[string]?.midi}:${pitchClass}`;
 
 /**
  * What is being learned, whatever the exercise. A note is tied to the open

@@ -14,6 +14,9 @@ const languages = Object.keys(LANGUAGES) as Language[];
 
 /** Each field falls back alone, so an old or broken value never blocks the app. */
 const schema = v.object({
+  /** These two stay on this device. The rest belongs to the profile. */
+  profileId: v.fallback(v.string(), ""),
+  deviceId: v.fallback(v.string(), ""),
   tuningId: v.fallback(v.picklist(tuningLibrary.map((t) => t.id)), tuningLibrary[0]?.id ?? ""),
   frets: v.fallback(v.picklist(FRETS), 20),
   leftHanded: v.fallback(v.boolean(), false),
@@ -23,7 +26,6 @@ const schema = v.object({
   skippedNotes: v.fallback(v.array(v.number()), []),
   notation: v.fallback(v.picklist(NOTATIONS), "both"),
   language: v.fallback(v.picklist(languages), defaultLanguage),
-  deviceId: v.fallback(v.string(), ""),
 });
 
 function load() {
@@ -36,6 +38,18 @@ function load() {
 }
 
 export const [settings, setSettings] = createStore(load());
+
+/** What goes with the profile to other devices. */
+export function profileSettings(): Record<string, unknown> {
+  const { profileId: _, deviceId: __, ...shared } = settings;
+  return JSON.parse(JSON.stringify(shared));
+}
+
+/** Without settings of its own, the profile takes the current ones. */
+export function useProfile(profileId: string, saved: Readonly<Record<string, unknown>> | null) {
+  const { deviceId } = settings;
+  setSettings(saved ? v.parse(schema, { ...saved, profileId, deviceId }) : { profileId });
+}
 
 export function saveSettings() {
   createEffect(() => {

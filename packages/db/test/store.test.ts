@@ -13,7 +13,7 @@ let profile: string;
 beforeEach(() => {
   db = new sqlite3.oo1.DB(":memory:");
   store = openStore(db);
-  profile = store.profile();
+  profile = store.profiles()[0]?.id ?? expect.fail("no profile");
 });
 
 function attempt(more: Partial<Payload<"attempt.recorded">> = {}, at = NOON): NewEvent {
@@ -37,7 +37,7 @@ const dump = () =>
 test("keeps the profile and the device when it is opened again", () => {
   const device = db.selectValue("SELECT value FROM meta WHERE key = 'device'");
   const again = openStore(db);
-  expect(again.profile()).toBe(profile);
+  expect(again.profiles().map(({ id }) => id)).toEqual([profile]);
   expect(db.selectValue("SELECT value FROM meta WHERE key = 'device'")).toBe(device);
   expect(db.selectValue("SELECT count(*) FROM events")).toBe(1);
 });
@@ -137,4 +137,130 @@ test("ids sort by time", () => {
   const ids = [1, 1_000, 1.8e12, 1.8e12 + 1].map((now) => newId(now));
   expect(ids.toSorted()).toEqual(ids);
   for (const id of ids) expect(id).toMatch(/^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-/);
+});
+
+/** Another device, with its own profile. */
+function device() {
+  const other = openStore(new sqlite3.oo1.DB(":memory:"));
+  const id = other.profiles()[0]?.id ?? expect.fail("no profile");
+  return { store: other, id };
+}
+/** As it travels in a file. */
+const file = (from: Store, id: string) => JSON.parse(JSON.stringify(from.exportProfile(id)));
+
+test("joins the progress of two devices, in any direction", () => {
+  const phone = device();
+  store.append(attempt());
+  phone.store.append({ ...attempt({ exerciseId: "triads" }), profileId: phone.id });
+  phone.store.append(createEvent("profile.updated", phone.id, null, { name: "Ana" }));
+
+  expect(store.importBackup(profile, file(phone.store, phone.id)).added).toBe(1);
+  expect(store.importBackup(profile, file(phone.store, phone.id)).added).toBe(0);
+  expect(phone.store.importBackup(phone.id, file(store, profile)).added).toBe(1);
+  expect(store.importBackup(profile, file(phone.store, phone.id)).added).toBe(0);
+
+  for (const [each, id] of [
+    [store, profile],
+    [phone.store, phone.id],
+  ] as const) {
+    expect(each.profiles()).toEqual([
+      { id: [profile, phone.id].sort()[0], name: "Ana", settings: null },
+    ]);
+    expect(
+      each
+        .history(id)
+        .map(({ exerciseId }) => exerciseId)
+        .sort(),
+    ).toEqual(["random", "triads"]);
+  }
+  // New attempts count for the same person, whatever the id.
+  store.append(attempt());
+  expect(store.history(phone.id)).toEqual(store.history(profile));
+  const before = dump();
+  store.rebuild();
+  expect(dump()).toEqual(before);
+});
+
+test("three devices end up with one profile", () => {
+  const [b, c] = [device(), device()];
+  b.store.importBackup(b.id, file(c.store, c.id));
+  store.importBackup(profile, file(b.store, b.id));
+  expect(store.profiles()).toHaveLength(1);
+  c.store.importBackup(c.id, file(store, profile));
+  expect(c.store.profiles()).toEqual(store.profiles());
+});
+
+test("rejects files that are not a backup, without changing anything", () => {
+  const other = device();
+  other.store.append({ ...attempt(), profileId: other.id });
+  const good = file(other.store, other.id);
+  const before = dump();
+  for (const bad of [
+    null,
+    {},
+    { ...good, format: "x" },
+    { ...good, events: [] },
+    { ...good, events: [...good.events, { ...good.events[0], id: "z", payload: {} }] },
+  ]) {
+    expect(() => store.importBackup(profile, bad)).toThrow();
+  }
+  expect(dump()).toEqual(before);
+});
+
+test("deletes a profile with all of its ids, and nothing else", () => {
+  const phone = device();
+  phone.store.append({ ...attempt(), profileId: phone.id });
+  store.importBackup(profile, file(phone.store, phone.id));
+  store.append(createEvent("profile.created", "other", null, { name: "Otra" }));
+  store.append({ ...attempt(), profileId: "other" });
+  store.append(createEvent("profile.deleted", profile, null, {}));
+  expect(store.profiles().map(({ name }) => name)).toEqual(["Otra"]);
+  expect(store.history("other")).toHaveLength(1);
+  expect(db.selectValues("SELECT DISTINCT type FROM events WHERE profile_id <> 'other'")).toEqual([
+    "profile.deleted",
+  ]);
+  expect(() => db.exec("DELETE FROM events WHERE profile_id = 'other'")).toThrow("append-only");
+  expect(() => db.exec("DELETE FROM events")).toThrow("append-only");
+  store.append(createEvent("profile.deleted", "other", null, {}));
+  expect(store.profiles()).toHaveLength(1);
+});
+
+test("a deleted profile can be restored from its file", () => {
+  store.append(attempt());
+  const old = file(store, profile);
+  store.append(createEvent("profile.deleted", profile, null, {}));
+  const next = store.profiles()[0]?.id ?? expect.fail("no profile");
+  expect(store.importBackup(next, old).added).toBe(1);
+  expect(store.profiles()).toHaveLength(1);
+});
+
+test("keeps the settings of each profile", () => {
+  store.append(createEvent("profile.updated", profile, null, { settings: { tuningId: "a" } }));
+  store.append(createEvent("profile.updated", profile, null, { name: "Ana" }));
+  expect(store.profiles()).toEqual([{ id: profile, name: "Ana", settings: { tuningId: "a" } }]);
+});
+
+test("the overview adds up items and days", () => {
+  store.append(attempt({}, NOON));
+  store.append(attempt({ outcome: "timeout" }, NOON + 60_000));
+  store.append(attempt({ itemKey: "string:28:2" }, NOON + DAY));
+  const { items, days } = store.overview(profile);
+  expect(items).toEqual([
+    { itemKey: "string:28:0", asked: 2, right: 1, box: 0, dueAt: NOON + 60_000 },
+    { itemKey: "string:28:2", asked: 1, right: 1, box: 1, dueAt: NOON + 2 * DAY },
+  ]);
+  expect(days).toEqual([
+    { day: 20_001, asked: 1, right: 1, ms: 0 },
+    { day: 20_000, asked: 2, right: 1, ms: 60_000 },
+  ]);
+});
+
+test("updates the database of the first version", async () => {
+  const { migrations } = await import("../src/migrations.ts");
+  const old = new sqlite3.oo1.DB(":memory:");
+  old.exec(migrations[0] ?? "");
+  old.exec(`PRAGMA user_version = 1; INSERT INTO meta VALUES ('projection', '1'), ('device', 'd');
+    INSERT INTO events VALUES ('e1', 'd', 1, 'p', NULL, 'profile.created', 1, 5, 0, '{"name":""}')`);
+  const updated = openStore(old);
+  expect(updated.profiles()).toEqual([{ id: "p", name: "", settings: null }]);
 });

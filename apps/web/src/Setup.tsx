@@ -24,7 +24,7 @@ import {
   ZONES,
 } from "./settings.ts";
 
-function Choice<T extends string | number>(props: {
+export function Choice<T extends string | number>(props: {
   label: string;
   value: T;
   options: readonly (readonly [T, string])[];
@@ -110,6 +110,7 @@ export function Setup(props: {
   error: string | null;
   onPractice: (exercise: Exercise) => void;
   onTest: () => void;
+  onProgress: () => void;
 }): JSX.Element {
   const [devices] = createResource(inputDevices, { initialValue: [] });
   const tunings = () =>
@@ -186,6 +187,9 @@ export function Setup(props: {
           </section>
         )}
       </For>
+      <button type="button" disabled={status() !== "ready"} onClick={() => props.onProgress()}>
+        {t().progress}
+      </button>
       <form onSubmit={(event) => event.preventDefault()}>
         <Choice
           label={t().tuning}
