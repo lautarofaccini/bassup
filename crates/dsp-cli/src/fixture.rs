@@ -1,6 +1,7 @@
 //! Labeled recordings: `name.wav` next to `name.json`. See `fixtures/README.md`.
 
-use crate::score::{Played, Score, listen};
+use crate::score::{Played, Score, listen_with};
+use bassup_dsp::Settings;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
@@ -14,6 +15,8 @@ pub struct Label {
     pub tuning: Vec<String>,
     pub a4_hz: f32,
     pub frets: i32,
+    /// Level that a pluck has to pass, as calibrated. Omitted for the default.
+    pub gate: Option<f32>,
     pub notes: Vec<LabeledNote>,
 }
 
@@ -112,7 +115,16 @@ pub fn measure(path: &Path) -> Result<(String, Score), String> {
             midi: open + note.fret,
         });
     }
-    let heard = listen(&sound, rate, *low, high + label.frets, label.a4_hz);
+    let mut settings = Settings::default();
+    settings.gate = label.gate.unwrap_or(settings.gate);
+    let heard = listen_with(
+        settings,
+        &sound,
+        rate,
+        *low,
+        high + label.frets,
+        label.a4_hz,
+    );
     let mut score = Score::default();
     score.judge(&played, &heard, rate);
     Ok((label.input, score))

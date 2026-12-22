@@ -1,7 +1,7 @@
 //! Compares the notes that were heard with the ones that were played.
 
 use crate::synth::{hz_to_midi, midi_to_hz};
-use bassup_dsp::{BLOCK, Stream};
+use bassup_dsp::{BLOCK, Settings, Stream};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Played {
@@ -20,9 +20,21 @@ pub struct Heard {
 
 /// Runs the detector for an instrument that goes from `low` to `high`.
 pub fn listen(sound: &[f32], rate: f32, low: i32, high: i32, a4_hz: f32) -> Vec<Heard> {
+    listen_with(Settings::default(), sound, rate, low, high, a4_hz)
+}
+
+pub fn listen_with(
+    settings: Settings,
+    sound: &[f32],
+    rate: f32,
+    low: i32,
+    high: i32,
+    a4_hz: f32,
+) -> Vec<Heard> {
     let tuned = a4_hz / 440.0;
     let hz = |midi: i32| tuned * midi_to_hz(midi as f32);
     let mut stream = Stream::new(rate, hz(low - 1), hz(high + 1));
+    stream.configure(settings);
     let mut heard = Vec::new();
     for block in sound.as_chunks::<BLOCK>().0 {
         stream.input().copy_from_slice(block);

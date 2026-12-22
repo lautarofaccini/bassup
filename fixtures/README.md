@@ -18,5 +18,6 @@ El repo es público: acá solo van grabaciones que su autor haya aprobado public
 - `input`: por dónde entró el sonido. Cada tipo se informa por separado.
 - `tuning`: cuerdas al aire, de la más grave a la más aguda.
 - `string`: 0 es la cuerda más grave.
+- `gate`: nivel mínimo que calculó la app para esa grabación. Se puede omitir.
 - `attack`: segundos desde el inicio. Se puede omitir si la grabación tiene una sola nota.
 - Si el WAV tiene varios canales, se usa el primero.

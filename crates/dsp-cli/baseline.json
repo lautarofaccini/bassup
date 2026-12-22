@@ -16,7 +16,7 @@
     "wrong": 0,
     "missed": 0,
     "extra": 0,
-    "confirmMs": 70.7,
+    "confirmMs": 65.3,
     "attackMs": 0.1
   },
   "synthetic / long / SmallMic": {
@@ -26,7 +26,7 @@
     "wrong": 0,
     "missed": 0,
     "extra": 0,
-    "confirmMs": 76.0,
+    "confirmMs": 97.3,
     "attackMs": 0.2
   },
   "synthetic / long / TinyMic": {
@@ -36,7 +36,7 @@
     "wrong": 0,
     "missed": 0,
     "extra": 0,
-    "confirmMs": 76.0,
+    "confirmMs": 108.0,
     "attackMs": 0.1
   },
   "synthetic / melody / Direct": {
@@ -46,7 +46,7 @@
     "wrong": 0,
     "missed": 1,
     "extra": 1,
-    "confirmMs": 59.9,
+    "confirmMs": 54.7,
     "attackMs": 2.1
   },
   "synthetic / melody / NoFundamental": {
@@ -56,7 +56,7 @@
     "wrong": 0,
     "missed": 3,
     "extra": 3,
-    "confirmMs": 59.9,
+    "confirmMs": 59.8,
     "attackMs": 2.0
   },
   "synthetic / melody / SmallMic": {
@@ -66,7 +66,7 @@
     "wrong": 0,
     "missed": 1,
     "extra": 1,
-    "confirmMs": 60.0,
+    "confirmMs": 97.2,
     "attackMs": 1.9
   },
   "synthetic / melody / TinyMic": {
@@ -76,7 +76,7 @@
     "wrong": 0,
     "missed": 2,
     "extra": 2,
-    "confirmMs": 59.9,
+    "confirmMs": 104.7,
     "attackMs": 1.5
   },
   "synthetic / repeated C drop / Direct": {
@@ -86,7 +86,7 @@
     "wrong": 0,
     "missed": 1,
     "extra": 0,
-    "confirmMs": 71.7,
+    "confirmMs": 67.6,
     "attackMs": 3.2
   },
   "synthetic / repeated C drop / NoFundamental": {
@@ -96,7 +96,7 @@
     "wrong": 0,
     "missed": 0,
     "extra": 0,
-    "confirmMs": 71.5,
+    "confirmMs": 70.0,
     "attackMs": 3.1
   },
   "synthetic / repeated C drop / SmallMic": {
@@ -106,7 +106,7 @@
     "wrong": 0,
     "missed": 0,
     "extra": 0,
-    "confirmMs": 72.9,
+    "confirmMs": 99.8,
     "attackMs": 2.9
   },
   "synthetic / repeated C drop / TinyMic": {
@@ -116,7 +116,7 @@
     "wrong": 0,
     "missed": 0,
     "extra": 0,
-    "confirmMs": 76.0,
+    "confirmMs": 110.5,
     "attackMs": 2.8
   },
   "synthetic / repeated E / Direct": {
@@ -126,7 +126,7 @@
     "wrong": 0,
     "missed": 4,
     "extra": 2,
-    "confirmMs": 55.7,
+    "confirmMs": 51.8,
     "attackMs": 2.3
   },
   "synthetic / repeated E / NoFundamental": {
@@ -136,7 +136,7 @@
     "wrong": 0,
     "missed": 2,
     "extra": 2,
-    "confirmMs": 55.7,
+    "confirmMs": 60.8,
     "attackMs": 2.1
   },
   "synthetic / repeated E / SmallMic": {
@@ -146,7 +146,7 @@
     "wrong": 0,
     "missed": 2,
     "extra": 2,
-    "confirmMs": 56.9,
+    "confirmMs": 94.5,
     "attackMs": 2.1
   },
   "synthetic / repeated E / TinyMic": {
@@ -156,17 +156,17 @@
     "wrong": 0,
     "missed": 2,
     "extra": 2,
-    "confirmMs": 56.9,
+    "confirmMs": 102.7,
     "attackMs": 1.9
   },
   "synthetic / repeated softer / Direct": {
     "played": 1216,
-    "right": 1058,
+    "right": 1060,
     "octave": 0,
-    "wrong": 2,
+    "wrong": 0,
     "missed": 156,
     "extra": 0,
-    "confirmMs": 72.9,
+    "confirmMs": 93.0,
     "attackMs": 3.4
   },
   "synthetic / repeated softer / NoFundamental": {
@@ -176,7 +176,7 @@
     "wrong": 0,
     "missed": 58,
     "extra": 0,
-    "confirmMs": 71.7,
+    "confirmMs": 98.1,
     "attackMs": 3.1
   },
   "synthetic / repeated softer / SmallMic": {
@@ -186,17 +186,17 @@
     "wrong": 0,
     "missed": 51,
     "extra": 0,
-    "confirmMs": 73.1,
+    "confirmMs": 103.3,
     "attackMs": 3.2
   },
   "synthetic / repeated softer / TinyMic": {
     "played": 1216,
-    "right": 1193,
+    "right": 1182,
     "octave": 0,
     "wrong": 0,
-    "missed": 23,
+    "missed": 34,
     "extra": 0,
-    "confirmMs": 76.6,
+    "confirmMs": 111.9,
     "attackMs": 2.9
   }
 }

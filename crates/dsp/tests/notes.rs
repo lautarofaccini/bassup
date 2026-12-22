@@ -41,7 +41,8 @@ fn check(
             "{name} {low}..{high} {source:?} {:?} {} dB: {} played, {} right, {} octave, {} wrong, {} missed, {} extra, confirm {confirm:.0} ms, attack {attack:.1} ms",
             p.touch, p.snr_db, s.played, s.right, s.octave, s.wrong, s.missed, s.extra,
         );
-        assert!(confirm <= 80.0, "{confirm} ms to confirm");
+        // A real pluck starts out confused: deciding sooner gets it wrong (ADR 0009).
+        assert!(confirm <= 115.0, "{confirm} ms to confirm");
         assert!(attack <= 5.0, "{attack} ms of error in the attack");
         assert!(s.octave * 500 <= s.played, "octave errors");
         assert!(s.extra * 200 <= s.played, "more notes than plucks");
