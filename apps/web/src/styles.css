@@ -397,3 +397,12 @@ input[type="text"] {
   color: var(--text);
   font-weight: 700;
 }
+
+details[open] {
+  display: grid;
+  gap: 0.8rem;
+}
+summary {
+  cursor: pointer;
+  padding: 0.7rem 0;
+}

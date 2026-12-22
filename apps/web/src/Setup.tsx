@@ -29,6 +29,7 @@ import {
   tuning,
   ZONES,
 } from "./settings.ts";
+import { update, updateReady } from "./update.ts";
 
 export function Choice<T extends string | number>(props: {
   label: string;
@@ -214,6 +215,11 @@ export function Setup(props: {
           {props.error}
         </p>
       </Show>
+      <Show when={updateReady()}>
+        <button type="button" onClick={update}>
+          {t().update}
+        </button>
+      </Show>
       <Show when={status() === "busy"}>
         <p class="error">{t().busy}</p>
       </Show>
@@ -308,52 +314,55 @@ export function Setup(props: {
             onChange={(id) => setSettings("deviceId", id)}
           />
         </Show>
-        <Check
-          label={t().sounds}
-          checked={settings.sounds}
-          onChange={(on) => setSettings("sounds", on)}
-        />
-        <Check
-          label={t().voice}
-          checked={settings.voice}
-          onChange={(on) => setSettings("voice", on)}
-        />
-        <Check
-          label={t().click}
-          checked={settings.click}
-          onChange={(on) => setSettings("click", on)}
-        />
-        <Check
-          label={t().bassControl}
-          checked={settings.bassControl}
-          onChange={(on) => setSettings("bassControl", on)}
-        />
-        <Show when={settings.bassControl}>
-          <small>{t().gestures}</small>
-        </Show>
-        <Choice
-          label={t().notation}
-          value={settings.notation}
-          options={NOTATIONS.map((each: Notation) => [each, t().notations[each]] as const)}
-          onChange={(notation) => setSettings("notation", notation)}
-        />
-        <Choice
-          label={t().a4}
-          value={settings.a4Hz}
-          options={A4.map((hz) => [hz, `${hz} Hz`] as const)}
-          onChange={(a4Hz) => setSettings("a4Hz", a4Hz)}
-        />
-        <Choice
-          label={t().frets}
-          value={settings.frets}
-          options={FRETS.map((frets) => [frets, String(frets)] as const)}
-          onChange={(frets) => setSettings("frets", frets)}
-        />
-        <Check
-          label={t().leftHanded}
-          checked={settings.leftHanded}
-          onChange={(on) => setSettings("leftHanded", on)}
-        />
+        <details>
+          <summary>{t().more}</summary>
+          <Check
+            label={t().sounds}
+            checked={settings.sounds}
+            onChange={(on) => setSettings("sounds", on)}
+          />
+          <Check
+            label={t().voice}
+            checked={settings.voice}
+            onChange={(on) => setSettings("voice", on)}
+          />
+          <Check
+            label={t().click}
+            checked={settings.click}
+            onChange={(on) => setSettings("click", on)}
+          />
+          <Check
+            label={t().bassControl}
+            checked={settings.bassControl}
+            onChange={(on) => setSettings("bassControl", on)}
+          />
+          <Show when={settings.bassControl}>
+            <small>{t().gestures}</small>
+          </Show>
+          <Choice
+            label={t().notation}
+            value={settings.notation}
+            options={NOTATIONS.map((each: Notation) => [each, t().notations[each]] as const)}
+            onChange={(notation) => setSettings("notation", notation)}
+          />
+          <Choice
+            label={t().a4}
+            value={settings.a4Hz}
+            options={A4.map((hz) => [hz, `${hz} Hz`] as const)}
+            onChange={(a4Hz) => setSettings("a4Hz", a4Hz)}
+          />
+          <Choice
+            label={t().frets}
+            value={settings.frets}
+            options={FRETS.map((frets) => [frets, String(frets)] as const)}
+            onChange={(frets) => setSettings("frets", frets)}
+          />
+          <Check
+            label={t().leftHanded}
+            checked={settings.leftHanded}
+            onChange={(on) => setSettings("leftHanded", on)}
+          />
+        </details>
         <Choice
           label={t().language}
           value={settings.language}

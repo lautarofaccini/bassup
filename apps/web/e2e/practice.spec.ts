@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
 import { CALIBRATION, writeBass } from "./bass.ts";
 
@@ -49,6 +50,14 @@ test("the amp test hears the first positions", async ({ baseURL }, info) => {
     const download = page.waitForEvent("download");
     await page.getByRole("link", { name: "Bajar grabación" }).click();
     expect((await download).suggestedFilename()).toBe("bassup-bass-4-e.wav");
+    const saving = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Bajar etiquetas" }).click();
+    const label = JSON.parse(readFileSync(await (await saving).path(), "utf8"));
+    expect(label.tuning).toEqual(["E1", "A1", "D2", "G2"]);
+    expect(label.notes).toHaveLength(5);
+    // The recording starts with the microphone, like the fake one.
+    expect(label.notes[1]).toMatchObject({ string: 0, fret: 3 });
+    expect(label.notes[1].attack - label.notes[0].attack).toBeCloseTo(3, 1);
   });
 });
 
@@ -153,6 +162,7 @@ test("says the question and then listens", async ({ baseURL }, info) => {
         setTimeout(() => utterance.dispatchEvent(new Event("end")), 800);
       };
     });
+    await page.getByText("Más opciones").click();
     await page.getByLabel("Decir las consignas en voz alta").check();
     await page.getByRole("button", { name: "Una nota por todo el mástil" }).click();
     await expect(page.getByText("¡Bien!")).toBeVisible({ timeout: 20_000 });
@@ -178,6 +188,9 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
     await expect(page.getByText("65 bpm")).toBeVisible();
     await page.getByRole("button", { name: "Terminar" }).click();
     await expect(page.getByText("1 de 1 series limpias")).toBeVisible();
+    await page.getByRole("button", { name: "Volver" }).click();
+    await page.getByRole("button", { name: "Tu progreso" }).click();
+    await expect(page.getByText("Pulso en una nota: 60 bpm")).toBeVisible();
   });
 });
 

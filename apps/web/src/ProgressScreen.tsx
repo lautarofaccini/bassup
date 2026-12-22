@@ -6,6 +6,7 @@ import {
   noteItem,
   pitchClassName,
   pitchClassOf,
+  tempoAfter,
   writeName,
 } from "@bassup/core";
 import type { Overview } from "@bassup/db";
@@ -21,6 +22,7 @@ import {
   profiles,
   renameProfile,
   switchProfile,
+  tempos,
 } from "./progress.ts";
 import { Choice } from "./Setup.tsx";
 import { settings, t, tuning } from "./settings.ts";
@@ -47,8 +49,9 @@ function week({ days }: Overview) {
 /** "4th string: E, C", or "Major scale: 3". Null when it is of another tuning. */
 function itemName(key: string): string | null {
   const [kind, first = "", second = ""] = key.split(":");
-  if (kind === "pattern") {
-    return `${patternName(first)?.[settings.language] ?? first}: ${degreeName(Number(second))}`;
+  if (kind === "pattern" || kind === "ear") {
+    const prefix = kind === "ear" ? `${t().modules.ear}, ` : "";
+    return `${prefix}${patternName(first)?.[settings.language] ?? first}: ${degreeName(Number(second))}`;
   }
   const string = tuning().strings.findIndex(({ midi }) => String(midi) === first);
   if (kind !== "string" || string < 0) return null;
@@ -131,12 +134,12 @@ function NeckLevels(props: { items: ReadonlyMap<string, Item> }) {
   );
 }
 
-function Patterns(props: { items: readonly Item[] }) {
+function Patterns(props: { items: readonly Item[]; kind: "pattern" | "ear" }) {
   const groups = () => {
     const all = new Map<string, { semitones: number; item: Item }[]>();
     for (const item of props.items) {
       const [kind, pattern = "", semitones] = item.itemKey.split(":");
-      if (kind !== "pattern") continue;
+      if (kind !== props.kind) continue;
       all.set(pattern, [...(all.get(pattern) ?? []), { semitones: Number(semitones), item }]);
     }
     return [...all];
@@ -156,6 +159,23 @@ function Patterns(props: { items: readonly Item[] }) {
         </p>
       )}
     </For>
+  );
+}
+
+/** The tempo that each exercise is at. */
+function Tempos() {
+  const [runs] = createResource(() => settings.profileId, tempos);
+  const reached = () =>
+    exerciseLibrary.flatMap(({ id, name, tempo }) => {
+      const own = runs()?.filter((run) => run.exerciseId === id) ?? [];
+      if (!tempo || own.length === 0) return [];
+      return `${name[settings.language]}: ${t().bpm(tempoAfter(tempo.bpm, own).bpm)}`;
+    });
+  return (
+    <Show when={reached().length > 0}>
+      <h2>{t().modules.tempo}</h2>
+      <For each={reached()}>{(text) => <p>{text}</p>}</For>
+    </Show>
   );
 }
 
@@ -202,7 +222,12 @@ export function ProgressScreen(props: { onBack: () => void }) {
             </p>
             <h2>{t().neckNotes}</h2>
             <NeckLevels items={byKey()} />
-            <Patterns items={now().items} />
+            <Patterns items={now().items} kind="pattern" />
+            <Show when={now().items.some(({ itemKey }) => itemKey.startsWith("ear:"))}>
+              <h2>{t().modules.ear}</h2>
+              <Patterns items={now().items} kind="ear" />
+            </Show>
+            <Tempos />
             <button
               type="button"
               onClick={async () => {

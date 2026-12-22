@@ -1,6 +1,6 @@
 # Bassup
 
-Práctica de bajo eléctrico manos libres: escucha lo que tocás, lo verifica y avanza sola. En desarrollo (Fase 0).
+Práctica de bajo eléctrico manos libres: escucha lo que tocás, lo verifica y avanza sola. En desarrollo (Fase 1).
 
 ## Requisitos
 
@@ -14,5 +14,14 @@ pnpm e2e:install
 pnpm check
 pnpm dev
 ```
+
+## Versiones
+
+`release-please` arma el changelog y la versión a partir de los commits, y publica el instalador de Windows. Está apagado hasta que el dueño del repo:
+
+1. Active **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
+2. Cree la variable de Actions `RELEASES` con el valor `true`.
+
+Renovate propone las actualizaciones de dependencias. Usa `renovate.json` y necesita que se instale [su app](https://github.com/apps/renovate) en el repo.
 
 La consigna está en [SPEC.md](SPEC.md) y las decisiones en [docs/adr](docs/adr).
