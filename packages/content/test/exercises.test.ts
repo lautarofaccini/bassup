@@ -20,7 +20,7 @@ it.each(exerciseLibrary)("$id can be played in every tuning", (exercise) => {
 it("has exercises in every module and a name for every pattern", () => {
   for (const module of MODULES) expect(exerciseLibrary.some((e) => e.module === module)).toBe(true);
   for (const exercise of exerciseLibrary) {
-    if (exercise.kind !== "pattern") continue;
+    if (exercise.kind !== "pattern" && exercise.kind !== "ear") continue;
     for (const { id } of exercise.patterns) expect(patternName(id)).toBeDefined();
   }
 });

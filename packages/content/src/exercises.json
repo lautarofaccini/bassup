@@ -2,175 +2,556 @@
   {
     "id": "open-strings",
     "module": "fretboard",
-    "name": { "es": "Cuerdas al aire", "en": "Open strings" },
+    "name": {
+      "es": "Cuerdas al aire",
+      "en": "Open strings"
+    },
     "kind": "openStrings"
   },
   {
     "id": "one-note",
     "module": "fretboard",
-    "name": { "es": "Una nota por todo el mástil", "en": "One note across the neck" },
+    "name": {
+      "es": "Una nota por todo el mástil",
+      "en": "One note across the neck"
+    },
     "kind": "note"
   },
   {
     "id": "same-pitch",
     "module": "fretboard",
-    "name": { "es": "El mismo sonido en dos cuerdas", "en": "The same pitch on two strings" },
+    "name": {
+      "es": "El mismo sonido en dos cuerdas",
+      "en": "The same pitch on two strings"
+    },
     "kind": "unison"
   },
   {
     "id": "dots",
     "module": "fretboard",
-    "name": { "es": "Los puntos del mástil", "en": "The dots of the neck" },
+    "name": {
+      "es": "Los puntos del mástil",
+      "en": "The dots of the neck"
+    },
     "kind": "frets",
     "frets": [3, 5, 7, 9, 12]
   },
   {
     "id": "chromatic",
     "module": "fretboard",
-    "name": { "es": "Traste por traste", "en": "Fret by fret" },
+    "name": {
+      "es": "Traste por traste",
+      "en": "Fret by fret"
+    },
     "kind": "chromatic"
   },
   {
     "id": "random",
     "module": "fretboard",
-    "name": { "es": "Notas al azar", "en": "Random notes" },
+    "name": {
+      "es": "Notas al azar",
+      "en": "Random notes"
+    },
     "kind": "random"
   },
   {
     "id": "octaves",
     "module": "intervals",
-    "name": { "es": "Octavas", "en": "Octaves" },
+    "name": {
+      "es": "Octavas",
+      "en": "Octaves"
+    },
     "kind": "pattern",
-    "patterns": [{ "id": "octave", "semitones": [12] }]
+    "patterns": [
+      {
+        "id": "octave",
+        "semitones": [12]
+      }
+    ]
   },
   {
     "id": "fourths-fifths",
     "module": "intervals",
-    "name": { "es": "Cuartas y quintas", "en": "Fourths and fifths" },
+    "name": {
+      "es": "Cuartas y quintas",
+      "en": "Fourths and fifths"
+    },
     "kind": "pattern",
     "patterns": [
-      { "id": "perfect-fifth", "semitones": [7] },
-      { "id": "perfect-fourth", "semitones": [5] }
+      {
+        "id": "perfect-fifth",
+        "semitones": [7]
+      },
+      {
+        "id": "perfect-fourth",
+        "semitones": [5]
+      }
     ]
   },
   {
     "id": "thirds",
     "module": "intervals",
-    "name": { "es": "Terceras", "en": "Thirds" },
+    "name": {
+      "es": "Terceras",
+      "en": "Thirds"
+    },
     "kind": "pattern",
     "patterns": [
-      { "id": "major-third", "semitones": [4] },
-      { "id": "minor-third", "semitones": [3] }
+      {
+        "id": "major-third",
+        "semitones": [4]
+      },
+      {
+        "id": "minor-third",
+        "semitones": [3]
+      }
     ]
   },
   {
     "id": "seconds",
     "module": "intervals",
-    "name": { "es": "Segundas", "en": "Seconds" },
+    "name": {
+      "es": "Segundas",
+      "en": "Seconds"
+    },
     "kind": "pattern",
     "patterns": [
-      { "id": "major-second", "semitones": [2] },
-      { "id": "minor-second", "semitones": [1] }
+      {
+        "id": "major-second",
+        "semitones": [2]
+      },
+      {
+        "id": "minor-second",
+        "semitones": [1]
+      }
     ]
   },
   {
     "id": "sixths-sevenths",
     "module": "intervals",
-    "name": { "es": "Sextas y séptimas", "en": "Sixths and sevenths" },
+    "name": {
+      "es": "Sextas y séptimas",
+      "en": "Sixths and sevenths"
+    },
     "kind": "pattern",
     "patterns": [
-      { "id": "major-sixth", "semitones": [9] },
-      { "id": "minor-sixth", "semitones": [8] },
-      { "id": "minor-seventh", "semitones": [10] },
-      { "id": "major-seventh", "semitones": [11] }
+      {
+        "id": "major-sixth",
+        "semitones": [9]
+      },
+      {
+        "id": "minor-sixth",
+        "semitones": [8]
+      },
+      {
+        "id": "minor-seventh",
+        "semitones": [10]
+      },
+      {
+        "id": "major-seventh",
+        "semitones": [11]
+      }
     ]
   },
   {
     "id": "tritone",
     "module": "intervals",
-    "name": { "es": "Tritono", "en": "Tritone" },
+    "name": {
+      "es": "Tritono",
+      "en": "Tritone"
+    },
     "kind": "pattern",
-    "patterns": [{ "id": "tritone", "semitones": [6] }]
+    "patterns": [
+      {
+        "id": "tritone",
+        "semitones": [6]
+      }
+    ]
   },
   {
     "id": "cycle-fourths",
     "module": "intervals",
-    "name": { "es": "Ciclo de cuartas", "en": "Cycle of fourths" },
+    "name": {
+      "es": "Ciclo de cuartas",
+      "en": "Cycle of fourths"
+    },
     "kind": "cycle",
     "semitones": 5
   },
   {
     "id": "cycle-fifths",
     "module": "intervals",
-    "name": { "es": "Ciclo de quintas", "en": "Cycle of fifths" },
+    "name": {
+      "es": "Ciclo de quintas",
+      "en": "Cycle of fifths"
+    },
     "kind": "cycle",
     "semitones": 7
   },
   {
     "id": "triads",
     "module": "scales",
-    "name": { "es": "Tríadas mayores y menores", "en": "Major and minor triads" },
+    "name": {
+      "es": "Tríadas mayores y menores",
+      "en": "Major and minor triads"
+    },
     "kind": "pattern",
     "back": true,
     "patterns": [
-      { "id": "major-triad", "semitones": [4, 7] },
-      { "id": "minor-triad", "semitones": [3, 7] }
+      {
+        "id": "major-triad",
+        "semitones": [4, 7]
+      },
+      {
+        "id": "minor-triad",
+        "semitones": [3, 7]
+      }
     ]
   },
   {
     "id": "pentatonics",
     "module": "scales",
-    "name": { "es": "Pentatónicas", "en": "Pentatonics" },
+    "name": {
+      "es": "Pentatónicas",
+      "en": "Pentatonics"
+    },
     "kind": "pattern",
     "back": true,
     "patterns": [
-      { "id": "minor-pentatonic", "semitones": [3, 5, 7, 10, 12] },
-      { "id": "major-pentatonic", "semitones": [2, 4, 7, 9, 12] }
+      {
+        "id": "minor-pentatonic",
+        "semitones": [3, 5, 7, 10, 12]
+      },
+      {
+        "id": "major-pentatonic",
+        "semitones": [2, 4, 7, 9, 12]
+      }
     ]
   },
   {
     "id": "major-scale",
     "module": "scales",
-    "name": { "es": "Escala mayor", "en": "Major scale" },
+    "name": {
+      "es": "Escala mayor",
+      "en": "Major scale"
+    },
     "kind": "pattern",
     "back": true,
-    "patterns": [{ "id": "major-scale", "semitones": [2, 4, 5, 7, 9, 11, 12] }]
+    "patterns": [
+      {
+        "id": "major-scale",
+        "semitones": [2, 4, 5, 7, 9, 11, 12]
+      }
+    ]
   },
   {
     "id": "minor-scale",
     "module": "scales",
-    "name": { "es": "Escala menor", "en": "Minor scale" },
+    "name": {
+      "es": "Escala menor",
+      "en": "Minor scale"
+    },
     "kind": "pattern",
     "back": true,
-    "patterns": [{ "id": "minor-scale", "semitones": [2, 3, 5, 7, 8, 10, 12] }]
+    "patterns": [
+      {
+        "id": "minor-scale",
+        "semitones": [2, 3, 5, 7, 8, 10, 12]
+      }
+    ]
   },
   {
     "id": "major-from-root",
     "module": "scales",
-    "name": { "es": "Escala mayor, volviendo a la tónica", "en": "Major scale, back to the root" },
+    "name": {
+      "es": "Escala mayor, volviendo a la tónica",
+      "en": "Major scale, back to the root"
+    },
     "kind": "pattern",
     "fromRoot": true,
-    "patterns": [{ "id": "major-scale", "semitones": [2, 4, 5, 7, 9, 11, 12] }]
+    "patterns": [
+      {
+        "id": "major-scale",
+        "semitones": [2, 4, 5, 7, 9, 11, 12]
+      }
+    ]
   },
   {
     "id": "blues",
     "module": "scales",
-    "name": { "es": "Escala de blues", "en": "Blues scale" },
+    "name": {
+      "es": "Escala de blues",
+      "en": "Blues scale"
+    },
     "kind": "pattern",
     "back": true,
-    "patterns": [{ "id": "blues", "semitones": [3, 5, 6, 7, 10, 12] }]
+    "patterns": [
+      {
+        "id": "blues",
+        "semitones": [3, 5, 6, 7, 10, 12]
+      }
+    ]
   },
   {
     "id": "seventh-chords",
     "module": "scales",
-    "name": { "es": "Acordes con séptima", "en": "Seventh chords" },
+    "name": {
+      "es": "Acordes con séptima",
+      "en": "Seventh chords"
+    },
     "kind": "pattern",
     "back": true,
     "patterns": [
-      { "id": "maj7", "semitones": [4, 7, 11] },
-      { "id": "m7", "semitones": [3, 7, 10] },
-      { "id": "dom7", "semitones": [4, 7, 10] },
-      { "id": "m7b5", "semitones": [3, 6, 10] }
+      {
+        "id": "maj7",
+        "semitones": [4, 7, 11]
+      },
+      {
+        "id": "m7",
+        "semitones": [3, 7, 10]
+      },
+      {
+        "id": "dom7",
+        "semitones": [4, 7, 10]
+      },
+      {
+        "id": "m7b5",
+        "semitones": [3, 6, 10]
+      }
+    ]
+  },
+  {
+    "id": "ear-fifths-octaves",
+    "module": "ear",
+    "name": {
+      "es": "De oído: quintas y octavas",
+      "en": "By ear: fifths and octaves"
+    },
+    "kind": "ear",
+    "patterns": [
+      {
+        "id": "perfect-fifth",
+        "semitones": [7]
+      },
+      {
+        "id": "octave",
+        "semitones": [12]
+      }
+    ]
+  },
+  {
+    "id": "ear-thirds",
+    "module": "ear",
+    "name": {
+      "es": "De oído: terceras",
+      "en": "By ear: thirds"
+    },
+    "kind": "ear",
+    "patterns": [
+      {
+        "id": "major-third",
+        "semitones": [4]
+      },
+      {
+        "id": "minor-third",
+        "semitones": [3]
+      }
+    ]
+  },
+  {
+    "id": "ear-fourths-fifths",
+    "module": "ear",
+    "name": {
+      "es": "De oído: cuartas y quintas",
+      "en": "By ear: fourths and fifths"
+    },
+    "kind": "ear",
+    "patterns": [
+      {
+        "id": "perfect-fourth",
+        "semitones": [5]
+      },
+      {
+        "id": "perfect-fifth",
+        "semitones": [7]
+      }
+    ]
+  },
+  {
+    "id": "ear-seconds-thirds",
+    "module": "ear",
+    "name": {
+      "es": "De oído: segundas y terceras",
+      "en": "By ear: seconds and thirds"
+    },
+    "kind": "ear",
+    "patterns": [
+      {
+        "id": "minor-second",
+        "semitones": [1]
+      },
+      {
+        "id": "major-second",
+        "semitones": [2]
+      },
+      {
+        "id": "minor-third",
+        "semitones": [3]
+      },
+      {
+        "id": "major-third",
+        "semitones": [4]
+      }
+    ]
+  },
+  {
+    "id": "ear-all",
+    "module": "ear",
+    "name": {
+      "es": "De oído: todos los intervalos",
+      "en": "By ear: every interval"
+    },
+    "kind": "ear",
+    "patterns": [
+      {
+        "id": "minor-second",
+        "semitones": [1]
+      },
+      {
+        "id": "major-second",
+        "semitones": [2]
+      },
+      {
+        "id": "minor-third",
+        "semitones": [3]
+      },
+      {
+        "id": "major-third",
+        "semitones": [4]
+      },
+      {
+        "id": "perfect-fourth",
+        "semitones": [5]
+      },
+      {
+        "id": "tritone",
+        "semitones": [6]
+      },
+      {
+        "id": "perfect-fifth",
+        "semitones": [7]
+      },
+      {
+        "id": "minor-sixth",
+        "semitones": [8]
+      },
+      {
+        "id": "major-sixth",
+        "semitones": [9]
+      },
+      {
+        "id": "minor-seventh",
+        "semitones": [10]
+      },
+      {
+        "id": "major-seventh",
+        "semitones": [11]
+      },
+      {
+        "id": "octave",
+        "semitones": [12]
+      }
+    ]
+  },
+  {
+    "id": "tempo-pulse",
+    "module": "tempo",
+    "name": {
+      "es": "Pulso en una nota",
+      "en": "Pulse on one note"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "pulse",
+    "notes": 8
+  },
+  {
+    "id": "tempo-open-strings",
+    "module": "tempo",
+    "name": {
+      "es": "Cuerdas al aire a tempo",
+      "en": "Open strings in time"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "openStrings"
+  },
+  {
+    "id": "tempo-triads",
+    "module": "tempo",
+    "name": {
+      "es": "Tríadas a tempo",
+      "en": "Triads in time"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "pattern",
+    "back": true,
+    "patterns": [
+      {
+        "id": "major-triad",
+        "semitones": [4, 7]
+      },
+      {
+        "id": "minor-triad",
+        "semitones": [3, 7]
+      }
+    ]
+  },
+  {
+    "id": "tempo-pentatonic",
+    "module": "tempo",
+    "name": {
+      "es": "Pentatónica menor a tempo",
+      "en": "Minor pentatonic in time"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "pattern",
+    "back": true,
+    "patterns": [
+      {
+        "id": "minor-pentatonic",
+        "semitones": [3, 5, 7, 10, 12]
+      }
+    ]
+  },
+  {
+    "id": "tempo-major-scale",
+    "module": "tempo",
+    "name": {
+      "es": "Escala mayor en corcheas",
+      "en": "Major scale in eighth notes"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "pattern",
+    "back": true,
+    "patterns": [
+      {
+        "id": "major-scale",
+        "semitones": [2, 4, 5, 7, 9, 11, 12]
+      }
     ]
   }
 ]
