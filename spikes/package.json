@@ -7,7 +7,8 @@
     "build": "cargo build --release --manifest-path dsp/Cargo.toml && cargo build --release --lib --target wasm32-unknown-unknown --manifest-path dsp/Cargo.toml",
     "worklet": "node worklet.mjs",
     "sqlite": "node sqlite.mjs",
-    "fake-mic": "node fake-mic.mjs"
+    "fake-mic": "node fake-mic.mjs",
+    "latency": "node latency.mjs"
   },
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "3.55.0-build1"
