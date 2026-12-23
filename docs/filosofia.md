@@ -43,4 +43,5 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - Las decisiones que tiene que tomar el dueño se piden en el chat con «Necesita tu atención:».
 - La arquitectura elegida es la que mejor logra el objetivo, no la más fácil. Se cambia con números y un ADR.
 - Los PR se mergean con el CI en verde, sin preguntar.
+- Se itera todo lo posible en local antes de pasar al CI, sin saltarse el CI.
 - El 2026-12-22 se decidió seguir desarrollando aunque falten las pruebas con el bajo. Las pruebas pendientes se acumulan en [pruebas](pruebas) y lo que muestren tiene prioridad.

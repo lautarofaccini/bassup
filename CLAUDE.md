@@ -19,8 +19,9 @@ Antes de decidir qué construir o cómo tiene que sentirse, leer `docs/filosofia
 | `pnpm accuracy`                   | Precisión del detector contra la línea de base (`--update` la reescribe) |
 | `pnpm build:wasm`                 | Compila el DSP a WebAssembly                                             |
 | `pnpm e2e`                        | Playwright (la primera vez: `pnpm e2e:install`)                          |
+| `pnpm e2e:slow`                   | Playwright con poco procesador, como en CI. Antes, `pnpm build`          |
 
-Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y tests si hay cambios. Cada PR publica una preview en Cloudflare Pages; `main` publica producción.
+Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y tests si hay cambios. Antes de subir cambios en la interfaz o en los e2e, correr `pnpm e2e:slow`; si una prueba es nueva o depende del tiempo, repetirla (`pnpm e2e:slow trials --repeat-each=3`). Cada PR publica una preview en Cloudflare Pages; `main` publica producción.
 
 ## Estructura
 
