@@ -14,6 +14,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 
 ## 2. Validar con el bajo
 
+- [x] Modo testeo: pide lo que hace falta medir y arma el reporte.
 - [ ] Las pruebas de [pruebas/manos-libres.md](pruebas/manos-libres.md) y [pruebas/practica-diaria.md](pruebas/practica-diaria.md), en PC, escritorio y celular.
 - [ ] Grabaciones etiquetadas en C, C drop y de 5 cuerdas en la medición de precisión.
 - [ ] Interfaz de audio USB, cuando haya una.
@@ -26,22 +27,37 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [ ] Bajar escalas e intervalos, y grados sueltos en una cuerda pedida.
 - [ ] Líneas de bajo sobre una progresión y temas cortos.
 - [ ] Elegir metas propias: por ejemplo, aprender una afinación.
-- [ ] Una explicación breve la primera vez que aparece cada concepto.
+- [ ] Una explicación breve de cada concepto, la primera vez y a pedido.
 
 ## 4. Cámara
 
-- [ ] Prueba con webcam y celular: medir cuánto acierta en cuerda y traste.
-- [ ] Si los números alcanzan, ejercicios con cuerda libre y revisión de la digitación.
+- [ ] Prueba con webcam y celular: medir cuánto acierta en cuerda, traste y dedo.
+- [ ] Ejercicios de técnica que comprueban el dedo.
+- [ ] Ejercicios con cuerda libre y revisión de la digitación.
 
-## 5. Revisión
+## 5. Entender la técnica
 
-- [ ] Grabar un ejercicio o un tema y analizarlo al terminar.
-- [ ] Comparar contra una tablatura y reproducir con las notas marcadas.
+Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones etiquetadas antes de pasar al siguiente.
 
-## 6. Publicación
+- [ ] Grabaciones de cada técnica, desde el **Modo testeo**.
+- [ ] Duración: cuándo se apaga cada nota. Separa un silencio de una cuerda que quedó sonando.
+- [ ] Ligados: hammer-on, pull-off, slide y tapping, por el cambio de altura sin un pulsado nuevo.
+- [ ] Bends y vibrato, por la curva de altura.
+- [ ] Dos o más notas a la vez.
+- [ ] Unir audio y cámara cuando uno solo no alcanza.
+
+## 6. Tablaturas
+
+- [ ] Cargar una tablatura (Guitar Pro, MusicXML o texto).
+- [ ] Practicarla entera o por secciones, más lento y en bucle.
+- [ ] Evaluar notas, tiempos, silencios, duraciones y técnicas.
+- [ ] Reproducir lo tocado con los errores marcados.
+
+## 7. Publicación
 
 - [ ] Cuentas opcionales, sincronización y copia en la nube.
-- [ ] Instalador firmado y actualización automática en el escritorio.
+- [ ] Botón para actualizar la app de escritorio.
+- [ ] Instalador firmado.
 - [ ] Revisar el uso con lector de pantalla y en celulares chicos.
 - [ ] Prueba con otros bajistas.
 

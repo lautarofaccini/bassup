@@ -40,6 +40,6 @@ Anotar el valor de ± ms de cada serie y si alguna bien tocada no salió limpia.
 
 ## 6. C drop
 
-1. Elegir la afinación C drop y hacer la **Prueba con ampli**, que está en **Ajustes**.
+1. Elegir la afinación C drop y hacer la **Prueba con ampli**, que está en **Modo testeo**.
 
 Devolver el resultado copiado. Si algo falló, guardar la grabación y las etiquetas en `grabaciones/`.

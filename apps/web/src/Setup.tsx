@@ -195,7 +195,7 @@ export function TuningChoice() {
   );
 }
 
-export function Setup(props: { onTest: () => void; onBack: () => void }): JSX.Element {
+export function Setup(props: { onBack: () => void }): JSX.Element {
   const [devices] = createResource(inputDevices, { initialValue: [] });
   const strings = () =>
     tuning()
@@ -296,12 +296,6 @@ export function Setup(props: { onTest: () => void; onBack: () => void }): JSX.El
           onChange={(language) => setSettings("language", language)}
         />
       </form>
-      <div class="actions">
-        <button type="button" onClick={() => props.onTest()}>
-          {t().ampTest}
-        </button>
-        <small>{t().ampTestHint}</small>
-      </div>
       <button type="button" onClick={() => props.onBack()}>
         {t().back}
       </button>

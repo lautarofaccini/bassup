@@ -25,14 +25,20 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - El navegador alcanza para los ejercicios básicos. Los que necesitan respuesta rápida son para la app de escritorio.
 - Tiene que funcionar con micrófono y ampli, que es lo que tiene quien no compró una interfaz.
 - El celular de referencia es el Poco X6 Pro. Después se suman otros.
-- La cámara es una mejora futura y no frena lo importante.
+- La cámara empieza cuando termine lo que está en curso (2026-12-23). Lo primero es ver qué dedo pisa en los ejercicios de técnica.
 - Se quieren probar las dos formas de corregir: en el momento y al terminar ([ADR 0007](adr/0007-modos-de-devolucion.md)).
 - Se puede elegir qué cuerdas y qué notas practicar.
+- La app tiene que entender cómo se toca, no solo qué nota: hammer-on, pull-off, bends, tapping, acordes, cuerdas que quedan sonando o se apagan, y cuánto dura cada nota. Puede ser al terminar, no en tiempo real.
+- Se tiene que poder cargar una tablatura, practicarla entera o por secciones, y saber si se tocó bien.
+- La app de escritorio se actualiza con un botón.
+- Cada concepto se explica la primera vez que aparece, y también a pedido con un botón de ayuda.
 - Los textos de la app dicen solo lo que hace falta para usarla.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
 
 ## Forma de trabajo
 
+- Lo que haya que medir con el bajo se pide en el **Modo testeo** de la app: se toca un botón, se toca el bajo y se copia un reporte que ya dice en qué equipo se hizo.
+- Las decisiones que tiene que tomar el dueño se piden en el chat con «Necesita tu atención:».
 - La arquitectura elegida es la que mejor logra el objetivo, no la más fácil. Se cambia con números y un ADR.
 - Los PR se mergean con el CI en verde, sin preguntar.
 - El 2026-12-22 se decidió seguir desarrollando aunque falten las pruebas con el bajo. Las pruebas pendientes se acumulan en [pruebas](pruebas) y lo que muestren tiene prioridad.
