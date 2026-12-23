@@ -232,5 +232,35 @@
       "en": "The whole hand moves along the neck with a loose thumb. Look at the fret you are going to, not the one you leave."
     },
     "exercises": ["position-shifts"]
+  },
+  {
+    "id": "lines",
+    "title": {
+      "es": "Líneas de bajo",
+      "en": "Bass lines"
+    },
+    "text": {
+      "es": "Una línea une el ritmo con los acordes. La tónica (1) en el primer tiempo dice qué acorde suena; la quinta, la octava y las demás notas llevan al siguiente. Arriba se ve el acorde de cada compás.",
+      "en": "A line joins the rhythm with the chords. The root (1) on the first beat tells which chord sounds; the fifth, the octave and the other notes lead to the next. The chord of each bar is shown on top."
+    },
+    "exercises": [
+      "line-roots-fifths",
+      "line-rock",
+      "line-octaves",
+      "line-blues",
+      "line-two-five-one"
+    ]
+  },
+  {
+    "id": "tunes",
+    "title": {
+      "es": "Tocar una melodía",
+      "en": "Playing a tune"
+    },
+    "text": {
+      "es": "Los números son los lugares de la escala: 1 es la tónica. Un punto quiere decir que la nota anterior sigue sonando. La misma melodía sirve en cualquier tonalidad con la misma forma.",
+      "en": "The numbers are places in the scale: 1 is the root. A dot means that the note before keeps sounding. The same tune works in any key with the same shape."
+    },
+    "exercises": ["song-ode-to-joy", "song-frere-jacques"]
   }
 ]

@@ -25,7 +25,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Técnica: permutaciones de dedos y cambios de posición.
 - [ ] Volumen parejo entre notas.
 - [ ] Bajar escalas e intervalos, y grados sueltos en una cuerda pedida.
-- [ ] Líneas de bajo sobre una progresión y temas cortos.
+- [x] Líneas de bajo sobre una progresión y temas cortos.
+- [ ] Más temas y estilos, y acompañamiento para auriculares o interfaz.
 - [ ] Elegir metas propias: por ejemplo, aprender una afinación.
 - [x] Una explicación breve de cada concepto, la primera vez y a pedido con el botón **?**.
 

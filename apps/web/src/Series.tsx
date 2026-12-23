@@ -1,4 +1,4 @@
-import { pitchClassName, type Step, type TempoResult } from "@bassup/core";
+import { degreeName, pitchClassName, type Step, type TempoResult } from "@bassup/core";
 import { For, Show } from "solid-js";
 import { settings, t } from "./settings.ts";
 
@@ -9,6 +9,9 @@ const COLUMNS: Record<number, number> = { 1: 4, 2: 8, 3: 6, 4: 8 };
 const FINGER_COLUMNS = 8;
 
 const hasRests = (series: readonly Step[]) => series.some(({ slot }) => slot !== null);
+/** Lines and tunes are read by degrees. */
+const isLine = (series: readonly Step[]) =>
+  series.some(({ slot, semitones }) => slot !== null && semitones !== null);
 const hasFingers = (series: readonly Step[]) => series.some(({ finger }) => finger !== null);
 
 /** The big text while a series is played. */
@@ -21,6 +24,7 @@ export function seriesHeading(step: Step | undefined): string {
 
 /** What to know before playing a series, if anything. */
 export function seriesHint(series: readonly Step[]): string {
+  if (isLine(series)) return "\u00a0";
   if (hasRests(series)) return t().rhythmHint;
   return hasFingers(series) ? t().fingersHint : "\u00a0";
 }
@@ -39,6 +43,7 @@ export function Series(props: {
     if (step && step.slot === null) {
       return step.finger ?? pitchClassName(step.pitchClass, settings.notation);
     }
+    if (isLine(props.steps)) return step ? degreeName(step.semitones ?? 0) : "·";
     const within = slot % props.notesPerBeat;
     const beat = Math.floor(slot / props.notesPerBeat) % 4;
     return within === 0 ? beat + 1 : (t().offbeats[props.notesPerBeat]?.[within - 1] ?? "·");

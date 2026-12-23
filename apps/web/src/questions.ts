@@ -26,6 +26,7 @@ const RANDOM = {
   prompt: "note",
   around: [],
   slot: null,
+  chord: null,
   finger: null,
   first: true,
   last: true,

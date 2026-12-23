@@ -23,6 +23,8 @@ export type ExerciseSpec =
   | { readonly kind: "pulse"; readonly notes: number }
   /** One note with rests. Each figure has whole bars, like "x-x-xxx-". */
   | { readonly kind: "rhythm"; readonly figures: readonly string[] }
+  /** A bass line over chords, or a tune, in every key. */
+  | { readonly kind: "line"; readonly bars: readonly LineBar[] }
   /** One finger for each fret, crossing the strings from the lowest. */
   | {
       readonly kind: "fingers";
@@ -44,6 +46,15 @@ export type ExerciseSpec =
       /** Plays the root before each note. */
       readonly fromRoot: boolean;
     };
+
+export interface LineBar {
+  /** Distance from the key to the root of the chord. */
+  readonly root: number;
+  /** What follows the name of the chord, as in "m7". Null when there is none. */
+  readonly chord: string | null;
+  /** Distance of each note to the root of the chord. Null when nothing starts. */
+  readonly notes: readonly (number | null)[];
+}
 
 export interface Pattern {
   readonly id: string;
@@ -71,6 +82,8 @@ export interface Step {
   readonly around: readonly Position[];
   /** Place in the figure, counting the rests. Null when there are none. */
   readonly slot: number | null;
+  /** Chord it belongs to, without its root. */
+  readonly chord: string | null;
   /** Finger that presses the string: 1 is the index. */
   readonly finger: number | null;
   readonly first: boolean;
@@ -97,6 +110,7 @@ const step = (draft: Draft): Step => ({
   at: [],
   around: [],
   slot: null,
+  chord: null,
   finger: null,
   first: true,
   last: true,
@@ -117,6 +131,8 @@ const EAR_REPEATS = 3;
 const EAR_LAPS = 6;
 
 const FINGERS = 4;
+/** A longer line is learned in parts. */
+const BARS = 4;
 
 /** Looks random and is always the same, so an exercise can be continued. */
 function scramble(seed: number): number {
@@ -239,6 +255,31 @@ export function exerciseSteps(
           run([...figure].flatMap((mark, slot) => (mark === "x" ? [{ ...note, slot }] : []))),
         );
       });
+    case "line": {
+      const parts = Array.from({ length: Math.ceil(spec.bars.length / BARS) }, (_, i) =>
+        spec.bars.slice(i * BARS, (i + 1) * BARS),
+      );
+      return roots.flatMap((key) =>
+        parts.flatMap((bars) => {
+          const drafts = bars.flatMap(({ root: distance, chord, notes }, bar): Draft[] => {
+            const root = (key + distance) % 12;
+            const sounding = notes.filter((each) => each !== null);
+            const shape = shapeOf(instrument, tuning, strings, root, sounding) ?? [];
+            const slots = notes.flatMap((each, i) => (each === null ? [] : [i]));
+            return shape.map(({ semitones, position }, i) => ({
+              pitchClass: (root + semitones) % 12,
+              semitones,
+              root,
+              chord,
+              slot: bar * notes.length + (slots[i] ?? 0),
+              at: [position],
+            }));
+          });
+          const written = bars.flatMap(({ notes }) => notes.filter((each) => each !== null));
+          return drafts.length === written.length ? run(drafts) : [];
+        }),
+      );
+    }
     case "fingers": {
       const index = Math.min(spec.fret, maxFret - FINGERS + 1);
       if (index < 1) return [];

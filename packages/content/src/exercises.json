@@ -691,5 +691,330 @@
     },
     "kind": "shifts",
     "frets": [1, 5, 9]
+  },
+  {
+    "id": "line-roots-fifths",
+    "module": "lines",
+    "name": {
+      "es": "Tónicas y quintas",
+      "en": "Roots and fifths"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "line",
+    "bars": [
+      {
+        "root": 0,
+        "chord": "",
+        "notes": [0, null, 7, null]
+      },
+      {
+        "root": 7,
+        "chord": "",
+        "notes": [0, null, 7, null]
+      },
+      {
+        "root": 9,
+        "chord": "m",
+        "notes": [0, null, 7, null]
+      },
+      {
+        "root": 5,
+        "chord": "",
+        "notes": [0, null, 7, null]
+      }
+    ]
+  },
+  {
+    "id": "line-rock",
+    "module": "lines",
+    "name": {
+      "es": "Rock en corcheas",
+      "en": "Rock in eighth notes"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "line",
+    "bars": [
+      {
+        "root": 0,
+        "chord": "m",
+        "notes": [0, 0, 0, 0, 7, 7, 0, 0]
+      },
+      {
+        "root": 8,
+        "chord": "",
+        "notes": [0, 0, 0, 0, 7, 7, 0, 0]
+      },
+      {
+        "root": 10,
+        "chord": "",
+        "notes": [0, 0, 0, 0, 7, 7, 0, 0]
+      },
+      {
+        "root": 0,
+        "chord": "m",
+        "notes": [0, 0, 0, 0, 7, 7, 0, 0]
+      }
+    ]
+  },
+  {
+    "id": "line-octaves",
+    "module": "lines",
+    "name": {
+      "es": "Octavas alternadas",
+      "en": "Alternating octaves"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "line",
+    "bars": [
+      {
+        "root": 0,
+        "chord": "m7",
+        "notes": [0, 12, 0, 12, 0, 12, 0, 12]
+      },
+      {
+        "root": 0,
+        "chord": "m7",
+        "notes": [0, 12, 0, 12, 0, 12, 0, 12]
+      },
+      {
+        "root": 5,
+        "chord": "m7",
+        "notes": [0, 12, 0, 12, 0, 12, 0, 12]
+      },
+      {
+        "root": 5,
+        "chord": "m7",
+        "notes": [0, 12, 0, 12, 0, 12, 0, 12]
+      }
+    ]
+  },
+  {
+    "id": "line-blues",
+    "module": "lines",
+    "name": {
+      "es": "Blues de 12 compases",
+      "en": "Twelve-bar blues"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "line",
+    "bars": [
+      {
+        "root": 0,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 0,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 0,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 0,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 5,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 5,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 0,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 0,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 7,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 5,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 0,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      },
+      {
+        "root": 7,
+        "chord": "7",
+        "notes": [0, 4, 7, 9]
+      }
+    ]
+  },
+  {
+    "id": "line-two-five-one",
+    "module": "lines",
+    "name": {
+      "es": "Dos, cinco, uno",
+      "en": "Two, five, one"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "line",
+    "bars": [
+      {
+        "root": 2,
+        "chord": "m7",
+        "notes": [0, 3, 7, 10]
+      },
+      {
+        "root": 7,
+        "chord": "7",
+        "notes": [0, 4, 7, 10]
+      },
+      {
+        "root": 0,
+        "chord": "maj7",
+        "notes": [0, 4, 7, 11]
+      },
+      {
+        "root": 0,
+        "chord": "maj7",
+        "notes": [0, 7, 4, 0]
+      }
+    ]
+  },
+  {
+    "id": "song-ode-to-joy",
+    "module": "lines",
+    "name": {
+      "es": "Himno a la alegría",
+      "en": "Ode to Joy"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "line",
+    "bars": [
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [4, null, 4, null, 5, null, 7, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [7, null, 5, null, 4, null, 2, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [0, null, 0, null, 2, null, 4, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [4, null, null, 2, 2, null, null, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [4, null, 4, null, 5, null, 7, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [7, null, 5, null, 4, null, 2, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [0, null, 0, null, 2, null, 4, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [2, null, null, 0, 0, null, null, null]
+      }
+    ]
+  },
+  {
+    "id": "song-frere-jacques",
+    "module": "lines",
+    "name": {
+      "es": "Martinillo",
+      "en": "Frère Jacques"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "line",
+    "bars": [
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [0, null, 2, null, 4, null, 0, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [0, null, 2, null, 4, null, 0, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [4, null, 5, null, 7, null, null, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [4, null, 5, null, 7, null, null, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [7, 9, 7, 5, 4, null, 0, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [7, 9, 7, 5, 4, null, 0, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [0, null, 7, null, 0, null, null, null]
+      },
+      {
+        "root": 0,
+        "chord": null,
+        "notes": [0, null, 7, null, 0, null, null, null]
+      }
+    ]
   }
 ]
