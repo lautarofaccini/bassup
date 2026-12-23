@@ -13,7 +13,9 @@ tauri-build = { version = "=2.8.1", features = [] }
 [dependencies]
 bassup-capture = { path = "../../../crates/capture" }
 serde = "=1.0.230"
+serde_json = "=1.0.157"
 tauri = { version = "=2.13.1", features = [] }
+tauri-plugin-updater = "=2.14.1"
 
 [profile.release]
 lto = true

@@ -12,6 +12,7 @@
     "build": "pnpm run build:wasm && pnpm --filter @bassup/web build",
     "build:wasm": "cargo build --locked --release -p bassup-dsp --target wasm32-unknown-unknown",
     "desktop": "pnpm --filter @bassup/desktop tauri dev",
+    "desktop:key": "node scripts/desktop-key.mjs",
     "desktop:build": "pnpm --filter @bassup/desktop tauri build",
     "accuracy": "cargo run --locked --release -q -p bassup-dsp-cli -- report",
     "size": "pnpm --filter @bassup/web size",

@@ -224,6 +224,9 @@ importers:
       '@bassup/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@tauri-apps/api':
+        specifier: 2.13.0
+        version: 2.13.0
       solid-js:
         specifier: 1.9.21
         version: 1.9.21
@@ -5088,6 +5091,7 @@ snapshots:
       magic-string: 1.5.1
     optionalDependencies:
       vite: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)
+    optional: true
 
   '@vitest/mocker@5.1.2(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))':
     dependencies:
@@ -6642,6 +6646,7 @@ snapshots:
       '@types/node': 24.19.5
     transitivePeerDependencies:
       - msw
+    optional: true
 
   vitest@5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)):
     dependencies:

@@ -50,6 +50,8 @@ const es = {
   stringCount: "Cantidad de cuerdas",
   stringLabel: (number: number) => `${number}ª cuerda`,
   update: "Actualizar a la versión nueva",
+  updating: "Actualizando…",
+  updateFailed: "No se pudo actualizar. Revisá la conexión y probá de nuevo.",
   a4: "Referencia de La (A4)",
   tuner: "Afinador",
   tunerSteps: {
@@ -252,6 +254,8 @@ const en: typeof es = {
   stringCount: "Number of strings",
   stringLabel: (number) => `String ${number}`,
   update: "Update to the new version",
+  updating: "Updating…",
+  updateFailed: "It could not update. Check the connection and try again.",
   a4: "Reference A (A4)",
   tuner: "Tuner",
   tunerSteps: {

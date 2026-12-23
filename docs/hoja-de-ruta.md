@@ -57,7 +57,7 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 ## 7. Publicación
 
 - [ ] Cuentas opcionales, sincronización y copia en la nube.
-- [ ] Botón para actualizar la app de escritorio.
+- [x] Botón para actualizar la app de escritorio.
 - [ ] Instalador firmado.
 - [ ] Revisar el uso con lector de pantalla y en celulares chicos.
 - [ ] Prueba con otros bajistas.

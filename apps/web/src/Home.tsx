@@ -16,7 +16,7 @@ import { history, refresh, status, training } from "./progress.ts";
 import { testOf } from "./Session.tsx";
 import { Check, TuningChoice } from "./Setup.tsx";
 import { MINUTES, setSettings, settings, t } from "./settings.ts";
-import { update, updateReady } from "./update.ts";
+import { update, updateState } from "./update.ts";
 
 function Week() {
   const now = () => week(training());
@@ -77,10 +77,15 @@ export function Home(props: {
           </button>
         </Show>
       </Show>
-      <Show when={updateReady()}>
-        <button type="button" onClick={update}>
-          {t().update}
+      <Show when={updateState() !== "none"}>
+        <button type="button" disabled={updateState() === "installing"} onClick={update}>
+          {updateState() === "installing" ? t().updating : t().update}
         </button>
+      </Show>
+      <Show when={updateState() === "failed"}>
+        <p class="error" role="alert">
+          {t().updateFailed}
+        </p>
       </Show>
       <Show when={status() === "busy"}>
         <p class="error">{t().busy}</p>
