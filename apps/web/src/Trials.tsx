@@ -1,7 +1,7 @@
 import { encodeWav, type HeardNote } from "@bassup/audio";
 import { exerciseLibrary, type Trial, type TrialStep, trialLibrary } from "@bassup/content";
 import { hzToMidi, type TempoResult } from "@bassup/core";
-import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { createSignal, For, lazy, Match, onCleanup, Show, Switch } from "solid-js";
 import { speak } from "./cues.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
@@ -10,12 +10,20 @@ import { BUILD, platform } from "./platform.ts";
 import { settings, t, tuning } from "./settings.ts";
 import { Tempo } from "./Tempo.tsx";
 
+/** Only who uses the camera loads it. */
+const CameraTrial = lazy(async () => ({
+  default: (await import("./CameraTrial.tsx")).CameraTrial,
+}));
+
 /** Longest recording, in seconds. A trial has to fit. */
 export const TRIAL_SECONDS = 420;
 /** Time to read what to do. */
 const INTRO = 6000;
 /** Count and result around a series, in seconds. */
 const AROUND_SERIES = 14;
+/** To place the camera and mark the neck, and for each note, in seconds. */
+const CAMERA_SETUP = 60;
+const CAMERA_NOTE = 4;
 const KEY = "bassup.trials";
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
@@ -45,14 +53,14 @@ const canPlay = (step: TrialStep) => {
   return !exercise || isPlayable(exercise);
 };
 
+function secondsOf(step: TrialStep) {
+  if (step.kind === "play") return step.seconds;
+  if (step.kind === "camera") return CAMERA_SETUP + step.positions.length * CAMERA_NOTE;
+  return step.runs * AROUND_SERIES;
+}
+
 const minutesOf = ({ steps }: Trial) =>
-  Math.ceil(
-    steps.reduce(
-      (sum, step) =>
-        sum + INTRO / 1000 + (step.kind === "play" ? step.seconds : step.runs * AROUND_SERIES),
-      0,
-    ) / 60,
-  );
+  Math.ceil(steps.reduce((sum, step) => sum + INTRO / 1000 + secondsOf(step), 0) / 60);
 
 /** What the app needs to measure now. */
 export function Trials(props: {
@@ -98,6 +106,7 @@ export interface TrialReport {
   readonly trial: Trial;
   readonly data: Readonly<Record<string, unknown>>;
   readonly wav: Blob | null;
+  readonly video: Blob | null;
 }
 
 /** One step after another, without touching the screen. */
@@ -115,6 +124,9 @@ export function TrialRun(props: {
   const [left, setLeft] = createSignal(0);
   const step = () => steps[index()] as TrialStep;
   let cancel = () => {};
+  let video: Blob | null = null;
+  /** Ended in the middle of a step. */
+  let stopped = false;
   let finished = false;
   onCleanup(() => cancel());
 
@@ -146,7 +158,7 @@ export function TrialRun(props: {
   function begin() {
     const now = step();
     setPhase("on");
-    if (now.kind === "series") {
+    if (now.kind !== "play") {
       cancel = () => {};
       return;
     }
@@ -208,7 +220,7 @@ export function TrialRun(props: {
         version: trial.version,
         platform: platform(),
         build: BUILD,
-        complete: results.length === steps.length,
+        complete: results.length === steps.length && !stopped,
         tuning: settings.tuningId,
         strings: tuning().strings.length,
         noise: round(noise.noise, 5),
@@ -217,12 +229,17 @@ export function TrialRun(props: {
         userAgent: navigator.userAgent,
         steps: results,
       },
+      video,
       wav: recording
         ? new Blob([encodeWav(recording.samples, recording.sampleRate)], { type: "audio/wav" })
         : null,
     });
   }
 
+  const camera = () => {
+    const now = step();
+    return phase() === "on" && now.kind === "camera" ? now : undefined;
+  };
   const series = () => {
     const now = step();
     return phase() === "on" && now.kind === "series" ? now : undefined;
@@ -250,6 +267,25 @@ export function TrialRun(props: {
         </main>
       }
     >
+      <Match when={camera()} keyed>
+        {(now) => (
+          <CameraTrial
+            step={now}
+            listening={listening}
+            onFinish={(data, film) => {
+              video = film;
+              keep(data);
+              intro(index() + 1);
+            }}
+            onStop={(data, film) => {
+              video = film;
+              stopped = true;
+              if (data) keep(data);
+              void finish();
+            }}
+          />
+        )}
+      </Match>
       <Match when={series()} keyed>
         {(now) => (
           <Show when={exerciseOf(now)} keyed>
@@ -272,12 +308,15 @@ export function TrialRun(props: {
 }
 
 export function TrialSummary(props: { report: TrialReport; onBack: () => void }) {
-  const { trial, data, wav } = props.report;
+  const { trial, data, wav, video } = props.report;
   const [comment, setComment] = createSignal("");
   const [copied, setCopied] = createSignal(false);
   const url = wav && URL.createObjectURL(wav);
+  const videoUrl = video && URL.createObjectURL(video);
+  const file = `bassup-${trial.id}-${platform()}-${settings.tuningId}`;
   onCleanup(() => {
     if (url) URL.revokeObjectURL(url);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
   });
   // One step per line: short enough to paste in a chat.
   const text = () =>
@@ -306,12 +345,19 @@ export function TrialSummary(props: { report: TrialReport; onBack: () => void })
         </button>
         <Show when={url}>
           {(href) => (
+            <a class="button" href={href()} download={`${file}.wav`}>
+              {t().download}
+            </a>
+          )}
+        </Show>
+        <Show when={videoUrl}>
+          {(href) => (
             <a
               class="button"
               href={href()}
-              download={`bassup-${trial.id}-${platform()}-${settings.tuningId}.wav`}
+              download={`${file}.${video?.type.includes("mp4") ? "mp4" : "webm"}`}
             >
-              {t().download}
+              {t().downloadVideo}
             </a>
           )}
         </Show>

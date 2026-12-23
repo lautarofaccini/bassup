@@ -17,7 +17,7 @@ export type Module = (typeof MODULES)[number];
 
 const fret = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(24));
 const distance = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(24));
-const finger = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(4));
+export const finger = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(4));
 const ascending = v.check((list: number[]) => list.every((x, i) => x > (list[i - 1] ?? -1)));
 
 const patternNames = v.parse(v.record(v.string(), localized), patterns);

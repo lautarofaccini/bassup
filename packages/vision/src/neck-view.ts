@@ -1,0 +1,167 @@
+import type { Position } from "@bassup/core";
+
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Where the outer strings cross the nut and fret 12, in the picture. */
+export interface NeckMarks {
+  readonly nutLow: Point;
+  readonly nutHigh: Point;
+  readonly twelveLow: Point;
+  readonly twelveHigh: Point;
+}
+
+/** A place on the neck, also between frets and strings. */
+export interface NeckSpot {
+  /** 5.0 is the wire of fret 5. */
+  readonly fret: number;
+  /** 0 is the lowest string. */
+  readonly string: number;
+}
+
+/** Fingertips of one hand, from the index to the little finger. */
+export type Tips = readonly Point[];
+
+export interface Touch extends Position {
+  /** 1 is the index. Null for an open string. */
+  readonly finger: number | null;
+  /** How far the finger was from the position, in frets. */
+  readonly distance: number;
+}
+
+type Matrix = readonly number[];
+
+/** Solves a square system by elimination. Null when it has no single solution. */
+function solve(rows: number[][]): number[] | null {
+  const n = rows.length;
+  for (let column = 0; column < n; column++) {
+    let best = column;
+    for (let row = column + 1; row < n; row++) {
+      if (Math.abs(rows[row]?.[column] ?? 0) > Math.abs(rows[best]?.[column] ?? 0)) best = row;
+    }
+    const pivot = rows[best] as number[];
+    rows[best] = rows[column] as number[];
+    rows[column] = pivot;
+    const head = pivot[column] ?? 0;
+    if (Math.abs(head) < 1e-9) return null;
+    for (const [i, row] of rows.entries()) {
+      if (i === column) continue;
+      const times = (row[column] ?? 0) / head;
+      for (let j = column; j <= n; j++) row[j] = (row[j] ?? 0) - times * (pivot[j] ?? 0);
+    }
+  }
+  return rows.map((row, i) => (row[n] ?? 0) / (row[i] ?? 1));
+}
+
+/** Perspective that takes four points to other four. */
+function perspective(from: readonly Point[], to: readonly Point[]): Matrix | null {
+  const solved = solve(
+    from.flatMap(({ x, y }, i) => {
+      const { x: u, y: v } = to[i] as Point;
+      return [
+        [x, y, 1, 0, 0, 0, -u * x, -u * y, u],
+        [0, 0, 0, x, y, 1, -v * x, -v * y, v],
+      ];
+    }),
+  );
+  return solved && [...solved, 1];
+}
+
+function apply([a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0, i = 0]: Matrix, p: Point) {
+  const w = g * p.x + h * p.y + i;
+  return { x: (a * p.x + b * p.y + c) / w, y: (d * p.x + e * p.y + f) / w, w };
+}
+
+/** Distance from the nut, where fret 12 is 1. */
+const along = (fret: number) => 2 * (1 - 2 ** (-fret / 12));
+/** Past the end of the strings there are no frets. */
+const fretAt = (distance: number) =>
+  distance < 2 ? -12 * Math.log2(1 - distance / 2) : Number.POSITIVE_INFINITY;
+
+/** A finger presses behind the wire, closer to it than to the one before. */
+const PRESSED = 0.4;
+/** Strings are closer together than frets. */
+const STRING_WEIGHT = 0.5;
+/** Farther than this from every place where the note is, no finger plays it. */
+const REACH = 1.6;
+
+export interface NeckView {
+  spotOf(point: Point): NeckSpot;
+  pointOf(spot: NeckSpot): Point;
+}
+
+/** Null when the marks do not make a neck. */
+export function createNeckView(marks: NeckMarks, strings: number): NeckView | null {
+  const { nutLow, nutHigh, twelveLow, twelveHigh } = marks;
+  const picture = [nutLow, twelveLow, twelveHigh, nutHigh];
+  // Each corner turns to the same side. Otherwise they are out of order or in a line.
+  const turns = picture.map((a, i) => {
+    const b = picture[(i + 1) % 4] as Point;
+    const c = picture[(i + 2) % 4] as Point;
+    return Math.sign((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x));
+  });
+  if (turns[0] === 0 || turns.some((turn) => turn !== turns[0])) return null;
+  const last = strings - 1;
+  const neck = [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+    { x: 1, y: last },
+    { x: 0, y: last },
+  ];
+  const toNeck = perspective(picture, neck);
+  const toPicture = perspective(neck, picture);
+  if (!toNeck || !toPicture) return null;
+  const front = Math.sign(apply(toNeck, nutLow).w);
+  return {
+    spotOf(point) {
+      const { x, y, w } = apply(toNeck, point);
+      // Behind the camera of this perspective: nowhere on the neck.
+      if (Math.sign(w) !== front) return { fret: Number.POSITIVE_INFINITY, string: y };
+      return { fret: fretAt(x), string: y };
+    },
+    pointOf({ fret, string }) {
+      const { x, y } = apply(toPicture, { x: along(fret), y: string });
+      return { x, y };
+    },
+  };
+}
+
+/**
+ * Which of the places of a note is being played, and with which finger. The sound
+ * tells the note, so the camera only has to choose between a few places.
+ */
+export function findTouch(
+  view: NeckView,
+  hands: readonly Tips[],
+  positions: readonly Position[],
+): Touch | null {
+  if (hands.length === 0) return null;
+  let best: Touch | null = null;
+  for (const tips of hands) {
+    for (const [i, tip] of tips.entries()) {
+      const spot = view.spotOf(tip);
+      for (const { string, fret } of positions) {
+        if (fret === 0) continue;
+        const distance = Math.hypot(
+          spot.fret - (fret - PRESSED),
+          STRING_WEIGHT * (spot.string - string),
+        );
+        if (distance < (best?.distance ?? REACH)) best = { string, fret, finger: i + 1, distance };
+      }
+    }
+  }
+  const open = positions.find(({ fret }) => fret === 0);
+  return best ?? (open ? { ...open, finger: null, distance: 0 } : null);
+}
+
+/** The middle one of each coordinate: a frame with an error does not move it. */
+export function middleTips(frames: readonly Tips[]): Tips {
+  const middle = (values: number[]) =>
+    values.sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+  return (frames[0] ?? []).map((_, i) => ({
+    x: middle(frames.map((tips) => tips[i]?.x ?? 0)),
+    y: middle(frames.map((tips) => tips[i]?.y ?? 0)),
+  }));
+}

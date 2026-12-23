@@ -1,0 +1,21 @@
+{
+  "name": "@bassup/vision",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./hand.task": "./assets/hand_landmarker.task"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bassup/core": "workspace:*",
+    "@mediapipe/tasks-vision": "0.10.35"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}
