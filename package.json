@@ -17,6 +17,7 @@
     "accuracy": "cargo run --locked --release -q -p bassup-dsp-cli -- report",
     "size": "pnpm --filter @bassup/web size",
     "e2e": "pnpm --filter @bassup/web e2e",
+    "e2e:slow": "node scripts/e2e-slow.mjs",
     "e2e:install": "pnpm --filter @bassup/web exec playwright install chromium",
     "fix": "biome check --write . && cargo fmt --all && cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml",
     "check": "pnpm run \"/^check:/\" && pnpm run size && pnpm run e2e",
