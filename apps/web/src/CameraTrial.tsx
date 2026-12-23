@@ -32,6 +32,8 @@ type Phase = "opening" | "looking" | "framing" | "marking" | "checking" | "playi
 const HOLD_MS = 6000;
 /** The finger stays on its place at the end of that time, or when the note sounds. */
 const LOOK_MS = 700;
+/** A slow computer gets this much more to see at least one frame. */
+const LATE_MS = 3000;
 /** To get in playing position, without a note that takes the photo. */
 const PHOTO_SECONDS = 5;
 /** A look that takes longer than this is followed by a rest just as long. */
@@ -275,7 +277,7 @@ export function CameraTrial(props: {
         setSeen(found);
         frames?.push(found);
         // Without a graphics card a look is slow, and the screen has to go on.
-        if (cost < SLOW_MS) next();
+        if (cost < SLOW_MS || frames) next();
         else rest = window.setTimeout(next, cost);
       });
     };
@@ -304,7 +306,7 @@ export function CameraTrial(props: {
       const rest = HOLD_MS - (performance.now() - from);
       setLeft(Math.max(1, Math.ceil(rest / 1000)));
       if (rest < LOOK_MS) frames ??= [];
-      if (rest > 0) return;
+      if (rest > 0 || (!frames?.length && rest > -LATE_MS)) return;
       // Nothing sounded: the note is the one that was asked for.
       const result = judge(target(), expected(), frames ?? []);
       advance({ at: round(input.now(), 2), heard: false, ...result });
@@ -315,11 +317,17 @@ export function CameraTrial(props: {
       if (midi !== expected()) return void setWrong(midi);
       setWrong(null);
       frames = [];
-      looking = window.setTimeout(() => {
+      const until = performance.now() + LOOK_MS + LATE_MS;
+      const decide = () => {
+        if (!frames?.length && performance.now() < until) {
+          looking = window.setTimeout(decide, 100);
+          return;
+        }
         looking = 0;
         const result = judge(target(), midi, frames ?? []);
         advance({ at: round(attack, 2), heard: true, ...result });
-      }, LOOK_MS);
+      };
+      looking = window.setTimeout(decide, LOOK_MS);
     });
     return () => {
       clearInterval(timer);
