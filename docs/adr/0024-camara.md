@@ -10,6 +10,8 @@
 - **El mástil se ubica solo.** Los puntos dicen dónde está y qué traste es cada uno; los trastes y las cuerdas dan el lugar exacto. El par de puntos del traste 12 es la referencia principal. Se busca de nuevo varias veces por segundo, en un Worker, sin depender de la posición anterior.
 - **El mástil es más angosto en la cejuela.** Esa diferencia se calcula aparte de la perspectiva. Sin eso, los trastes del medio se corren casi un lugar.
 - **La mano se busca en un recorte del mástil, girado hasta quedar vertical.** El modelo pierde muchas manos acostadas, y así tampoco ve la mano que pulsa.
+- **Si dos dedos están casi igual de cerca del lugar, la cámara no está segura.** Con esa duda no se corrige el dedo.
+- **En una computadora lenta, la búsqueda descansa.** Si mirar un cuadro tarda más de 60 ms, espera otro tanto. Con el procesador frenado, la pantalla responde en menos de 0,6 segundos en lugar de 2,2 a 2,6.
 - **Marcar a mano queda como alternativa**, para un mástil sin puntos o que no se encuentra: cuatro marcas sobre una foto, las cuerdas de los extremos en la cejuela y en el traste 12.
 - **Primero se mide.** La prueba "Cámara: cuerda, traste y dedo" del modo testeo pide 24 notas con dedo fijo. Cada una tiene 6 segundos: si no se oye, se mide igual, suponiendo la nota pedida. Ningún ejercicio usa la cámara hasta tener esos números.
 - **Versión 0.10.35, sin subir a 1.x.** Desde la 1.0 el paquete manda métricas de uso a Google y no se puede apagar.
@@ -33,7 +35,7 @@ Con un video de 24 posiciones, bajo de 4 cuerdas y webcam de 1280 × 720:
 | Encontrado solo, imagen completa     | 15/24        | 15/24  | 15/24  | 12/24 |
 | Encontrado solo, recorte girado      | 24/24        | 24/24  | 24/24  | 19/24 |
 
-Con la app andando y ese video como cámara, al doble de velocidad: 24/24 en cuerda, 24/24 en traste y 18/24 en dedo, a 18,6 cuadros por segundo. El mástil se busca en 0,16 segundos y apareció en 431 de 464 intentos.
+Con la app andando y ese video como cámara, al doble de velocidad: 24/24 en cuerda, 24/24 en traste y 19/24 en dedo (16 de 18 cuando la cámara está segura), a 18,6 cuadros por segundo. El mástil se busca en 0,16 segundos y apareció en 431 de 464 intentos.
 
 El mástil se encontró en los 96 cuadros revisados, en 0,2 a 0,5 segundos cada uno. Son números optimistas: el método se ajustó con este mismo video, y la nota se da por conocida. Falta repetirlo con otro video, otra luz y otro bajo.
 
@@ -41,8 +43,21 @@ En los errores de dedo, el elegido es vecino del correcto.
 
 Las velocidades en Edge y sin placa se midieron con una foto fija de dos manos. En la primera prueba con una webcam, a simple vista, siguió bien los dedos separados y los perdió cuando estaban muy juntos.
 
+### Qué se probó para mejorar el dedo
+
+Sobre el mismo video, evaluando cada posición con pesos calculados sin ella:
+
+| Señal agregada a las puntas              | Resultado                                                         |
+| ---------------------------------------- | ----------------------------------------------------------------- |
+| Nudillos, falanges, flexión, profundidad | De 19 a 20 o 21 de 24, sin mejora cuadro por cuadro               |
+| Tres giros de la imagen                  | De 18 a 21 de 24 en cuadros sueltos; en vivo, 18, igual que antes |
+| Descartar cuadros con la otra mano       | Sin cambio                                                        |
+
+Ninguna se incluye: la diferencia es de 1 a 3 posiciones, menos de lo que se puede distinguir con 24. En varios errores el modelo ubica mal el dedo entero, con sus nudillos, así que sumar puntos del mismo esqueleto no lo corrige. En otros, la mano estaba cortada por el borde o en movimiento.
+
 ## Por medir
 
+- Las mismas señales con más videos, y una segunda cámara o un modelo entrenado con manos sobre un mástil si no alcanzan.
 - Lo mismo en vivo, con otro video y con celular.
 - Mástiles claros con puntos oscuros, y los que tienen otras figuras: hoy hay que marcarlos.
 

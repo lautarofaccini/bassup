@@ -34,6 +34,8 @@ const HOLD_MS = 6000;
 const LOOK_MS = 700;
 /** To get in playing position, without a note that takes the photo. */
 const PHOTO_SECONDS = 5;
+/** A look that takes longer than this is followed by a rest just as long. */
+const SLOW_MS = 60;
 /** The neck stays in sight this long before the first note. */
 const STEADY_MS = 3000;
 /** A hand that goes by does not start the count again. */
@@ -260,21 +262,28 @@ export function CameraTrial(props: {
   /** Looks for the hand in every frame that arrives. */
   function look() {
     let request = 0;
+    let rest = 0;
     const next = () => {
       request = video.requestVideoFrameCallback(() => {
         const from = performance.now();
         const at = neck();
         const tips = at && hands?.find(video, at.marks, from);
         const found = at && tips && isOnNeck(at.view, tips) ? tips : null;
-        costs.push(performance.now() - from);
+        const cost = performance.now() - from;
+        costs.push(cost);
         played = { ...played, to: from, frames: played.frames + 1 };
         setSeen(found);
         frames?.push(found);
-        next();
+        // Without a graphics card a look is slow, and the screen has to go on.
+        if (cost < SLOW_MS) next();
+        else rest = window.setTimeout(next, cost);
       });
     };
     next();
-    return () => video.cancelVideoFrameCallback(request);
+    return () => {
+      clearTimeout(rest);
+      video.cancelVideoFrameCallback(request);
+    };
   }
 
   function listenNotes() {
@@ -330,13 +339,14 @@ export function CameraTrial(props: {
     }
     const middle = middleTips(inFrames);
     const places: Position[] = positionsOf(instrument(), tuning(), midi);
-    const touch = findTouch(view, [middle], places);
+    const touch = findTouch(view, inFrames, places);
     const spot = view.spotOf(middle[expected.finger - 1] as Point);
     return {
       frames: all.length,
       seen: inFrames.length,
       neck: corners,
       found: touch && [touch.string, touch.fret, touch.finger],
+      sure: touch?.isSure,
       // Where the camera saw the finger that was asked for.
       spot: [round(spot.fret, 2), round(spot.string, 2)],
       tips: middle.map(({ x, y }) => [round(x, 4), round(y, 4)]),
@@ -344,13 +354,14 @@ export function CameraTrial(props: {
   }
 
   function report() {
-    const right = (at: number, of: (each: Target) => number) =>
-      results.filter(
+    const right = (at: number, of: (each: Target) => number, among = results) =>
+      among.filter(
         ({ found, string, fret, finger }) =>
           (found as number[] | null | undefined)?.[at] ===
           of({ string, fret, finger } as unknown as Target),
       ).length;
     const all = results.length;
+    const sure = results.filter((each) => each.sure);
     return {
       shown: `${all}/${targets.length}`,
       heard: results.filter(({ heard }) => heard).length,
@@ -358,6 +369,7 @@ export function CameraTrial(props: {
       stringRight: `${right(0, (each) => each.string)}/${all}`,
       fretRight: `${right(1, (each) => each.fret)}/${all}`,
       fingerRight: `${right(2, (each) => each.finger)}/${all}`,
+      fingerSure: `${right(2, (each) => each.finger, sure)}/${sure.length}`,
       engine: hands?.engine,
       video: `${size().width}x${size().height}`,
       camera: camera?.label,
