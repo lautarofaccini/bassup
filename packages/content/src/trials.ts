@@ -1,10 +1,12 @@
 import * as v from "valibot";
-import { exerciseLibrary } from "./exercises.ts";
+import { exerciseLibrary, finger } from "./exercises.ts";
 import { localized } from "./localized.ts";
 import trials from "./trials.json" with { type: "json" };
 
 const id = v.pipe(v.string(), v.regex(/^[a-z]+(-[a-z]+)*$/));
 const count = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(60));
+
+const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(24));
 
 const step = v.variant("kind", [
   /** An exercise with metronome, so many times. */
@@ -16,6 +18,16 @@ const step = v.variant("kind", [
       v.check((name) => exerciseLibrary.some((e) => e.id === name && e.tempo), "Without a tempo"),
     ),
     runs: count,
+    say: localized,
+  }),
+  /** Notes with a known string, fret and finger, in front of the camera. */
+  v.strictObject({
+    kind: v.literal("camera"),
+    id,
+    positions: v.pipe(
+      v.array(v.strictObject({ string: index, fret: v.pipe(index, v.minValue(1)), finger })),
+      v.minLength(1),
+    ),
     say: localized,
   }),
   /** Listens for a while. */

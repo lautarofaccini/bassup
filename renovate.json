@@ -11,6 +11,11 @@
       "allowedVersions": "<2"
     },
     {
+      "description": "Desde la 1.0 envía métricas a Google (ADR 0024)",
+      "matchPackageNames": ["@mediapipe/tasks-vision"],
+      "allowedVersions": "<1"
+    },
+    {
       "groupName": "menores",
       "matchUpdateTypes": ["minor", "patch"]
     }

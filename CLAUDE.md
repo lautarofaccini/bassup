@@ -33,10 +33,9 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - `packages/audio`: micrófono, AudioWorklet y nivel mínimo.
 - `packages/core`: lógica musical en TypeScript puro.
 - `packages/content`: afinaciones, ejercicios y camino como JSON validado con Valibot.
+- `packages/vision`: cámara, puntas de los dedos y ubicación del mástil (ADR 0024).
 - `packages/db`: progreso en SQLite, dentro de un Worker (ADR 0012).
 - `docs/adr`: decisiones de arquitectura.
-
-Se crea cuando empieza su tarea: `packages/vision` (Fase 4).
 
 ## Reglas
 

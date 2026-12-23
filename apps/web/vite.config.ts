@@ -8,6 +8,9 @@ const headers = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
+/** Nothing of the player leaves the app: the page can only talk to its own site. */
+const policy =
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'";
 
 /** In a pull request, CI builds a merge commit: any of them tells the version. */
 const build = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
@@ -35,6 +38,15 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,wasm,svg,png}"],
+        // The camera weighs more than the rest of the app: kept from its first use.
+        globIgnores: ["**/{vision_,CameraTrial}*"],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/(vision_|CameraTrial|hand_landmarker)/,
+            handler: "CacheFirst",
+            options: { cacheName: "camera" },
+          },
+        ],
         maximumFileSizeToCacheInBytes: 4_000_000,
       },
     }),
@@ -43,5 +55,5 @@ export default defineConfig({
   worker: { format: "es" },
   optimizeDeps: { exclude: ["@sqlite.org/sqlite-wasm"] },
   server: { headers },
-  preview: { headers },
+  preview: { headers: { ...headers, "Content-Security-Policy": policy } },
 });

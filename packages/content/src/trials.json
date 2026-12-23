@@ -1,5 +1,145 @@
 [
   {
+    "id": "camera",
+    "version": 1,
+    "name": {
+      "es": "Cámara: cuerda, traste y dedo",
+      "en": "Camera: string, fret and finger"
+    },
+    "steps": [
+      {
+        "kind": "camera",
+        "id": "positions",
+        "positions": [
+          {
+            "string": 0,
+            "fret": 1,
+            "finger": 1
+          },
+          {
+            "string": 0,
+            "fret": 3,
+            "finger": 3
+          },
+          {
+            "string": 1,
+            "fret": 2,
+            "finger": 2
+          },
+          {
+            "string": 1,
+            "fret": 4,
+            "finger": 4
+          },
+          {
+            "string": 2,
+            "fret": 1,
+            "finger": 1
+          },
+          {
+            "string": 2,
+            "fret": 3,
+            "finger": 3
+          },
+          {
+            "string": 3,
+            "fret": 2,
+            "finger": 2
+          },
+          {
+            "string": 3,
+            "fret": 4,
+            "finger": 4
+          },
+          {
+            "string": 0,
+            "fret": 6,
+            "finger": 2
+          },
+          {
+            "string": 0,
+            "fret": 8,
+            "finger": 4
+          },
+          {
+            "string": 1,
+            "fret": 5,
+            "finger": 1
+          },
+          {
+            "string": 1,
+            "fret": 7,
+            "finger": 3
+          },
+          {
+            "string": 2,
+            "fret": 6,
+            "finger": 2
+          },
+          {
+            "string": 2,
+            "fret": 8,
+            "finger": 4
+          },
+          {
+            "string": 3,
+            "fret": 5,
+            "finger": 1
+          },
+          {
+            "string": 3,
+            "fret": 7,
+            "finger": 3
+          },
+          {
+            "string": 0,
+            "fret": 9,
+            "finger": 1
+          },
+          {
+            "string": 0,
+            "fret": 11,
+            "finger": 3
+          },
+          {
+            "string": 1,
+            "fret": 10,
+            "finger": 2
+          },
+          {
+            "string": 1,
+            "fret": 12,
+            "finger": 4
+          },
+          {
+            "string": 2,
+            "fret": 9,
+            "finger": 1
+          },
+          {
+            "string": 2,
+            "fret": 11,
+            "finger": 3
+          },
+          {
+            "string": 3,
+            "fret": 10,
+            "finger": 2
+          },
+          {
+            "string": 3,
+            "fret": 12,
+            "finger": 4
+          }
+        ],
+        "say": {
+          "es": "Apoyá la cámara donde se vea el mástil, desde la cejuela hasta el traste 12.",
+          "en": "Set the camera where the neck can be seen, from the nut to fret 12."
+        }
+      }
+    ]
+  },
+  {
     "id": "rests-and-technique",
     "version": 1,
     "name": {

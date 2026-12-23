@@ -1,0 +1,418 @@
+import type { TrialStep } from "@bassup/content";
+import { hzToMidi, midiAt, type Position, positionsOf } from "@bassup/core";
+import {
+  type Camera,
+  createNeckView,
+  findTouch,
+  type Hands,
+  listCameras,
+  middleTips,
+  type NeckMarks,
+  type NeckView,
+  openCamera,
+  openHands,
+  type Point,
+  type Tips,
+} from "@bassup/vision";
+import modelUrl from "@bassup/vision/hand.task?url&no-inline";
+import loaderUrl from "@mediapipe/tasks-vision/vision_wasm_internal.js?url&no-inline";
+import wasmUrl from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url&no-inline";
+import { createSignal, For, onCleanup, Show } from "solid-js";
+import type { Listening } from "./listen.ts";
+import { Neck } from "./Neck.tsx";
+import { noteName, stringName } from "./names.ts";
+import { instrument, setSettings, settings, t, tuning } from "./settings.ts";
+
+type CameraStep = Extract<TrialStep, { kind: "camera" }>;
+type Target = CameraStep["positions"][number];
+type Phase = "opening" | "framing" | "marking" | "checking" | "playing" | "failed";
+
+/** The finger is on its place when the note sounds, and stays there. */
+const LOOK_MS = 700;
+/** Goes on without the notes that do not arrive. */
+const PATIENCE_MS = 12_000;
+const VIDEO_BITS = 2_500_000;
+/** In the order that they are asked. */
+const MARKS = ["nutLow", "nutHigh", "twelveLow", "twelveHigh"] as const;
+const FRETS = Array.from({ length: 13 }, (_, i) => i);
+
+const round = (value: number, digits: number) => Number(value.toFixed(digits));
+const percentile = (values: readonly number[], at: number) =>
+  round([...values].sort((a, b) => a - b)[Math.floor(values.length * at)] ?? 0, 1);
+
+/** The hand that is on the neck, if any. */
+function fretting(view: NeckView, hands: readonly Tips[]): Tips | null {
+  const isOnNeck = (tips: Tips) =>
+    tips.filter((tip) => {
+      const { fret, string } = view.spotOf(tip);
+      return fret > -2 && fret < 16 && string > -3 && string < tuning().strings.length + 2;
+    }).length;
+  const [first] = [...hands].sort((a, b) => isOnNeck(b) - isOnNeck(a));
+  return first && isOnNeck(first) > 1 ? first : null;
+}
+
+/** How much the camera gets right, with the places known beforehand. */
+export function CameraTrial(props: {
+  step: CameraStep;
+  listening: Listening;
+  onFinish: (data: Record<string, unknown>, video: Blob | null) => void;
+  /** Ended before the last note. */
+  onStop: (data: Record<string, unknown> | null, video: Blob | null) => void;
+}) {
+  const { input } = props.listening;
+  const targets = props.step.positions.filter(
+    (each) => midiAt(instrument(), tuning(), each) !== null,
+  );
+  const [phase, setPhase] = createSignal<Phase>("opening");
+  const [error, setError] = createSignal("");
+  const [cameras, setCameras] = createSignal<MediaDeviceInfo[]>([]);
+  const [points, setPoints] = createSignal<Point[]>([]);
+  const [bad, setBad] = createSignal(false);
+  const [index, setIndex] = createSignal(0);
+  const [wrong, setWrong] = createSignal<number | null>(null);
+  const [seen, setSeen] = createSignal<readonly Tips[]>([]);
+  const [size, setSize] = createSignal({ width: 16, height: 9 });
+  const target = () => targets[index()] as Target;
+
+  const video = (<video class="camera" muted playsinline autoplay />) as HTMLVideoElement;
+  const photo = (<canvas class="camera" />) as HTMLCanvasElement;
+  let camera: Camera | undefined;
+  let hands: Hands | undefined;
+  let recorder: MediaRecorder | undefined;
+  let videoFrom = 0;
+  let view: NeckView | null = null;
+  let gone = false;
+  let cancel = () => {};
+  const chunks: Blob[] = [];
+  const costs: number[] = [];
+  const results: Record<string, unknown>[] = [];
+  /** Frames since the last note, while it matters. */
+  let frames: Tips[][] | null = null;
+  let played = { from: 0, to: 0, frames: 0 };
+
+  onCleanup(() => {
+    gone = true;
+    cancel();
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    hands?.close();
+    camera?.close();
+  });
+
+  async function open(deviceId: string) {
+    cancel();
+    setPhase("opening");
+    try {
+      camera?.close();
+      camera = await openCamera(deviceId);
+      if (gone) return camera.close();
+      if (deviceId) setSettings("cameraId", camera.deviceId);
+      setCameras(await listCameras());
+      video.srcObject = camera.stream;
+      await video.play();
+      hands ??= await openHands({ loaderUrl, wasmUrl, modelUrl });
+      if (gone) return hands.close();
+      // The first look compiles the model and takes long.
+      hands.find(video, performance.now());
+      setSize({ width: video.videoWidth, height: video.videoHeight });
+      frame();
+    } catch (cause) {
+      if (gone) return;
+      console.error(cause);
+      setError(t().cameraErrors[(cause as Error).name] ?? t().cameraFailed);
+      setPhase("failed");
+    }
+  }
+
+  /** In playing position, any note takes the photo. */
+  function frame() {
+    setPhase("framing");
+    setPoints([]);
+    const stop = input.onNote(() => {
+      cancel();
+      photo.width = video.videoWidth;
+      photo.height = video.videoHeight;
+      photo.getContext("2d")?.drawImage(video, 0, 0);
+      setPhase("marking");
+    });
+    cancel = stop;
+  }
+
+  function mark(event: MouseEvent) {
+    if (phase() !== "marking") return;
+    const box = photo.getBoundingClientRect();
+    const at = {
+      x: (event.clientX - box.left) / box.width,
+      y: (event.clientY - box.top) / box.height,
+    };
+    const all = [...points(), at];
+    setPoints(all);
+    setBad(false);
+    if (all.length < MARKS.length) return;
+    const [nutLow, nutHigh, twelveLow, twelveHigh] = all as [Point, Point, Point, Point];
+    const marks: NeckMarks = { nutLow, nutHigh, twelveLow, twelveHigh };
+    view = createNeckView(marks, tuning().strings.length);
+    if (view) return void setPhase("checking");
+    setBad(true);
+    setPoints([]);
+  }
+
+  function record() {
+    const stream = camera?.stream;
+    if (!stream || !("MediaRecorder" in window)) return;
+    const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/mp4"].find((type) =>
+      MediaRecorder.isTypeSupported(type),
+    );
+    try {
+      recorder = new MediaRecorder(stream, {
+        ...(mimeType && { mimeType }),
+        videoBitsPerSecond: VIDEO_BITS,
+      });
+      recorder.ondataavailable = ({ data }) => chunks.push(data);
+      recorder.start(1000);
+      videoFrom = input.now();
+    } catch (cause) {
+      console.warn(cause); // The report is still useful without the video.
+    }
+  }
+
+  function play() {
+    record();
+    setPhase("playing");
+    played = { from: performance.now(), to: 0, frames: 0 };
+    const looking = look();
+    const stopNotes = listenNotes();
+    cancel = () => {
+      looking();
+      stopNotes();
+    };
+  }
+
+  /** Looks for the hands in every frame that arrives. */
+  function look() {
+    let request = 0;
+    const next = () => {
+      request = video.requestVideoFrameCallback(() => {
+        const from = performance.now();
+        const found = hands?.find(video, from) ?? [];
+        costs.push(performance.now() - from);
+        played = { ...played, to: from, frames: played.frames + 1 };
+        setSeen(found);
+        frames?.push(found);
+        next();
+      });
+    };
+    next();
+    return () => video.cancelVideoFrameCallback(request);
+  }
+
+  function listenNotes() {
+    let patience = 0;
+    let looking = 0;
+    const wait = () => {
+      clearTimeout(patience);
+      patience = window.setTimeout(() => advance(null), PATIENCE_MS);
+    };
+    function advance(result: Record<string, unknown> | null) {
+      const { string, fret, finger } = target();
+      results.push({ string, fret, finger, ...result });
+      setWrong(null);
+      if (index() + 1 >= targets.length) return void finish(true);
+      setIndex(index() + 1);
+      wait();
+    }
+    const stop = input.onNote(({ hz, attack }) => {
+      if (looking) return;
+      const midi = Math.round(hzToMidi(hz, tuning().a4Hz));
+      if (midi !== midiAt(instrument(), tuning(), target())) return void setWrong(midi);
+      setWrong(null);
+      clearTimeout(patience);
+      frames = [];
+      looking = window.setTimeout(() => {
+        looking = 0;
+        const result = judge(target(), midi, frames ?? []);
+        frames = null;
+        advance({ at: round(attack, 2), ...result });
+      }, LOOK_MS);
+    });
+    wait();
+    return () => {
+      clearTimeout(patience);
+      clearTimeout(looking);
+      stop();
+    };
+  }
+
+  function judge(expected: Target, midi: number, all: readonly Tips[][]) {
+    if (!view) return {};
+    const neck = view;
+    const tips = all.flatMap((found) => fretting(neck, found) ?? []);
+    const inFrames = Array.from({ length: tips.length / 4 }, (_, i) =>
+      tips.slice(4 * i, 4 * i + 4),
+    );
+    if (inFrames.length === 0) return { frames: all.length, seen: 0, found: null };
+    const middle = middleTips(inFrames);
+    const places: Position[] = positionsOf(instrument(), tuning(), midi);
+    const touch = findTouch(neck, [middle], places);
+    const spot = neck.spotOf(middle[expected.finger - 1] as Point);
+    return {
+      frames: all.length,
+      seen: inFrames.length,
+      found: touch && [touch.string, touch.fret, touch.finger],
+      // Where the camera saw the finger that was asked for.
+      spot: [round(spot.fret, 2), round(spot.string, 2)],
+      tips: middle.map(({ x, y }) => [round(x, 4), round(y, 4)]),
+    };
+  }
+
+  function report() {
+    const right = (at: number, of: (each: Target) => number) =>
+      results.filter(
+        ({ found, string, fret, finger }) =>
+          (found as number[] | null | undefined)?.[at] ===
+          of({ string, fret, finger } as unknown as Target),
+      ).length;
+    const heard = results.filter(({ at }) => at !== undefined).length;
+    return {
+      played: `${heard}/${targets.length}`,
+      withHand: results.filter((each) => Number(each.seen) > 0).length,
+      stringRight: `${right(0, (each) => each.string)}/${heard}`,
+      fretRight: `${right(1, (each) => each.fret)}/${heard}`,
+      fingerRight: `${right(2, (each) => each.finger)}/${heard}`,
+      engine: hands?.engine,
+      video: `${size().width}x${size().height}`,
+      camera: camera?.label,
+      fps: round((1000 * played.frames) / Math.max(1, played.to - played.from), 1),
+      lookMs: [percentile(costs, 0.5), percentile(costs, 0.95)],
+      videoFrom: round(videoFrom, 2),
+      marks: points().map(({ x, y }) => [round(x, 4), round(y, 4)]),
+      notes: results,
+    };
+  }
+
+  async function finish(complete: boolean) {
+    cancel();
+    cancel = () => {};
+    const started = phase() === "playing";
+    if (recorder && recorder.state !== "inactive") {
+      const stopped = new Promise((resolve) => recorder?.addEventListener("stop", resolve));
+      recorder.stop();
+      await stopped;
+    }
+    const film = chunks.length > 0 ? new Blob(chunks, { type: recorder?.mimeType ?? "" }) : null;
+    if (gone) return;
+    if (complete) props.onFinish(report(), film);
+    else props.onStop(started ? report() : null, film);
+  }
+
+  const askedMark = () => t().marks[MARKS[points().length] ?? "nutLow"];
+  const hint = () => {
+    if (bad()) return t().marksWrong;
+    const heard = wrong();
+    return heard === null ? "\u00a0" : t().played(noteName(heard));
+  };
+  const x = (at: number) => at * size().width;
+  const y = (at: number) => at * size().height;
+  const line = (from: { fret: number; string: number }, to: { fret: number; string: number }) => {
+    if (!view) return null;
+    const a = view.pointOf(from);
+    const b = view.pointOf(to);
+    return <line x1={x(a.x)} y1={y(a.y)} x2={x(b.x)} y2={y(b.y)} />;
+  };
+  const isPhoto = () => phase() === "marking" || phase() === "checking";
+  void open(settings.cameraId);
+
+  return (
+    <main class="stage">
+      <header>
+        <span>{phase() === "playing" ? t().step(index() + 1, targets.length) : ""}</span>
+        <button type="button" onClick={() => finish(false)}>
+          {t().stop}
+        </button>
+      </header>
+      <section class="prompt camera-trial" aria-live="polite">
+        <Show when={phase() === "opening"}>
+          <h1 class="small">{t().openingCamera}</h1>
+        </Show>
+        <Show when={phase() === "failed"}>
+          <h1 class="small">{error()}</h1>
+          <button type="button" onClick={() => open(settings.cameraId)}>
+            {t().again}
+          </button>
+        </Show>
+        <Show when={phase() === "framing"}>
+          <h1 class="small">{t().frameNeck}</h1>
+        </Show>
+        <Show when={phase() === "marking"}>
+          <h1 class="small">{askedMark()}</h1>
+        </Show>
+        <Show when={phase() === "checking"}>
+          <h1 class="small">{t().marksCheck}</h1>
+          <div class="toggles">
+            <button type="button" class="primary" onClick={play}>
+              {t().marksRight}
+            </button>
+            <button type="button" onClick={frame}>
+              {t().marksAgain}
+            </button>
+          </div>
+        </Show>
+        <Show when={phase() === "playing"}>
+          <p class="string-name">{stringName(target().string)}</p>
+          <h1 class="small">
+            {t().fret(target().fret)} · {t().finger(target().finger)}
+          </h1>
+          <Neck at={[target()]} />
+        </Show>
+        <p class="feedback">{hint()}</p>
+        <div
+          class="view"
+          classList={{ little: phase() === "playing" }}
+          hidden={phase() === "opening" || phase() === "failed"}
+          style={{ "aspect-ratio": `${size().width} / ${size().height}` }}
+        >
+          <div hidden={isPhoto()}>{video}</div>
+          <div hidden={!isPhoto()}>{photo}</div>
+          <svg
+            viewBox={`0 0 ${size().width} ${size().height}`}
+            classList={{ marking: phase() === "marking" }}
+            aria-hidden="true"
+            onClick={mark}
+          >
+            <Show when={phase() === "checking"}>
+              <For each={FRETS}>
+                {(fret) => line({ fret, string: 0 }, { fret, string: tuning().strings.length - 1 })}
+              </For>
+              <For each={tuning().strings}>
+                {(_, string) => line({ fret: 0, string: string() }, { fret: 12, string: string() })}
+              </For>
+            </Show>
+            <Show when={phase() === "marking"}>
+              <For each={points()}>
+                {(point) => <circle cx={x(point.x)} cy={y(point.y)} r={size().width / 160} />}
+              </For>
+            </Show>
+            <Show when={phase() === "playing"}>
+              <For each={seen().flat()}>
+                {(tip) => <circle cx={x(tip.x)} cy={y(tip.y)} r={size().width / 80} />}
+              </For>
+            </Show>
+          </svg>
+        </div>
+        <Show when={phase() === "framing" && cameras().length > 1}>
+          <label>
+            {t().camera}
+            <select onChange={(event) => open(event.currentTarget.value)}>
+              <For each={cameras()}>
+                {({ deviceId, label }) => (
+                  <option value={deviceId} selected={deviceId === camera?.deviceId}>
+                    {label}
+                  </option>
+                )}
+              </For>
+            </select>
+          </label>
+        </Show>
+      </section>
+    </main>
+  );
+}
