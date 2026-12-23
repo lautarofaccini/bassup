@@ -1,5 +1,6 @@
 import type { Module } from "@bassup/content";
 import type { Answer, Level, Notation, UnitState } from "@bassup/core";
+import type { UpdateState } from "./update.ts";
 
 const es = {
   goals: "Objetivos de hoy",
@@ -50,6 +51,16 @@ const es = {
   stringCount: "Cantidad de cuerdas",
   stringLabel: (number: number) => `${number}ª cuerda`,
   update: "Actualizar a la versión nueva",
+  version: (version: string) => `Versión ${version}`,
+  updateStates: {
+    none: "",
+    checking: "Buscando actualizaciones…",
+    latest: "Es la última.",
+    unknown: "No pude comprobar si hay una nueva.",
+    ready: "Hay una versión nueva.",
+    installing: "",
+    failed: "",
+  } as Record<UpdateState, string>,
   updating: "Actualizando…",
   updateFailed: "No se pudo actualizar. Revisá la conexión y probá de nuevo.",
   a4: "Referencia de La (A4)",
@@ -157,6 +168,7 @@ const es = {
   openingCamera: "Preparando la cámara…",
   frameNeck:
     "Que se vean la cejuela y el traste 12. Ponete a tocar y pulsá una cuerda para la foto.",
+  photoIn: (seconds: number) => `Foto en ${seconds} segundos`,
   marks: {
     nutLow: "Marcá dónde la cuerda más grave cruza la cejuela",
     nutHigh: "Marcá dónde la cuerda más aguda cruza la cejuela",
@@ -276,6 +288,16 @@ const en: typeof es = {
   stringCount: "Number of strings",
   stringLabel: (number) => `String ${number}`,
   update: "Update to the new version",
+  version: (version) => `Version ${version}`,
+  updateStates: {
+    none: "",
+    checking: "Looking for updates…",
+    latest: "It is the latest.",
+    unknown: "I could not check for a new one.",
+    ready: "There is a new version.",
+    installing: "",
+    failed: "",
+  },
   updating: "Updating…",
   updateFailed: "It could not update. Check the connection and try again.",
   a4: "Reference A (A4)",
@@ -374,6 +396,7 @@ const en: typeof es = {
   camera: "Camera",
   openingCamera: "Preparing the camera…",
   frameNeck: "Show the nut and fret 12. Get in playing position and pluck a string for the photo.",
+  photoIn: (seconds) => `Photo in ${seconds} seconds`,
   marks: {
     nutLow: "Mark where the lowest string crosses the nut",
     nutHigh: "Mark where the highest string crosses the nut",

@@ -23,7 +23,7 @@ const INTRO = 6000;
 const AROUND_SERIES = 14;
 /** To place the camera and mark the neck, and for each note, in seconds. */
 const CAMERA_SETUP = 60;
-const CAMERA_NOTE = 4;
+const CAMERA_NOTE = 6;
 const KEY = "bassup.trials";
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits));

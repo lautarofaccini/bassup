@@ -27,10 +27,12 @@ type CameraStep = Extract<TrialStep, { kind: "camera" }>;
 type Target = CameraStep["positions"][number];
 type Phase = "opening" | "framing" | "marking" | "checking" | "playing" | "failed";
 
-/** The finger is on its place when the note sounds, and stays there. */
+/** The camera is measured also without sound: each place has its time. */
+const HOLD_MS = 6000;
+/** The finger stays on its place at the end of that time, or when the note sounds. */
 const LOOK_MS = 700;
-/** Goes on without the notes that do not arrive. */
-const PATIENCE_MS = 12_000;
+/** To get in playing position, without a note that takes the photo. */
+const PHOTO_SECONDS = 5;
 const VIDEO_BITS = 2_500_000;
 /** In the order that they are asked. */
 const MARKS = ["nutLow", "nutHigh", "twelveLow", "twelveHigh"] as const;
@@ -70,6 +72,8 @@ export function CameraTrial(props: {
   const [bad, setBad] = createSignal(false);
   const [index, setIndex] = createSignal(0);
   const [wrong, setWrong] = createSignal<number | null>(null);
+  /** Seconds to the photo, or to the end of a place. */
+  const [left, setLeft] = createSignal<number | null>(null);
   const [seen, setSeen] = createSignal<readonly Tips[]>([]);
   const [size, setSize] = createSignal({ width: 16, height: 9 });
   const target = () => targets[index()] as Target;
@@ -83,6 +87,7 @@ export function CameraTrial(props: {
   let view: NeckView | null = null;
   let gone = false;
   let cancel = () => {};
+  let startTimer = () => {};
   const chunks: Blob[] = [];
   const costs: number[] = [];
   const results: Record<string, unknown>[] = [];
@@ -127,14 +132,29 @@ export function CameraTrial(props: {
   function frame() {
     setPhase("framing");
     setPoints([]);
-    const stop = input.onNote(() => {
+    setLeft(null);
+    const stop = input.onNote(shoot);
+    let timer = 0;
+    cancel = () => {
+      clearInterval(timer);
+      stop();
+    };
+    startTimer = () => {
+      clearInterval(timer);
+      setLeft(PHOTO_SECONDS);
+      timer = window.setInterval(() => {
+        setLeft((left() ?? 0) - 1);
+        if (left() === 0) shoot();
+      }, 1000);
+    };
+    function shoot() {
       cancel();
+      setLeft(null);
       photo.width = video.videoWidth;
       photo.height = video.videoHeight;
       photo.getContext("2d")?.drawImage(video, 0, 0);
       setPhase("marking");
-    });
-    cancel = stop;
+    }
   }
 
   function mark(event: MouseEvent) {
@@ -206,37 +226,42 @@ export function CameraTrial(props: {
   }
 
   function listenNotes() {
-    let patience = 0;
+    let from = performance.now();
     let looking = 0;
-    const wait = () => {
-      clearTimeout(patience);
-      patience = window.setTimeout(() => advance(null), PATIENCE_MS);
-    };
-    function advance(result: Record<string, unknown> | null) {
+    function advance(result: Record<string, unknown>) {
       const { string, fret, finger } = target();
       results.push({ string, fret, finger, ...result });
+      frames = null;
       setWrong(null);
       if (index() + 1 >= targets.length) return void finish(true);
       setIndex(index() + 1);
-      wait();
+      from = performance.now();
     }
+    const expected = () => midiAt(instrument(), tuning(), target()) as number;
+    const timer = setInterval(() => {
+      if (looking) return;
+      const rest = HOLD_MS - (performance.now() - from);
+      setLeft(Math.max(1, Math.ceil(rest / 1000)));
+      if (rest < LOOK_MS) frames ??= [];
+      if (rest > 0) return;
+      // Nothing sounded: the note is the one that was asked for.
+      const result = judge(target(), expected(), frames ?? []);
+      advance({ at: round(input.now(), 2), heard: false, ...result });
+    }, 100);
     const stop = input.onNote(({ hz, attack }) => {
       if (looking) return;
       const midi = Math.round(hzToMidi(hz, tuning().a4Hz));
-      if (midi !== midiAt(instrument(), tuning(), target())) return void setWrong(midi);
+      if (midi !== expected()) return void setWrong(midi);
       setWrong(null);
-      clearTimeout(patience);
       frames = [];
       looking = window.setTimeout(() => {
         looking = 0;
         const result = judge(target(), midi, frames ?? []);
-        frames = null;
-        advance({ at: round(attack, 2), ...result });
+        advance({ at: round(attack, 2), heard: true, ...result });
       }, LOOK_MS);
     });
-    wait();
     return () => {
-      clearTimeout(patience);
+      clearInterval(timer);
       clearTimeout(looking);
       stop();
     };
@@ -271,13 +296,14 @@ export function CameraTrial(props: {
           (found as number[] | null | undefined)?.[at] ===
           of({ string, fret, finger } as unknown as Target),
       ).length;
-    const heard = results.filter(({ at }) => at !== undefined).length;
+    const all = results.length;
     return {
-      played: `${heard}/${targets.length}`,
+      shown: `${all}/${targets.length}`,
+      heard: results.filter(({ heard }) => heard).length,
       withHand: results.filter((each) => Number(each.seen) > 0).length,
-      stringRight: `${right(0, (each) => each.string)}/${heard}`,
-      fretRight: `${right(1, (each) => each.fret)}/${heard}`,
-      fingerRight: `${right(2, (each) => each.finger)}/${heard}`,
+      stringRight: `${right(0, (each) => each.string)}/${all}`,
+      fretRight: `${right(1, (each) => each.fret)}/${all}`,
+      fingerRight: `${right(2, (each) => each.finger)}/${all}`,
       engine: hands?.engine,
       video: `${size().width}x${size().height}`,
       camera: camera?.label,
@@ -308,7 +334,9 @@ export function CameraTrial(props: {
   const hint = () => {
     if (bad()) return t().marksWrong;
     const heard = wrong();
-    return heard === null ? "\u00a0" : t().played(noteName(heard));
+    if (heard !== null) return t().played(noteName(heard));
+    const seconds = left();
+    return seconds === null ? "\u00a0" : t().seconds(seconds);
   };
   const x = (at: number) => at * size().width;
   const y = (at: number) => at * size().height;
@@ -341,6 +369,9 @@ export function CameraTrial(props: {
         </Show>
         <Show when={phase() === "framing"}>
           <h1 class="small">{t().frameNeck}</h1>
+          <button type="button" disabled={left() !== null} onClick={() => startTimer()}>
+            {t().photoIn(PHOTO_SECONDS)}
+          </button>
         </Show>
         <Show when={phase() === "marking"}>
           <h1 class="small">{askedMark()}</h1>
