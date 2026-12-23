@@ -178,7 +178,8 @@ test("a minute of practice ends by itself and counts", async ({ baseURL }, info)
   await openStrings(info.outputPath("day.wav"), baseURL, async (page) => {
     await page.getByRole("button", { name: "1 min", exact: true }).click();
     await page.getByRole("button", { name: "Empezar" }).click();
-    await expect(page.getByText("Mirá dónde está y tocala")).toBeVisible({ timeout: 20_000 });
+    // With help: a wrong note may change the text at once, but not the neck.
+    await expect(page.getByRole("img", { name: "Al aire" })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("button", { name: "Listo" })).toBeVisible({ timeout: 110_000 });
     await expect(page.locator(".list")).toContainText(/Cuerdas al aire \d+\/\d+/);
     await expect(page.getByText("Racha: 1 día")).toBeVisible();
