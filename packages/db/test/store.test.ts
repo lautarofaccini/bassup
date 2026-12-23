@@ -30,7 +30,7 @@ function attempt(more: Partial<Payload<"attempt.recorded">> = {}, at = NOON): Ne
   return { ...event, occurredAt: at, tzOffsetMin: 0 };
 }
 const dump = () =>
-  ["profiles", "sessions", "attempts", "skills"].map((table) =>
+  ["profiles", "sessions", "attempts", "skills", "passed", "followed"].map((table) =>
     db.selectArrays(`SELECT * FROM ${table} ORDER BY 1, 2`),
   );
 
@@ -275,6 +275,46 @@ test("the overview adds up items and days", () => {
     { day: 20_001, asked: 1, right: 1, ms: 0 },
     { day: 20_000, asked: 2, right: 1, ms: 60_000 },
   ]);
+});
+
+test("an exercise is passed with eight of ten, and stays passed", () => {
+  const answer = (right: boolean, i: number) =>
+    store.append(attempt({ outcome: right ? "correct" : "timeout" }, NOON + i));
+  [false, false, false, ...Array(7).fill(true)].forEach(answer);
+  expect(store.journey(profile, 0).passed).toEqual([]);
+  answer(true, 10);
+  expect(store.journey(profile, 0).passed).toEqual([{ exerciseId: "random", at: NOON + 10 }]);
+  for (let i = 11; i < 30; i++) answer(false, i);
+  const before = dump();
+  store.rebuild();
+  expect(dump()).toEqual(before);
+  expect(store.journey(profile, 0).passed).toHaveLength(1);
+});
+
+test("practice without a microphone counts for the day and not for the skill", () => {
+  store.append(attempt({}, NOON));
+  const followed = createEvent("practice.followed", profile, null, {
+    exerciseId: "triads",
+    questions: 12,
+    ms: 60_000,
+  });
+  store.append({ ...followed, occurredAt: NOON + DAY, tzOffsetMin: 0 });
+  expect(store.journey(profile, NOON + 1)).toEqual({
+    passed: [],
+    practised: [{ exerciseId: "triads", answers: 12 }],
+    days: [20_001, 20_000],
+  });
+  expect(store.history(profile)).toContainEqual({
+    exerciseId: "triads",
+    asked: 0,
+    right: 0,
+    days: 0,
+    lastAt: NOON + DAY,
+  });
+  expect(store.history(profile, NOON + DAY)).toHaveLength(1);
+  const { items, days } = store.overview(profile);
+  expect(items).toHaveLength(1);
+  expect(days[0]).toEqual({ day: 20_001, asked: 0, right: 0, ms: 60_000 });
 });
 
 test("updates the database of the first version", async () => {

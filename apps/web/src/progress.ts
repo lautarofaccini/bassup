@@ -12,13 +12,14 @@ import {
   connectStore,
   createEvent,
   type EventType,
+  type Journey,
   newId,
   type Overview,
   type Payload,
   type Profile,
   type Status,
 } from "@bassup/db";
-import { createEffect, createSignal } from "solid-js";
+import { batch, createEffect, createSignal } from "solid-js";
 import type { Listening } from "./listen.ts";
 import {
   instrument,
@@ -32,9 +33,22 @@ import {
 const [status, setStatus] = createSignal<Status>("opening");
 const [history, setHistory] = createSignal<readonly ExerciseHistory[]>([]);
 
+/** Local midnight and what the player did before and after it. */
+export interface Training {
+  readonly since: number;
+  readonly before: readonly ExerciseHistory[];
+  readonly journey: Journey;
+}
+const midnight = () => new Date().setHours(0, 0, 0, 0);
+const [training, setTraining] = createSignal<Training>({
+  since: midnight(),
+  before: [],
+  journey: { passed: [], practised: [], days: [] },
+});
+
 const [profiles, setProfiles] = createSignal<readonly Profile[]>([]);
 
-export { history, profiles, status };
+export { history, profiles, status, training };
 
 const store = connectStore((now) => {
   setStatus(now);
@@ -50,9 +64,21 @@ const opened = store.profiles().then((all) => {
 });
 opened.catch(() => {}); // The status already tells.
 
-async function refresh() {
+export async function refresh() {
+  if (status() !== "ready") return;
   await opened;
-  setHistory(await store.history(settings.profileId));
+  const id = settings.profileId;
+  const since = midnight();
+  const [now, before, journey] = await Promise.all([
+    store.history(id),
+    store.history(id, since),
+    store.journey(id, since),
+  ]);
+  if (id !== settings.profileId) return;
+  batch(() => {
+    setHistory(now);
+    setTraining({ since, before, journey });
+  });
 }
 
 async function updateProfile(payload: Payload<"profile.updated">) {
@@ -120,6 +146,7 @@ export async function importProgress(file: Blob): Promise<number> {
 
 /** What earlier sessions left for this one. */
 export interface Past {
+  readonly passed: boolean;
   readonly skills: ReadonlyMap<string, Skill>;
   readonly lastStep: LastStep | null;
   /** Series with metronome, oldest first. */
@@ -128,15 +155,23 @@ export interface Past {
 
 /** Practice never waits for a database that is not there. */
 export async function loadPast(exercise: Exercise): Promise<Past> {
-  if (status() !== "ready") return { skills: new Map(), lastStep: null, runs: [] };
+  if (status() !== "ready") {
+    return { passed: false, skills: new Map(), lastStep: null, runs: [] };
+  }
   await opened;
   const id = settings.profileId;
-  const [skills, lastStep, tempos] = await Promise.all([
+  const [skills, lastStep, tempos, { passed }] = await Promise.all([
     store.skills(id),
     store.lastStep(id, exercise.id),
     store.tempos(id),
+    store.journey(id, 0),
   ]);
-  return { skills, lastStep, runs: tempos.filter((run) => run.exerciseId === exercise.id) };
+  return {
+    passed: passed.some(({ exerciseId }) => exerciseId === exercise.id),
+    skills,
+    lastStep,
+    runs: tempos.filter((run) => run.exerciseId === exercise.id),
+  };
 }
 
 type Attempt = Pick<Payload<"attempt.recorded">, "step" | "played" | "outcome" | "responseMs">;
@@ -147,25 +182,38 @@ export interface Session {
   end(): void;
 }
 
+async function record<T extends EventType>(type: T, session: string | null, payload: Payload<T>) {
+  // Created now, so it keeps its time even if it is saved later.
+  const event = createEvent(type, "", session, payload);
+  try {
+    await opened;
+    await store.append({ ...event, profileId: settings.profileId });
+  } catch (error) {
+    if (status() === "ready") setStatus("failed");
+    console.warn("Not saved:", error);
+  }
+}
+
+/** Practice that the app did not listen to. */
+export async function saveFollowed(exercise: Exercise, questions: number, ms: number) {
+  if (questions === 0) return;
+  await record("practice.followed", null, {
+    exerciseId: exercise.id,
+    questions,
+    ms: Math.round(ms),
+  });
+  await refresh();
+}
+
 /** Saves a practice as it goes: closing the app loses nothing. */
 export function startSession(exercise: Exercise, { input, noise, loudness }: Listening): Session {
   const id = newId();
   const tuned = tuning();
-  const { maxFret, accidentals, skippedStrings, skippedNotes } =
-    neckOptions() as Required<NeckOptions>;
+  const { maxFret, accidentals, skippedStrings, skippedNotes } = neckOptions(
+    exercise,
+  ) as Required<NeckOptions>;
 
-  async function save<T extends EventType>(type: T, payload: Payload<T>) {
-    // Created now, so it keeps its time even if it is saved later.
-    const make = (profileId: string) => ({ ...event, profileId });
-    const event = createEvent(type, "", id, payload);
-    try {
-      await opened;
-      await store.append(make(settings.profileId));
-    } catch (error) {
-      if (status() === "ready") setStatus("failed");
-      console.warn("Not saved:", error);
-    }
-  }
+  const save = <T extends EventType>(type: T, payload: Payload<T>) => record(type, id, payload);
 
   void save("session.started", {
     exerciseId: exercise.id,

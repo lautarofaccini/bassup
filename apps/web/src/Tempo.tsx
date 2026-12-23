@@ -21,6 +21,7 @@ import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { stepTitle } from "./names.ts";
 import { type Past, startSession } from "./progress.ts";
+import { createClock, type Limit, type Result } from "./questions.ts";
 import { instrument, neckOptions, settings, t, tuning } from "./settings.ts";
 
 const COUNT_IN = 4;
@@ -50,15 +51,20 @@ export function Tempo(props: {
   exercise: Exercise;
   listening: Listening;
   past: Past;
-  onFinish: (summary: TempoSummaryData) => void;
+  limit?: Limit | undefined;
+  onLimit?: (result: Result) => void;
+  onFinish: (summary: TempoSummaryData, result: Result) => void;
 }) {
   const { exercise, listening, past } = props;
   const { input } = listening;
   const tuned = tuning();
   const { bpm: firstBpm, notesPerBeat } = exercise.tempo ?? { bpm: 60, notesPerBeat: 1 };
-  const all = seriesOf(exerciseSteps(exercise, instrument(), tuned, neckOptions()));
+  const all = seriesOf(exerciseSteps(exercise, instrument(), tuned, neckOptions(exercise)));
   const session = startSession(exercise, listening);
   onCleanup(session.end);
+  const clock = createClock();
+  const answers: boolean[] = [];
+  const outcome = (): Result => ({ progress: new Map(), answers, ms: clock.tick() });
   const cues = createCues();
   onCleanup(cues.close);
   const gestures = settings.bassControl ? createGestures(tuned) : null;
@@ -89,6 +95,7 @@ export function Tempo(props: {
 
   function prepare() {
     halt();
+    clock.tick();
     setPhase("ready");
     setResult(null);
     stopWaiting = whenStill(listening, count);
@@ -149,13 +156,20 @@ export function Tempo(props: {
       offsetMs: Math.round(1000 * run.offset),
       clean: run.clean,
     });
+    answers.push(run.clean);
     setTotals(({ runs, clean }) => ({ runs: runs + 1, clean: clean + (run.clean ? 1 : 0) }));
     setLevel((now) => nextTempo(now, run.clean));
     setResult(run);
     setPhase("result");
     if (settings.sounds) deafUntil = input.now() + cues.play(run.clean ? "right" : "wrong");
     tries = run.clean ? 0 : tries + 1;
-    timer = setTimeout(tries === 0 || tries >= TRIES ? skip : prepare, RESULT);
+    timer = setTimeout(() => {
+      const { limit } = props;
+      const { ms } = outcome();
+      if (limit && (ms >= limit.ms || answers.length >= limit.answers)) props.onLimit?.(outcome());
+      else if (tries === 0 || tries >= TRIES) skip();
+      else prepare();
+    }, RESULT);
   }
 
   function skip() {
@@ -238,7 +252,10 @@ export function Tempo(props: {
           </button>
           <span>{t().streak(Math.max(0, level().streak), CLEAN_RUNS)}</span>
         </div>
-        <button type="button" onClick={() => props.onFinish({ bpm: level().bpm, ...totals() })}>
+        <button
+          type="button"
+          onClick={() => props.onFinish({ bpm: level().bpm, ...totals() }, outcome())}
+        >
           {t().stop}
         </button>
       </header>

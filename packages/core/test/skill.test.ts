@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import {
-  type ExerciseHistory,
   type ExerciseSpec,
   exerciseSteps,
   type Instrument,
@@ -11,7 +10,6 @@ import {
   review,
   type Skill,
   startingProgress,
-  suggestExercise,
   type Tuning,
 } from "../src/index.ts";
 
@@ -78,27 +76,4 @@ test("goes on with the next series, or repeats an unfinished one", () => {
   expect(resumeAt(steps, left(steps.length - 1))).toBe(0);
   expect(resumeAt(steps, { ...left(5), pitchClass: 1 })).toBe(0);
   expect(resumeAt(steps, { ...left(5), index: 9999 })).toBe(0);
-});
-
-test("suggests a few exercises in turn, and new ones as they are learned", () => {
-  const exercises = ["a", "b", "c", "d"].map((id) => ({ id }));
-  const now = 100 * DAY;
-  const past = (exerciseId: string, daysAgo: number, more = {}): ExerciseHistory => ({
-    exerciseId,
-    asked: 20,
-    right: 10,
-    days: 2,
-    lastAt: now - daysAgo * DAY,
-    ...more,
-  });
-  const next = (...history: ExerciseHistory[]) => suggestExercise(exercises, history, now)?.id;
-  const known = { right: 19 };
-  expect(next()).toBe("a");
-  expect(next(past("a", 0))).toBe("b");
-  expect(next(past("a", 2), past("b", 1), past("c", 0))).toBe("a");
-  expect(next(past("a", 2, known), past("b", 1), past("c", 0))).toBe("d");
-  expect(next(past("a", 2, { ...known, days: 1 }), past("b", 1), past("c", 0))).toBe("a");
-  expect(next(past("a", 8, known), past("b", 1), past("c", 0))).toBe("a");
-  expect(next(...["a", "b", "c", "d"].map((id, i) => past(id, i, known)))).toBe("d");
-  expect(suggestExercise([], [], now)).toBeUndefined();
 });

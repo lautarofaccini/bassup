@@ -1,5 +1,5 @@
 import { type AudioInput, CALIBRATION_NOTES } from "@bassup/audio";
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { Level } from "./Level.tsx";
 import { t } from "./settings.ts";
 
@@ -12,6 +12,8 @@ export function Calibration(props: {
   input: AudioInput;
   gate: number;
   onBack: () => void;
+  /** Goes on without listening, when it is possible. */
+  onFollow: (() => void) | undefined;
 }) {
   const [late, setLate] = createSignal(false);
   const done = () => props.heard >= CALIBRATION_NOTES;
@@ -32,6 +34,11 @@ export function Calibration(props: {
       <section class="prompt" aria-live="polite">
         <h1 class="small">{t().calibrate}</h1>
         <p class="feedback">{done() ? t().mute : late() ? t().notHeard : t().calibrateHint}</p>
+        <Show when={!done() && late() && props.onFollow}>
+          <button type="button" onClick={() => props.onFollow?.()}>
+            {t().withoutMicrophone}
+          </button>
+        </Show>
       </section>
       <footer>
         <Level input={props.input} gate={props.gate} />

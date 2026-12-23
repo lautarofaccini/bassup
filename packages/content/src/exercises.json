@@ -55,6 +55,26 @@
     "kind": "random"
   },
   {
+    "id": "random-low",
+    "module": "fretboard",
+    "name": {
+      "es": "Notas al azar hasta el traste 5",
+      "en": "Random notes up to fret 5"
+    },
+    "kind": "random",
+    "neck": { "maxFret": 5 }
+  },
+  {
+    "id": "random-sharps",
+    "module": "fretboard",
+    "name": {
+      "es": "Notas al azar con sostenidos",
+      "en": "Random notes with sharps"
+    },
+    "kind": "random",
+    "neck": { "accidentals": true }
+  },
+  {
     "id": "octaves",
     "module": "intervals",
     "name": {

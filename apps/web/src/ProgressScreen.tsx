@@ -75,7 +75,7 @@ function summary(all: Overview): string {
   const exercises = history().flatMap((past) => {
     const found = exerciseLibrary.find(({ id }) => id === past.exerciseId);
     const percent = Math.round((100 * past.right) / past.asked);
-    return found ? [`${found.name[settings.language]}: ${percent} %`] : [];
+    return found && past.asked > 0 ? [`${found.name[settings.language]}: ${percent} %`] : [];
   });
   const weak = weakest(all);
   return [

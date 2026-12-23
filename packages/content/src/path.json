@@ -1,0 +1,47 @@
+[
+  {
+    "id": "first-notes",
+    "name": { "es": "Primeras notas", "en": "First notes" },
+    "exercises": ["open-strings", "tempo-pulse", "random-low"]
+  },
+  {
+    "id": "whole-neck",
+    "name": { "es": "Hasta el traste 12", "en": "Up to fret 12" },
+    "exercises": ["one-note", "tempo-open-strings", "dots"]
+  },
+  {
+    "id": "octaves-fifths",
+    "name": { "es": "Octavas y quintas", "en": "Octaves and fifths" },
+    "exercises": ["octaves", "ear-fifths-octaves", "random", "fourths-fifths"]
+  },
+  {
+    "id": "triads",
+    "name": { "es": "Terceras y tríadas", "en": "Thirds and triads" },
+    "exercises": ["thirds", "same-pitch", "triads", "tempo-triads", "ear-thirds"]
+  },
+  {
+    "id": "pentatonics",
+    "name": { "es": "Pentatónicas", "en": "Pentatonics" },
+    "exercises": ["pentatonics", "ear-fourths-fifths", "chromatic", "tempo-pentatonic"]
+  },
+  {
+    "id": "major-scale",
+    "name": { "es": "La escala mayor", "en": "The major scale" },
+    "exercises": ["seconds", "major-scale", "random-sharps", "major-from-root", "tempo-major-scale"]
+  },
+  {
+    "id": "minor-scale",
+    "name": { "es": "La escala menor", "en": "The minor scale" },
+    "exercises": ["minor-scale", "ear-seconds-thirds", "sixths-sevenths"]
+  },
+  {
+    "id": "blues-sevenths",
+    "name": { "es": "Blues y séptimas", "en": "Blues and sevenths" },
+    "exercises": ["tritone", "blues", "seventh-chords"]
+  },
+  {
+    "id": "cycles",
+    "name": { "es": "Todas las tonalidades", "en": "Every key" },
+    "exercises": ["cycle-fourths", "ear-all", "cycle-fifths"]
+  }
+]

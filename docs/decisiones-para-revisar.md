@@ -1,18 +1,27 @@
 # Decisiones para revisar
 
-Tomadas sin consultar entre los PR 15 y 19. El detalle está en los ADR.
+Tomadas sin consultar desde el PR 15. El detalle está en los ADR.
 
-**La más importante:** la regla del proyecto es no avanzar de fase sin probar la anterior con el bajo. Se adelantaron partes de las fases 2 y 3 (repaso, progreso, tempo y oído) sin esa prueba. Lo que falta probar está en [pruebas/manos-libres.md](pruebas/manos-libres.md).
+## Práctica diaria
+
+| Decisión                                                           | Alternativa                         | ADR  |
+| ------------------------------------------------------------------ | ----------------------------------- | ---- |
+| Tres objetivos por día, elegidos por la app                        | Que el bajista los elija            | 0018 |
+| Sin micrófono suma a la racha y a los objetivos, y no abre etapas  | Que no sume nada                    | 0018 |
+| Un ejercicio se aprueba con 8 de 10, o 3 series limpias de 5       | Otros valores                       | 0018 |
+| Una etapa se completa aunque falte un ejercicio                    | Exigir todos                        | 0018 |
+| Un minuto alcanza para mantener la racha, y faltar un día la corta | Un mínimo mayor, o días de descanso | 0018 |
+| Sin puntos, vidas ni ranking                                       | Sumar puntos o logros               | 0018 |
+| El modo libre también cuenta para aprobar                          | Que sea aparte                      | 0018 |
 
 ## Progreso y perfiles
 
-| Decisión                                                                                         | Alternativa                       | ADR  |
-| ------------------------------------------------------------------------------------------------ | --------------------------------- | ---- |
-| El repaso usa seis cajas: 1, 2, 4, 8, 16 y 32 días                                               | FSRS, más preciso y con más datos | 0012 |
-| Un ejercicio está sabido con 85 % en los últimos 20 intentos, en 2 días distintos, y vale 7 días | Otros valores                     | 0012 |
-| El progreso pasa de un equipo a otro con un archivo                                              | Cuenta y nube                     | 0013 |
-| Borrar un perfil borra solo en ese equipo                                                        | Borrarlo en todos                 | 0013 |
-| La afinación y el bajo son ajustes del perfil                                                    | Varios bajos por perfil           | 0013 |
+| Decisión                                            | Alternativa                       | ADR  |
+| --------------------------------------------------- | --------------------------------- | ---- |
+| El repaso usa seis cajas: 1, 2, 4, 8, 16 y 32 días  | FSRS, más preciso y con más datos | 0012 |
+| El progreso pasa de un equipo a otro con un archivo | Cuenta y nube                     | 0013 |
+| Borrar un perfil borra solo en ese equipo           | Borrarlo en todos                 | 0013 |
+| La afinación y el bajo son ajustes del perfil       | Varios bajos por perfil           | 0013 |
 
 ## Afinador y práctica
 
@@ -47,5 +56,4 @@ Tomadas sin consultar entre los PR 15 y 19. El detalle está en los ADR.
 
 ## Sin hacer
 
-- La prueba de nivel que arma el plan inicial (SPEC, sección 3). La sugerencia **Para hoy** empieza por el primer ejercicio.
-- La cámara, que queda para la Fase 4.
+Está en la [hoja de ruta](hoja-de-ruta.md).

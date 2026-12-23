@@ -2,6 +2,8 @@
 
 App web para practicar bajo sin tocar la pantalla. La consigna completa está en `SPEC.md`; las decisiones, en `docs/adr/`. Si se contradicen, vale el ADR más nuevo.
 
+Antes de decidir qué construir o cómo tiene que sentirse, leer `docs/filosofia.md`: es lo que quiere el dueño del producto. Cada decisión suya se agrega ahí. Lo que falta está en `docs/hoja-de-ruta.md`.
+
 ## Comandos
 
 | Comando                           | Qué hace                                                                 |
@@ -30,7 +32,7 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - `fixtures`: grabaciones etiquetadas.
 - `packages/audio`: micrófono, AudioWorklet y nivel mínimo.
 - `packages/core`: lógica musical en TypeScript puro.
-- `packages/content`: afinaciones y ejercicios como JSON validado con Valibot.
+- `packages/content`: afinaciones, ejercicios y camino como JSON validado con Valibot.
 - `packages/db`: progreso en SQLite, dentro de un Worker (ADR 0012).
 - `docs/adr`: decisiones de arquitectura.
 
@@ -39,7 +41,7 @@ Se crea cuando empieza su tarea: `packages/vision` (Fase 4).
 ## Reglas
 
 - La arquitectura de `SPEC.md` sección 2 no se cambia sin números medidos y un ADR.
-- No se avanza de fase sin que el usuario pruebe la anterior con el bajo.
+- Lo que falta probar con el bajo se acumula en `docs/pruebas/`. No frena el desarrollo; lo que muestren esas pruebas tiene prioridad.
 - Instrumento, afinación, idioma, notación y plan son datos. Nunca van fijos en el código, tampoco los del caso piloto.
 - `packages/core` no usa DOM ni APIs del navegador.
 - El rango de detección sale del instrumento configurado.

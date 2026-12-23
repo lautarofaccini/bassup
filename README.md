@@ -1,6 +1,6 @@
 # Bassup
 
-Práctica de bajo eléctrico manos libres: escucha lo que tocás, lo verifica y avanza sola. En desarrollo (Fase 1).
+Práctica de bajo eléctrico manos libres: escucha lo que tocás, lo verifica y avanza sola. En desarrollo.
 
 ## Requisitos
 
@@ -24,4 +24,4 @@ pnpm dev
 
 Renovate propone las actualizaciones de dependencias. Usa `renovate.json` y necesita que se instale [su app](https://github.com/apps/renovate) en el repo.
 
-La consigna está en [SPEC.md](SPEC.md) y las decisiones en [docs/adr](docs/adr).
+La [filosofía](docs/filosofia.md) dice hacia dónde va y la [hoja de ruta](docs/hoja-de-ruta.md), qué falta. La consigna está en [SPEC.md](SPEC.md) y las decisiones en [docs/adr](docs/adr).

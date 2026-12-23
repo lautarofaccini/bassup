@@ -1,7 +1,6 @@
 import { isDesktop, nativeDevices } from "@bassup/audio";
-import { type Exercise, exerciseLibrary, MODULES, tuningLibrary } from "@bassup/content";
+import { tuningLibrary } from "@bassup/content";
 import {
-  hasSteps,
   isNatural,
   NOTATIONS,
   type Notation,
@@ -10,18 +9,14 @@ import {
   pitchClassName,
   pitchClassOf,
   stringNumber,
-  suggestExercise,
   writeName,
 } from "@bassup/core";
 import { createResource, For, type JSX, Show } from "solid-js";
 import { LANGUAGES, type Language } from "./i18n.ts";
-import { history, status } from "./progress.ts";
 import {
   A4,
   CUSTOM,
   FRETS,
-  instrument,
-  neckOptions,
   setCustomTuning,
   setSettings,
   settings,
@@ -29,7 +24,6 @@ import {
   tuning,
   ZONES,
 } from "./settings.ts";
-import { update, updateReady } from "./update.ts";
 
 export function Choice<T extends string | number>(props: {
   label: string;
@@ -58,7 +52,7 @@ export function Choice<T extends string | number>(props: {
   );
 }
 
-function Check(props: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+export function Check(props: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
     <label class="check">
       <input
@@ -176,19 +170,33 @@ async function inputDevices(): Promise<[string, string][]> {
     .map((d) => [d.deviceId, d.label]);
 }
 
-export function Setup(props: {
-  error: string | null;
-  onPractice: (exercise: Exercise) => void;
-  onTest: () => void;
-  onTune: () => void;
-  onProgress: () => void;
-}): JSX.Element {
-  const [devices] = createResource(inputDevices, { initialValue: [] });
+export function TuningChoice() {
   const tunings = () =>
     tuningLibrary.map(({ id, name, strings }) => {
       const notes = strings.map((note) => writeName(note.letter + note.accidental, "american"));
       return [id, `${name[settings.language]}: ${notes.join(" ")}`] as const;
     });
+  return (
+    <form onSubmit={(event) => event.preventDefault()}>
+      <Choice
+        label={t().tuning}
+        value={settings.tuningId}
+        options={[...tunings(), [CUSTOM, t().customTuning]]}
+        onChange={(id) =>
+          id === CUSTOM
+            ? setCustomTuning(tuning().strings)
+            : setSettings({ tuningId: id, skippedStrings: [] })
+        }
+      />
+      <Show when={settings.tuningId === CUSTOM}>
+        <CustomTuning />
+      </Show>
+    </form>
+  );
+}
+
+export function Setup(props: { onTest: () => void; onBack: () => void }): JSX.Element {
+  const [devices] = createResource(inputDevices, { initialValue: [] });
   const strings = () =>
     tuning()
       .strings.map(({ letter, accidental }, string) => {
@@ -200,89 +208,10 @@ export function Setup(props: {
     Array.from({ length: 12 }, (_, note) => note)
       .filter((note) => settings.accidentals || isNatural(note))
       .map((note) => [note, pitchClassName(note, settings.notation)] as const);
-  const ready = (exercise: Exercise) => hasSteps(exercise, instrument(), tuning(), neckOptions());
-  const suggested = () => suggestExercise(exerciseLibrary.filter(ready), history(), Date.now());
-  const recent = ({ id }: Exercise) => {
-    const past = history().find(({ exerciseId }) => exerciseId === id);
-    return past && Math.round((100 * past.right) / past.asked);
-  };
   return (
     <main class="setup">
-      <h1>Bassup</h1>
-      <p>{t().tagline}</p>
-      <Show when={props.error}>
-        <p class="error" role="alert">
-          {props.error}
-        </p>
-      </Show>
-      <Show when={updateReady()}>
-        <button type="button" onClick={update}>
-          {t().update}
-        </button>
-      </Show>
-      <Show when={status() === "busy"}>
-        <p class="error">{t().busy}</p>
-      </Show>
-      <Show when={status() === "failed"}>
-        <p class="error">{t().notSaved}</p>
-      </Show>
-      <Show when={suggested()}>
-        {(exercise) => (
-          <section class="suggested">
-            <h2>{t().suggested}</h2>
-            <button
-              type="button"
-              class="primary"
-              disabled={status() === "opening"}
-              onClick={() => props.onPractice(exercise())}
-            >
-              {status() === "opening" ? "\u00a0" : exercise().name[settings.language]}
-            </button>
-          </section>
-        )}
-      </Show>
-      <For each={MODULES}>
-        {(module) => (
-          <section class="module">
-            <h2>{t().modules[module]}</h2>
-            <For each={exerciseLibrary.filter((each) => each.module === module)}>
-              {(exercise) => (
-                <button
-                  type="button"
-                  disabled={!ready(exercise)}
-                  onClick={() => props.onPractice(exercise)}
-                >
-                  {exercise.name[settings.language]}
-                  <Show when={recent(exercise) !== undefined}>
-                    {" "}
-                    <small>{recent(exercise)} %</small>
-                  </Show>
-                </button>
-              )}
-            </For>
-          </section>
-        )}
-      </For>
-      <button type="button" onClick={() => props.onTune()}>
-        {t().tuner}
-      </button>
-      <button type="button" disabled={status() !== "ready"} onClick={() => props.onProgress()}>
-        {t().progress}
-      </button>
+      <h1>{t().settings}</h1>
       <form onSubmit={(event) => event.preventDefault()}>
-        <Choice
-          label={t().tuning}
-          value={settings.tuningId}
-          options={[...tunings(), [CUSTOM, t().customTuning]]}
-          onChange={(id) =>
-            id === CUSTOM
-              ? setCustomTuning(tuning().strings)
-              : setSettings({ tuningId: id, skippedStrings: [] })
-          }
-        />
-        <Show when={settings.tuningId === CUSTOM}>
-          <CustomTuning />
-        </Show>
         <Toggles
           label={t().strings}
           options={strings()}
@@ -314,55 +243,52 @@ export function Setup(props: {
             onChange={(id) => setSettings("deviceId", id)}
           />
         </Show>
-        <details>
-          <summary>{t().more}</summary>
-          <Check
-            label={t().sounds}
-            checked={settings.sounds}
-            onChange={(on) => setSettings("sounds", on)}
-          />
-          <Check
-            label={t().voice}
-            checked={settings.voice}
-            onChange={(on) => setSettings("voice", on)}
-          />
-          <Check
-            label={t().click}
-            checked={settings.click}
-            onChange={(on) => setSettings("click", on)}
-          />
-          <Check
-            label={t().bassControl}
-            checked={settings.bassControl}
-            onChange={(on) => setSettings("bassControl", on)}
-          />
-          <Show when={settings.bassControl}>
-            <small>{t().gestures}</small>
-          </Show>
-          <Choice
-            label={t().notation}
-            value={settings.notation}
-            options={NOTATIONS.map((each: Notation) => [each, t().notations[each]] as const)}
-            onChange={(notation) => setSettings("notation", notation)}
-          />
-          <Choice
-            label={t().a4}
-            value={settings.a4Hz}
-            options={A4.map((hz) => [hz, `${hz} Hz`] as const)}
-            onChange={(a4Hz) => setSettings("a4Hz", a4Hz)}
-          />
-          <Choice
-            label={t().frets}
-            value={settings.frets}
-            options={FRETS.map((frets) => [frets, String(frets)] as const)}
-            onChange={(frets) => setSettings("frets", frets)}
-          />
-          <Check
-            label={t().leftHanded}
-            checked={settings.leftHanded}
-            onChange={(on) => setSettings("leftHanded", on)}
-          />
-        </details>
+        <Check
+          label={t().sounds}
+          checked={settings.sounds}
+          onChange={(on) => setSettings("sounds", on)}
+        />
+        <Check
+          label={t().voice}
+          checked={settings.voice}
+          onChange={(on) => setSettings("voice", on)}
+        />
+        <Check
+          label={t().click}
+          checked={settings.click}
+          onChange={(on) => setSettings("click", on)}
+        />
+        <Check
+          label={t().bassControl}
+          checked={settings.bassControl}
+          onChange={(on) => setSettings("bassControl", on)}
+        />
+        <Show when={settings.bassControl}>
+          <small>{t().gestures}</small>
+        </Show>
+        <Choice
+          label={t().notation}
+          value={settings.notation}
+          options={NOTATIONS.map((each: Notation) => [each, t().notations[each]] as const)}
+          onChange={(notation) => setSettings("notation", notation)}
+        />
+        <Choice
+          label={t().a4}
+          value={settings.a4Hz}
+          options={A4.map((hz) => [hz, `${hz} Hz`] as const)}
+          onChange={(a4Hz) => setSettings("a4Hz", a4Hz)}
+        />
+        <Choice
+          label={t().frets}
+          value={settings.frets}
+          options={FRETS.map((frets) => [frets, String(frets)] as const)}
+          onChange={(frets) => setSettings("frets", frets)}
+        />
+        <Check
+          label={t().leftHanded}
+          checked={settings.leftHanded}
+          onChange={(on) => setSettings("leftHanded", on)}
+        />
         <Choice
           label={t().language}
           value={settings.language}
@@ -376,6 +302,9 @@ export function Setup(props: {
         </button>
         <small>{t().ampTestHint}</small>
       </div>
+      <button type="button" onClick={() => props.onBack()}>
+        {t().back}
+      </button>
     </main>
   );
 }
