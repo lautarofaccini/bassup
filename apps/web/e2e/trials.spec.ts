@@ -1,4 +1,6 @@
+import { writeFileSync } from "node:fs";
 import { chromium, expect, type Page, test } from "@playwright/test";
+import { drawNeck } from "../../../packages/vision/test/draw-neck.ts";
 import { CALIBRATION, writeBass } from "./bass.ts";
 
 /** Runs a trial with a recording as microphone, up to what `until` waits for. */
@@ -7,6 +9,7 @@ async function run(
   baseURL: string | undefined,
   name: string,
   until: (page: Page) => Promise<void>,
+  camera?: string,
 ) {
   const browser = await chromium.launch({
     args: [
@@ -14,6 +17,7 @@ async function run(
       "--use-fake-ui-for-media-stream",
       `--use-file-for-fake-audio-capture=${wav}`,
       "--autoplay-policy=no-user-gesture-required",
+      ...(camera ? [`--use-file-for-fake-video-capture=${camera}`] : []),
     ],
   });
   try {
@@ -46,6 +50,22 @@ async function run(
   } finally {
     await browser.close();
   }
+}
+
+/** A still picture of a neck, as a camera. */
+function writeNeck(path: string) {
+  const { width, height, data } = drawNeck(
+    {
+      nutLow: { x: 0.91, y: 0.455 },
+      nutHigh: { x: 0.927, y: 0.518 },
+      twelveLow: { x: 0.474, y: 0.735 },
+      twelveHigh: { x: 0.495, y: 0.83 },
+    },
+    4,
+  );
+  const frame = [Buffer.from("FRAME\n"), data, Buffer.alloc((width * height) / 2, 128)];
+  const header = Buffer.from(`YUV4MPEG2 W${width} H${height} F10:1 Ip A1:1 C420\n`);
+  writeFileSync(path, Buffer.concat([header, ...frame, ...frame]));
 }
 
 /** Any four corners: the fake camera has no neck. */
@@ -102,6 +122,7 @@ test("the camera trial marks the neck and reports what it saw", async ({ baseURL
   }));
   writeBass(wav, [...CALIBRATION, ...notes], 95);
   const { steps } = await run(wav, baseURL, "Cámara", async (page) => {
+    await page.getByRole("button", { name: "Marcar el mástil" }).click({ timeout: 60_000 });
     await expect(page.getByText("la cuerda más grave cruza la cejuela")).toBeVisible({
       timeout: 60_000,
     });
@@ -111,7 +132,12 @@ test("the camera trial marks the neck and reports what it saw", async ({ baseURL
     await expect(page.getByText("3 de 24")).toBeVisible({ timeout: 15_000 });
   });
   expect(steps).toHaveLength(1);
-  expect(steps[0]).toMatchObject({ step: "positions", shown: "2/24", heard: 2 });
+  expect(steps[0]).toMatchObject({
+    step: "positions",
+    shown: "2/24",
+    heard: 2,
+    neck: "marked",
+  });
   expect(steps[0].notes[0]).toMatchObject({ string: 0, fret: 1, finger: 1, heard: true });
   expect(steps[0].notes[0].frames).toBeGreaterThan(0);
 });
@@ -121,7 +147,8 @@ test("the camera is measured also when the bass is not heard", async ({ baseURL 
   const wav = info.outputPath("silent.wav");
   writeBass(wav, CALIBRATION, 100);
   const { steps } = await run(wav, baseURL, "Cámara", async (page) => {
-    await page.getByRole("button", { name: "Foto en 5 segundos" }).click({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Marcar el mástil" }).click({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Foto en 5 segundos" }).click();
     await expect(page.getByText("la cuerda más grave cruza la cejuela")).toBeVisible({
       timeout: 20_000,
     });
@@ -132,4 +159,23 @@ test("the camera is measured also when the bass is not heard", async ({ baseURL 
   expect(steps[0]).toMatchObject({ shown: "1/24", heard: 0, stringRight: "0/1" });
   expect(steps[0].notes[0]).toMatchObject({ string: 0, fret: 1, heard: false, seen: 0 });
   expect(steps[0].notes[0].frames).toBeGreaterThan(0);
+});
+
+test("the camera finds the neck by itself and starts", async ({ baseURL }, info) => {
+  test.setTimeout(120_000);
+  const wav = info.outputPath("silent.wav");
+  const neck = info.outputPath("neck.y4m");
+  writeBass(wav, CALIBRATION, 100);
+  writeNeck(neck);
+  const { steps } = await run(
+    wav,
+    baseURL,
+    "Cámara",
+    (page) => expect(page.getByText("2 de 24")).toBeVisible({ timeout: 90_000 }),
+    neck,
+  );
+  expect(steps[0]).toMatchObject({ shown: "1/24", neck: "found" });
+  const [nutLow, , , twelveHigh] = steps[0].notes[0].neck;
+  expect(nutLow[0]).toBeCloseTo(0.91, 1);
+  expect(twelveHigh[1]).toBeCloseTo(0.83, 1);
 });

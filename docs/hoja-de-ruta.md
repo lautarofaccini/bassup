@@ -33,7 +33,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 ## 4. Cámara
 
 - [x] Prueba de cámara en el **Modo testeo**.
-- [ ] Medir con webcam y celular cuánto acierta en cuerda, traste y dedo.
+- [x] Encontrar el mástil solo, por sus puntos, trastes y cuerdas.
+- [ ] Medir en vivo, con webcam y celular, cuánto acierta en cuerda, traste y dedo.
 - [ ] Ejercicios de técnica que comprueban el dedo.
 - [ ] Ejercicios con cuerda libre y revisión de la digitación.
 

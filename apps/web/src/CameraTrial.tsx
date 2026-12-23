@@ -13,6 +13,7 @@ import {
   openHands,
   type Point,
   type Tips,
+  watchNeck,
 } from "@bassup/vision";
 import modelUrl from "@bassup/vision/hand.task?url&no-inline";
 import loaderUrl from "@mediapipe/tasks-vision/vision_wasm_internal.js?url&no-inline";
@@ -25,7 +26,7 @@ import { instrument, setSettings, settings, t, tuning } from "./settings.ts";
 
 type CameraStep = Extract<TrialStep, { kind: "camera" }>;
 type Target = CameraStep["positions"][number];
-type Phase = "opening" | "framing" | "marking" | "checking" | "playing" | "failed";
+type Phase = "opening" | "looking" | "framing" | "marking" | "checking" | "playing" | "failed";
 
 /** The camera is measured also without sound: each place has its time. */
 const HOLD_MS = 6000;
@@ -33,6 +34,10 @@ const HOLD_MS = 6000;
 const LOOK_MS = 700;
 /** To get in playing position, without a note that takes the photo. */
 const PHOTO_SECONDS = 5;
+/** The neck stays in sight this long before the first note. */
+const STEADY_MS = 3000;
+/** A hand that goes by does not start the count again. */
+const LOST_MS = 1500;
 const VIDEO_BITS = 2_500_000;
 /** In the order that they are asked. */
 const MARKS = ["nutLow", "nutHigh", "twelveLow", "twelveHigh"] as const;
@@ -42,15 +47,13 @@ const round = (value: number, digits: number) => Number(value.toFixed(digits));
 const percentile = (values: readonly number[], at: number) =>
   round([...values].sort((a, b) => a - b)[Math.floor(values.length * at)] ?? 0, 1);
 
-/** The hand that is on the neck, if any. */
-function fretting(view: NeckView, hands: readonly Tips[]): Tips | null {
-  const isOnNeck = (tips: Tips) =>
-    tips.filter((tip) => {
-      const { fret, string } = view.spotOf(tip);
-      return fret > -2 && fret < 16 && string > -3 && string < tuning().strings.length + 2;
-    }).length;
-  const [first] = [...hands].sort((a, b) => isOnNeck(b) - isOnNeck(a));
-  return first && isOnNeck(first) > 1 ? first : null;
+/** Some other thing may look like a hand. */
+function isOnNeck(view: NeckView, tips: Tips): boolean {
+  const near = tips.filter((tip) => {
+    const { fret, string } = view.spotOf(tip);
+    return fret > -2 && fret < 16 && string > -3 && string < tuning().strings.length + 2;
+  });
+  return near.length > 1;
 }
 
 /** How much the camera gets right, with the places known beforehand. */
@@ -74,7 +77,8 @@ export function CameraTrial(props: {
   const [wrong, setWrong] = createSignal<number | null>(null);
   /** Seconds to the photo, or to the end of a place. */
   const [left, setLeft] = createSignal<number | null>(null);
-  const [seen, setSeen] = createSignal<readonly Tips[]>([]);
+  const [seen, setSeen] = createSignal<Tips | null>(null);
+  const [neck, setNeck] = createSignal<{ marks: NeckMarks; view: NeckView } | null>(null);
   const [size, setSize] = createSignal({ width: 16, height: 9 });
   const target = () => targets[index()] as Target;
 
@@ -84,20 +88,25 @@ export function CameraTrial(props: {
   let hands: Hands | undefined;
   let recorder: MediaRecorder | undefined;
   let videoFrom = 0;
-  let view: NeckView | null = null;
   let gone = false;
   let cancel = () => {};
+  let stopWatching = () => {};
+  /** Times that it looked for the neck. */
+  const neckCosts: number[] = [];
+  let necksFound = 0;
+  let isMarked = false;
   let startTimer = () => {};
   const chunks: Blob[] = [];
   const costs: number[] = [];
   const results: Record<string, unknown>[] = [];
   /** Frames since the last note, while it matters. */
-  let frames: Tips[][] | null = null;
+  let frames: (Tips | null)[] | null = null;
   let played = { from: 0, to: 0, frames: 0 };
 
   onCleanup(() => {
     gone = true;
     cancel();
+    stopWatching();
     if (recorder && recorder.state !== "inactive") recorder.stop();
     hands?.close();
     camera?.close();
@@ -105,6 +114,7 @@ export function CameraTrial(props: {
 
   async function open(deviceId: string) {
     cancel();
+    stopWatching();
     setPhase("opening");
     try {
       camera?.close();
@@ -116,10 +126,8 @@ export function CameraTrial(props: {
       await video.play();
       hands ??= await openHands({ loaderUrl, wasmUrl, modelUrl });
       if (gone) return hands.close();
-      // The first look compiles the model and takes long.
-      hands.find(video, performance.now());
       setSize({ width: video.videoWidth, height: video.videoHeight });
-      frame();
+      search();
     } catch (cause) {
       if (gone) return;
       console.error(cause);
@@ -128,9 +136,51 @@ export function CameraTrial(props: {
     }
   }
 
+  function setMarks(marks: NeckMarks) {
+    const view = createNeckView(marks, tuning().strings.length);
+    if (view) setNeck({ marks, view });
+    return view !== null;
+  }
+
+  /** Looks for the neck by itself, and starts when it has been in sight for a while. */
+  function search() {
+    setPhase("looking");
+    setNeck(null);
+    setLeft(null);
+    isMarked = false;
+    let since = 0;
+    let last = 0;
+    stopWatching = watchNeck(video, tuning().strings.length, instrument().frets, (marks, ms) => {
+      neckCosts.push(ms);
+      const now = performance.now();
+      if (marks && setMarks(marks)) {
+        necksFound++;
+        last = now;
+        since ||= now;
+      }
+    });
+    const timer = setInterval(() => {
+      if (!since) return;
+      const now = performance.now();
+      if (now - last > LOST_MS) {
+        since = 0;
+        setNeck(null);
+        return void setLeft(null);
+      }
+      const rest = STEADY_MS - (now - since);
+      if (rest <= 0) return play();
+      setLeft(Math.ceil(rest / 1000));
+    }, 100);
+    cancel = () => clearInterval(timer);
+  }
+
   /** In playing position, any note takes the photo. */
   function frame() {
+    cancel();
+    stopWatching();
     setPhase("framing");
+    setNeck(null);
+    isMarked = true;
     setPoints([]);
     setLeft(null);
     const stop = input.onNote(shoot);
@@ -170,8 +220,7 @@ export function CameraTrial(props: {
     if (all.length < MARKS.length) return;
     const [nutLow, nutHigh, twelveLow, twelveHigh] = all as [Point, Point, Point, Point];
     const marks: NeckMarks = { nutLow, nutHigh, twelveLow, twelveHigh };
-    view = createNeckView(marks, tuning().strings.length);
-    if (view) return void setPhase("checking");
+    if (setMarks(marks)) return void setPhase("checking");
     setBad(true);
     setPoints([]);
   }
@@ -196,6 +245,7 @@ export function CameraTrial(props: {
   }
 
   function play() {
+    cancel();
     record();
     setPhase("playing");
     played = { from: performance.now(), to: 0, frames: 0 };
@@ -207,13 +257,15 @@ export function CameraTrial(props: {
     };
   }
 
-  /** Looks for the hands in every frame that arrives. */
+  /** Looks for the hand in every frame that arrives. */
   function look() {
     let request = 0;
     const next = () => {
       request = video.requestVideoFrameCallback(() => {
         const from = performance.now();
-        const found = hands?.find(video, from) ?? [];
+        const at = neck();
+        const tips = at && hands?.find(video, at.marks, from);
+        const found = at && tips && isOnNeck(at.view, tips) ? tips : null;
         costs.push(performance.now() - from);
         played = { ...played, to: from, frames: played.frames + 1 };
         setSeen(found);
@@ -267,21 +319,23 @@ export function CameraTrial(props: {
     };
   }
 
-  function judge(expected: Target, midi: number, all: readonly Tips[][]) {
-    if (!view) return {};
-    const neck = view;
-    const tips = all.flatMap((found) => fretting(neck, found) ?? []);
-    const inFrames = Array.from({ length: tips.length / 4 }, (_, i) =>
-      tips.slice(4 * i, 4 * i + 4),
-    );
-    if (inFrames.length === 0) return { frames: all.length, seen: 0, found: null };
+  function judge(expected: Target, midi: number, all: readonly (Tips | null)[]) {
+    const at = neck();
+    if (!at) return {};
+    const { view, marks } = at;
+    const inFrames = all.filter((tips) => tips !== null);
+    const corners = MARKS.map((each) => [round(marks[each].x, 4), round(marks[each].y, 4)]);
+    if (inFrames.length === 0) {
+      return { frames: all.length, seen: 0, found: null, neck: corners };
+    }
     const middle = middleTips(inFrames);
     const places: Position[] = positionsOf(instrument(), tuning(), midi);
-    const touch = findTouch(neck, [middle], places);
-    const spot = neck.spotOf(middle[expected.finger - 1] as Point);
+    const touch = findTouch(view, [middle], places);
+    const spot = view.spotOf(middle[expected.finger - 1] as Point);
     return {
       frames: all.length,
       seen: inFrames.length,
+      neck: corners,
       found: touch && [touch.string, touch.fret, touch.finger],
       // Where the camera saw the finger that was asked for.
       spot: [round(spot.fret, 2), round(spot.string, 2)],
@@ -310,13 +364,16 @@ export function CameraTrial(props: {
       fps: round((1000 * played.frames) / Math.max(1, played.to - played.from), 1),
       lookMs: [percentile(costs, 0.5), percentile(costs, 0.95)],
       videoFrom: round(videoFrom, 2),
-      marks: points().map(({ x, y }) => [round(x, 4), round(y, 4)]),
+      neck: isMarked ? "marked" : "found",
+      neckSeen: `${necksFound}/${neckCosts.length}`,
+      neckMs: [percentile(neckCosts, 0.5), percentile(neckCosts, 0.95)],
       notes: results,
     };
   }
 
   async function finish(complete: boolean) {
     cancel();
+    stopWatching();
     cancel = () => {};
     const started = phase() === "playing";
     if (recorder && recorder.state !== "inactive") {
@@ -341,6 +398,7 @@ export function CameraTrial(props: {
   const x = (at: number) => at * size().width;
   const y = (at: number) => at * size().height;
   const line = (from: { fret: number; string: number }, to: { fret: number; string: number }) => {
+    const view = neck()?.view;
     if (!view) return null;
     const a = view.pointOf(from);
     const b = view.pointOf(to);
@@ -365,6 +423,12 @@ export function CameraTrial(props: {
           <h1 class="small">{error()}</h1>
           <button type="button" onClick={() => open(settings.cameraId)}>
             {t().again}
+          </button>
+        </Show>
+        <Show when={phase() === "looking"}>
+          <h1 class="small">{t().showNeck}</h1>
+          <button type="button" onClick={frame}>
+            {t().markNeck}
           </button>
         </Show>
         <Show when={phase() === "framing"}>
@@ -409,7 +473,7 @@ export function CameraTrial(props: {
             aria-hidden="true"
             onClick={mark}
           >
-            <Show when={phase() === "checking"}>
+            <Show when={neck()}>
               <For each={FRETS}>
                 {(fret) => line({ fret, string: 0 }, { fret, string: tuning().strings.length - 1 })}
               </For>
@@ -423,13 +487,13 @@ export function CameraTrial(props: {
               </For>
             </Show>
             <Show when={phase() === "playing"}>
-              <For each={seen().flat()}>
+              <For each={seen()}>
                 {(tip) => <circle cx={x(tip.x)} cy={y(tip.y)} r={size().width / 80} />}
               </For>
             </Show>
           </svg>
         </div>
-        <Show when={phase() === "framing" && cameras().length > 1}>
+        <Show when={(phase() === "looking" || phase() === "framing") && cameras().length > 1}>
           <label>
             {t().camera}
             <select onChange={(event) => open(event.currentTarget.value)}>

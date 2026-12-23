@@ -11,7 +11,12 @@ export interface NeckMarks {
   readonly nutHigh: Point;
   readonly twelveLow: Point;
   readonly twelveHigh: Point;
+  /** Width at the nut, against the one at fret 12. */
+  readonly taper?: number;
 }
+
+/** The usual one of a bass. */
+export const TAPER = 0.75;
 
 /** A place on the neck, also between frets and strings. */
 export interface NeckSpot {
@@ -34,7 +39,7 @@ export interface Touch extends Position {
 type Matrix = readonly number[];
 
 /** Solves a square system by elimination. Null when it has no single solution. */
-function solve(rows: number[][]): number[] | null {
+export function solve(rows: number[][]): number[] | null {
   const n = rows.length;
   for (let column = 0; column < n; column++) {
     let best = column;
@@ -75,7 +80,7 @@ function apply([a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0, i = 0]: 
 }
 
 /** Distance from the nut, where fret 12 is 1. */
-const along = (fret: number) => 2 * (1 - 2 ** (-fret / 12));
+export const along = (fret: number) => 2 * (1 - 2 ** (-fret / 12));
 /** Past the end of the strings there are no frets. */
 const fretAt = (distance: number) =>
   distance < 2 ? -12 * Math.log2(1 - distance / 2) : Number.POSITIVE_INFINITY;
@@ -94,7 +99,7 @@ export interface NeckView {
 
 /** Null when the marks do not make a neck. */
 export function createNeckView(marks: NeckMarks, strings: number): NeckView | null {
-  const { nutLow, nutHigh, twelveLow, twelveHigh } = marks;
+  const { nutLow, nutHigh, twelveLow, twelveHigh, taper = TAPER } = marks;
   const picture = [nutLow, twelveLow, twelveHigh, nutHigh];
   // Each corner turns to the same side. Otherwise they are out of order or in a line.
   const turns = picture.map((a, i) => {
@@ -103,12 +108,14 @@ export function createNeckView(marks: NeckMarks, strings: number): NeckView | nu
     return Math.sign((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x));
   });
   if (turns[0] === 0 || turns.some((turn) => turn !== turns[0])) return null;
-  const last = strings - 1;
+  const edge = (strings - 1) / 2;
+  // A neck is narrower at the nut. That is its shape, not how far it is.
+  const wideAt = (distance: number) => taper + (1 - taper) * distance;
   const neck = [
-    { x: 0, y: 0 },
-    { x: 1, y: 0 },
-    { x: 1, y: last },
-    { x: 0, y: last },
+    { x: 0, y: -edge * taper },
+    { x: 1, y: -edge },
+    { x: 1, y: edge },
+    { x: 0, y: edge * taper },
   ];
   const toNeck = perspective(picture, neck);
   const toPicture = perspective(neck, picture);
@@ -118,11 +125,14 @@ export function createNeckView(marks: NeckMarks, strings: number): NeckView | nu
     spotOf(point) {
       const { x, y, w } = apply(toNeck, point);
       // Behind the camera of this perspective: nowhere on the neck.
-      if (Math.sign(w) !== front) return { fret: Number.POSITIVE_INFINITY, string: y };
-      return { fret: fretAt(x), string: y };
+      if (Math.sign(w) !== front) return { fret: Number.POSITIVE_INFINITY, string: 0 };
+      return { fret: fretAt(x), string: y / wideAt(x) + edge };
     },
     pointOf({ fret, string }) {
-      const { x, y } = apply(toPicture, { x: along(fret), y: string });
+      const { x, y } = apply(toPicture, {
+        x: along(fret),
+        y: (string - edge) * wideAt(along(fret)),
+      });
       return { x, y };
     },
   };
