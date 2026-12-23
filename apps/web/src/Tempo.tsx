@@ -16,6 +16,7 @@ import {
 } from "@bassup/core";
 import { createSignal, onCleanup, Show } from "solid-js";
 import { createCues } from "./cues.ts";
+import { HelpButton } from "./Help.tsx";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
@@ -264,12 +265,15 @@ export function Tempo(props: {
           </button>
           <span>{t().streak(Math.max(0, level().streak), CLEAN_RUNS)}</span>
         </div>
-        <button
-          type="button"
-          onClick={() => props.onFinish({ bpm: level().bpm, ...totals() }, outcome())}
-        >
-          {t().stop}
-        </button>
+        <div class="toggles">
+          <HelpButton exercise={exercise} onOpen={pause} />
+          <button
+            type="button"
+            onClick={() => props.onFinish({ bpm: level().bpm, ...totals() }, outcome())}
+          >
+            {t().stop}
+          </button>
+        </div>
       </header>
       <section class="prompt" aria-live="off">
         <p class="string-name">{title()}</p>

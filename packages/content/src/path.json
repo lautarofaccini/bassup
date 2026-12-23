@@ -21,7 +21,15 @@
       "es": "Octavas y quintas",
       "en": "Octaves and fifths"
     },
-    "exercises": ["octaves", "ear-fifths-octaves", "finger-per-fret", "random", "fourths-fifths"]
+    "exercises": [
+      "octaves",
+      "ear-fifths-octaves",
+      "finger-per-fret",
+      "random",
+      "fourths-fifths",
+      "line-roots-fifths",
+      "line-octaves"
+    ]
   },
   {
     "id": "triads",
@@ -42,7 +50,8 @@
       "ear-fourths-fifths",
       "finger-orders",
       "chromatic",
-      "tempo-pentatonic"
+      "tempo-pentatonic",
+      "line-rock"
     ]
   },
   {
@@ -57,7 +66,9 @@
       "rhythm-syncopation",
       "random-sharps",
       "major-from-root",
-      "tempo-major-scale"
+      "tempo-major-scale",
+      "song-frere-jacques",
+      "song-ode-to-joy"
     ]
   },
   {
@@ -74,7 +85,7 @@
       "es": "Blues y séptimas",
       "en": "Blues and sevenths"
     },
-    "exercises": ["tritone", "blues", "rhythm-triplets", "seventh-chords"]
+    "exercises": ["tritone", "blues", "rhythm-triplets", "seventh-chords", "line-blues"]
   },
   {
     "id": "cycles",
@@ -82,6 +93,12 @@
       "es": "Todas las tonalidades",
       "en": "Every key"
     },
-    "exercises": ["cycle-fourths", "ear-all", "rhythm-sixteenths", "cycle-fifths"]
+    "exercises": [
+      "cycle-fourths",
+      "ear-all",
+      "rhythm-sixteenths",
+      "cycle-fifths",
+      "line-two-five-one"
+    ]
   }
 ]

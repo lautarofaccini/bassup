@@ -10,6 +10,7 @@ import {
 } from "@bassup/core";
 import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import { createCues, speak } from "./cues.ts";
+import { HelpButton } from "./Help.tsx";
 import { Neck } from "./Neck.tsx";
 import { headingOf, spokenStep, stepTitle } from "./names.ts";
 import { type Past, saveFollowed } from "./progress.ts";
@@ -61,6 +62,7 @@ function createLog({ exercise }: FollowProps) {
 }
 
 function Stage(props: {
+  exercise: Exercise;
   controls: JSX.Element;
   paused: boolean;
   onPause: () => void;
@@ -72,6 +74,12 @@ function Stage(props: {
       <header>
         <div class="toggles">{props.controls}</div>
         <div class="toggles">
+          <HelpButton
+            exercise={props.exercise}
+            onOpen={() => {
+              if (!props.paused) props.onPause();
+            }}
+          />
           <button type="button" onClick={() => props.onPause()}>
             {props.paused ? t().resume : t().pause}
           </button>
@@ -175,6 +183,7 @@ function FollowQuestions(props: FollowProps) {
   ask(step());
   return (
     <Stage
+      exercise={props.exercise}
       paused={paused()}
       onPause={toggle}
       onFinish={() => props.onFinish(log.result())}
@@ -278,6 +287,7 @@ function FollowTempo(props: FollowProps) {
   play();
   return (
     <Stage
+      exercise={props.exercise}
       paused={paused()}
       onPause={toggle}
       onFinish={() => props.onFinish(log.result())}

@@ -1,4 +1,4 @@
-import type { Exercise } from "@bassup/content";
+import type { Exercise, Lesson } from "@bassup/content";
 import {
   type Block,
   blockLength,
@@ -10,6 +10,7 @@ import {
 import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { speak } from "./cues.ts";
 import { Follow } from "./Follow.tsx";
+import { markSeen, newLesson, readingTime } from "./Help.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Practice } from "./Practice.tsx";
 import { exerciseOf, goalsOf, openedUnits, passedIds, readPath, type Unit, week } from "./plan.ts";
@@ -53,7 +54,7 @@ export function Session(props: {
 }) {
   const { plan, listening } = props;
   type Stage =
-    | { at: "intro"; exercise: Exercise | null }
+    | { at: "intro"; exercise: Exercise | null; lesson?: Lesson | undefined }
     | { at: "playing"; exercise: Exercise; past: Past; limit: Limit };
   const [stage, setStage] = createSignal<Stage>({ at: "intro", exercise: null });
   const { states } = readPath(passedIds(training()));
@@ -63,6 +64,7 @@ export function Session(props: {
   let ms = 0;
   let closed = false;
   let cancelIntro = () => {};
+  let goOn = () => {};
   onCleanup(() => {
     closed = true;
     cancelIntro();
@@ -105,12 +107,15 @@ export function Session(props: {
         : { ms: blockLength(plan.minutes, ms), answers: Number.POSITIVE_INFINITY };
     const exercise = limit.ms < SHORTEST_BLOCK ? undefined : choose();
     if (!exercise) return finish();
-    setStage({ at: "intro", exercise });
-    const [past] = await Promise.all([loadPast(exercise), intro(exercise)]);
+    // In a test it would give the answers away.
+    const lesson = plan.kind === "daily" ? newLesson(exercise) : undefined;
+    setStage({ at: "intro", exercise, lesson });
+    const [past] = await Promise.all([loadPast(exercise), intro(exercise, lesson)]);
+    if (lesson && !closed) markSeen(lesson);
     if (!closed) setStage({ at: "playing", exercise, past, limit });
   }
 
-  async function intro(exercise: Exercise) {
+  async function intro(exercise: Exercise, lesson: Lesson | undefined) {
     const cancels: (() => void)[] = [];
     cancelIntro = () => {
       for (const cancel of cancels) cancel();
@@ -122,8 +127,17 @@ export function Session(props: {
       });
     }
     await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, INTRO - (performance.now() - start));
+      const time = INTRO + (lesson ? readingTime(lesson) : 0);
+      const timer = setTimeout(resolve, time - (performance.now() - start));
       cancels.push(() => clearTimeout(timer));
+      goOn = resolve;
+      if (!lesson || !listening) return;
+      // Any note tells that it was read.
+      cancels.push(
+        listening.input.onNote(() => {
+          if (performance.now() - start > INTRO) resolve();
+        }),
+      );
     });
     // The last note of the exercise before must not answer this one.
     if (listening && !closed) {
@@ -138,6 +152,10 @@ export function Session(props: {
   const coming = () => {
     const now = stage();
     return now.at === "intro" ? now.exercise : null;
+  };
+  const lesson = () => {
+    const now = stage();
+    return now.at === "intro" ? now.lesson : undefined;
   };
   void next();
 
@@ -154,6 +172,16 @@ export function Session(props: {
           <section class="prompt" aria-live="polite">
             <p class="string-name">{done.length === 0 ? t().startWith : t().nextExercise}</p>
             <h1 class="small">{coming()?.name[settings.language] ?? "\u00a0"}</h1>
+            <Show when={lesson()}>
+              {(each) => (
+                <>
+                  <p class="lesson">{each().text[settings.language]}</p>
+                  <button type="button" onClick={() => goOn()}>
+                    {listening ? t().playToStart : t().start}
+                  </button>
+                </>
+              )}
+            </Show>
           </section>
         </main>
       }

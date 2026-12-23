@@ -4,7 +4,15 @@ import exercises from "./exercises.json" with { type: "json" };
 import { localized } from "./localized.ts";
 import patterns from "./patterns.json" with { type: "json" };
 
-export const MODULES = ["fretboard", "intervals", "scales", "ear", "tempo", "technique"] as const;
+export const MODULES = [
+  "fretboard",
+  "intervals",
+  "scales",
+  "ear",
+  "tempo",
+  "technique",
+  "lines",
+] as const;
 export type Module = (typeof MODULES)[number];
 
 const fret = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(24));
@@ -20,6 +28,15 @@ const pattern = v.strictObject({
     v.check((id) => id in patternNames, "Pattern without a name"),
   ),
   semitones: v.pipe(v.array(distance), v.minLength(1), ascending),
+});
+
+const lineBar = v.strictObject({
+  root: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(11)),
+  chord: v.nullable(v.picklist(["", "m", "7", "m7", "maj7"])),
+  notes: v.pipe(
+    v.array(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(16)))),
+    v.check((notes) => notes.some((note) => note !== null), "An empty bar"),
+  ),
 });
 
 const base = {
@@ -65,6 +82,11 @@ export const exerciseLibrarySchema = v.pipe(
       }),
       v.strictObject({
         ...base,
+        kind: v.literal("line"),
+        bars: v.pipe(v.array(lineBar), v.minLength(1)),
+      }),
+      v.strictObject({
+        ...base,
         kind: v.literal("fingers"),
         orders: v.pipe(v.array(v.pipe(v.array(finger), v.minLength(2))), v.minLength(1)),
         fret: v.pipe(fret, v.minValue(1)),
@@ -98,6 +120,15 @@ export const exerciseLibrarySchema = v.pipe(
           ),
       ),
     "A rhythm needs a tempo and whole bars",
+  ),
+  v.check(
+    (list) =>
+      list.every(
+        (each) =>
+          each.kind !== "line" ||
+          each.bars.every(({ notes }) => notes.length === 4 * (each.tempo?.notesPerBeat ?? 0)),
+      ),
+    "A line needs a tempo and whole bars",
   ),
   v.check((list) => new Set(list.map((e) => e.id)).size === list.length, "Duplicate exercise id"),
 );

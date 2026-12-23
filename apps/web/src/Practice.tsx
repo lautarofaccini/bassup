@@ -16,6 +16,7 @@ import {
 } from "@bassup/core";
 import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { type Cue, createCues, speak } from "./cues.ts";
+import { HelpButton } from "./Help.tsx";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
@@ -318,9 +319,12 @@ export function Practice(props: {
     <main class="stage" classList={{ [phase()]: true, mistake: mistake() !== null }}>
       <header>
         <span>{t().score(score().right, score().asked)}</span>
-        <button type="button" onClick={() => props.onFinish(result())}>
-          {t().stop}
-        </button>
+        <div class="toggles">
+          <HelpButton exercise={props.exercise} onOpen={pause} />
+          <button type="button" onClick={() => props.onFinish(result())}>
+            {t().stop}
+          </button>
+        </div>
       </header>
       <section class="prompt" aria-live="polite">
         <Show when={phase() !== "paused"} fallback={<h1>{t().paused}</h1>}>

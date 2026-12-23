@@ -19,7 +19,15 @@ export function stringName(string: number): string {
 export const noteName = (midi: number) => pitchClassName(pitchClassOf(midi), settings.notation);
 
 /** "Major scale from G", or the string to play on. */
-export function stepTitle({ string, pattern, root, prompt }: Step, solved = false): string {
+export function stepTitle(
+  { string, pattern, root, prompt, chord, slot }: Step,
+  solved = false,
+): string {
+  if (chord !== null && root !== null) {
+    // "A#7/Bb7 (La#7/Sib7)"
+    return pitchClassName(root, settings.notation).replace(/[A-Z][a-z]*#?/g, `$&${chord}`);
+  }
+  if (slot !== null && root !== null) return t().inKey(pitchClassName(root, settings.notation));
   if (prompt === "ear" && !solved && root !== null) {
     return t().fromRoot(pitchClassName(root, settings.notation));
   }

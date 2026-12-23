@@ -181,3 +181,14 @@ test("fingers cross every string, within the zone of the player", () => {
   expect(frets(series(shifts)[0])).toEqual(Array.from({ length: 12 }, (_, i) => `0/${i + 1}`));
   expect(series(shifts, 5)).toEqual([]);
 });
+
+test("a line follows the chords, in parts of four bars", () => {
+  const bar = (root: number, notes: (number | null)[]) => ({ root, chord: "7", notes });
+  const blues = [0, 0, 0, 0, 5, 5].map((root) => bar(root, [0, 4, 7, null]));
+  const [first = [], second = []] = series({ kind: "line", bars: blues });
+  expect(first.map(({ pitchClass }) => pitchClass).slice(0, 4)).toEqual([0, 4, 7, 0]);
+  expect(first.map(({ slot }) => slot).slice(0, 4)).toEqual([0, 1, 2, 4]);
+  expect(gridOf(first, 4)).toHaveLength(16);
+  expect(second.map(({ root }) => root)).toEqual([5, 5, 5, 5, 5, 5]);
+  expect(second[0]).toMatchObject({ pitchClass: 5, chord: "7", semitones: 0 });
+});
