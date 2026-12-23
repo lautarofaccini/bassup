@@ -79,8 +79,9 @@ describe.each([
         );
         const midi = midiAt(instrument, strings, { string, fret }) as number;
         const places = positionsOf(instrument, strings, midi);
-        const plucking = [away, away, away, away];
-        expect(findTouch(neck, [plucking, tips], places)).toMatchObject({ string, fret, finger });
+        const wrong = [away, away, away, away];
+        const found = findTouch(neck, [tips, wrong, tips], places);
+        expect(found).toMatchObject({ string, fret, finger, isSure: true });
       }
     }
   });
@@ -95,6 +96,13 @@ test("without a finger near, it is the open string or it does not know", () => {
   expect(findTouch(view(), [far], places)).toMatchObject({ string: 1, fret: 0, finger: null });
   expect(findTouch(view(), [far], places.slice(0, 1))).toBeNull();
   expect(findTouch(view(), [], places)).toBeNull();
+});
+
+test("two fingers on the same place leave a doubt", () => {
+  const at = (fret: number) => view().pointOf({ fret, string: 1 });
+  const places = [{ string: 1, fret: 5 }];
+  const tips = [at(3), at(4.6), at(4.65), at(8)];
+  expect(findTouch(view(), [tips], places)).toMatchObject({ finger: 2, isSure: false });
 });
 
 test("a frame with an error does not move the fingertips", () => {

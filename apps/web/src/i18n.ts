@@ -166,6 +166,8 @@ const es = {
   ampTestHint: "Comprueba si te detecta bien. Unos 2 minutos.",
   camera: "Cámara",
   openingCamera: "Preparando la cámara…",
+  showNeck: "Ponete a tocar, con la cejuela y el traste 12 a la vista",
+  markNeck: "Marcar el mástil en una foto",
   frameNeck:
     "Que se vean la cejuela y el traste 12. Ponete a tocar y pulsá una cuerda para la foto.",
   photoIn: (seconds: number) => `Foto en ${seconds} segundos`,
@@ -395,6 +397,8 @@ const en: typeof es = {
   ampTestHint: "Checks how well it hears you. About 2 minutes.",
   camera: "Camera",
   openingCamera: "Preparing the camera…",
+  showNeck: "Get in playing position, with the nut and fret 12 in sight",
+  markNeck: "Mark the neck in a photo",
   frameNeck: "Show the nut and fret 12. Get in playing position and pluck a string for the photo.",
   photoIn: (seconds) => `Photo in ${seconds} seconds`,
   marks: {
