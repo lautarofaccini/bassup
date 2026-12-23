@@ -376,11 +376,24 @@ input[type="text"] {
 }
 .series li {
   display: grid;
-  min-width: 3.4rem;
-  padding: 0.4rem 0.5rem;
+  min-width: var(--cell, 3.4rem);
+  padding: 0.4rem var(--side, 0.5rem);
   border-radius: 0.5rem;
   background: var(--surface);
   border: 2px solid transparent;
+}
+.series.aligned {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  width: min(100%, 34rem);
+  margin: 0 auto;
+  --cell: 0;
+  --side: 0;
+}
+.series .rest {
+  background: transparent;
+  border: 2px dashed var(--surface);
+  opacity: 0.6;
 }
 .series .active {
   background: var(--accent);

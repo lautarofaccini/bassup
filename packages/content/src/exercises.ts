@@ -4,11 +4,12 @@ import exercises from "./exercises.json" with { type: "json" };
 import { localized } from "./localized.ts";
 import patterns from "./patterns.json" with { type: "json" };
 
-export const MODULES = ["fretboard", "intervals", "scales", "ear", "tempo"] as const;
+export const MODULES = ["fretboard", "intervals", "scales", "ear", "tempo", "technique"] as const;
 export type Module = (typeof MODULES)[number];
 
 const fret = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(24));
 const distance = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(24));
+const finger = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(4));
 const ascending = v.check((list: number[]) => list.every((x, i) => x > (list[i - 1] ?? -1)));
 
 const patternNames = v.parse(v.record(v.string(), localized), patterns);
@@ -33,7 +34,7 @@ const base = {
   tempo: v.optional(
     v.strictObject({
       bpm: v.pipe(v.number(), v.integer(), v.minValue(40), v.maxValue(200)),
-      notesPerBeat: v.picklist([1, 2]),
+      notesPerBeat: v.picklist([1, 2, 3, 4]),
     }),
   ),
 };
@@ -58,6 +59,23 @@ export const exerciseLibrarySchema = v.pipe(
       }),
       v.strictObject({
         ...base,
+        kind: v.literal("rhythm"),
+        /** The pulse is measured from the notes: a figure has to start on it. */
+        figures: v.pipe(v.array(v.pipe(v.string(), v.regex(/^x[x-]*$/))), v.minLength(1)),
+      }),
+      v.strictObject({
+        ...base,
+        kind: v.literal("fingers"),
+        orders: v.pipe(v.array(v.pipe(v.array(finger), v.minLength(2))), v.minLength(1)),
+        fret: v.pipe(fret, v.minValue(1)),
+      }),
+      v.strictObject({
+        ...base,
+        kind: v.literal("shifts"),
+        frets: v.pipe(v.array(v.pipe(fret, v.minValue(1))), v.minLength(2), ascending),
+      }),
+      v.strictObject({
+        ...base,
         kind: v.literal("ear"),
         patterns: v.pipe(v.array(pattern), v.minLength(1)),
       }),
@@ -70,6 +88,17 @@ export const exerciseLibrarySchema = v.pipe(
       }),
     ]),
   ),
+  v.check(
+    (list) =>
+      list.every(
+        (each) =>
+          each.kind !== "rhythm" ||
+          each.figures.every(
+            (figure) => figure.length % (4 * (each.tempo?.notesPerBeat ?? 0)) === 0,
+          ),
+      ),
+    "A rhythm needs a tempo and whole bars",
+  ),
   v.check((list) => new Set(list.map((e) => e.id)).size === list.length, "Duplicate exercise id"),
 );
 
@@ -80,7 +109,7 @@ export interface ExerciseInfo {
   readonly neck?:
     | { readonly maxFret?: number | undefined; readonly accidentals?: boolean | undefined }
     | undefined;
-  readonly tempo?: { readonly bpm: number; readonly notesPerBeat: 1 | 2 } | undefined;
+  readonly tempo?: { readonly bpm: number; readonly notesPerBeat: 1 | 2 | 3 | 4 } | undefined;
 }
 export type Exercise = ExerciseInfo & ExerciseSpec;
 

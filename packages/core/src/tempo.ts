@@ -147,3 +147,15 @@ export function seriesOf(steps: readonly Step[]): Step[][] {
   }
   return all;
 }
+
+/** Every place of a series, with the number of its note or null for a rest. */
+export function gridOf(series: readonly Step[], slotsPerBar: number): (number | null)[] {
+  const slots = series.map(({ slot }, i) => slot ?? i);
+  const used = (slots.at(-1) ?? -1) + 1;
+  const hasRests = series.some(({ slot }) => slot !== null);
+  const length = hasRests ? Math.ceil(used / slotsPerBar) * slotsPerBar : used;
+  return Array.from({ length }, (_, slot) => {
+    const note = slots.indexOf(slot);
+    return note < 0 ? null : note;
+  });
+}

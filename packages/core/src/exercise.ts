@@ -21,6 +21,18 @@ export type ExerciseSpec =
   | { readonly kind: "cycle"; readonly semitones: number }
   /** One note many times, to keep the pulse. */
   | { readonly kind: "pulse"; readonly notes: number }
+  /** One note with rests. Each figure has whole bars, like "x-x-xxx-". */
+  | { readonly kind: "rhythm"; readonly figures: readonly string[] }
+  /** One finger for each fret, crossing the strings from the lowest. */
+  | {
+      readonly kind: "fingers";
+      /** Fingers in the order they play: 1 is the index. */
+      readonly orders: readonly (readonly number[])[];
+      /** Where the index goes. */
+      readonly fret: number;
+    }
+  /** The four fingers in order, moving the hand along each string. */
+  | { readonly kind: "shifts"; readonly frets: readonly number[] }
   /** The root is named and the rest only heard. */
   | { readonly kind: "ear"; readonly patterns: readonly Pattern[] }
   /** Scales, chords and intervals from a root that changes. */
@@ -57,6 +69,10 @@ export interface Step {
   readonly at: readonly Position[];
   /** The rest of the shape. */
   readonly around: readonly Position[];
+  /** Place in the figure, counting the rests. Null when there are none. */
+  readonly slot: number | null;
+  /** Finger that presses the string: 1 is the index. */
+  readonly finger: number | null;
   readonly first: boolean;
   /** After the last one the strings have to be muted; before it, they do not. */
   readonly last: boolean;
@@ -80,6 +96,8 @@ const step = (draft: Draft): Step => ({
   prompt: "note",
   at: [],
   around: [],
+  slot: null,
+  finger: null,
   first: true,
   last: true,
   ...draft,
@@ -97,6 +115,8 @@ const run = (drafts: readonly Draft[]): Step[] =>
 const EAR_REPEATS = 3;
 /** Laps around the roots before an ear exercise starts over. */
 const EAR_LAPS = 6;
+
+const FINGERS = 4;
 
 /** Looks random and is always the same, so an exercise can be continued. */
 function scramble(seed: number): number {
@@ -126,6 +146,15 @@ export function exerciseSteps(
     const midi = midiAt(instrument, tuning, { string, fret });
     if (midi === null || !wanted(pitchClassOf(midi))) return [];
     return [{ pitchClass: pitchClassOf(midi), string, midi, at: [{ string, fret }] }];
+  };
+
+  /** The hand learns here, not the ear: the notes the player skips are played too. */
+  const press = (string: number, index: number, finger: number): Draft[] => {
+    const at = { string, fret: index + finger - 1 };
+    const midi = midiAt(instrument, tuning, at);
+    return midi === null
+      ? []
+      : [{ pitchClass: pitchClassOf(midi), string, midi, finger, at: [at] }];
   };
 
   const roots = FOURTHS.filter((root) => wanted(root) && (accidentals || isNatural(root)));
@@ -199,6 +228,32 @@ export function exerciseSteps(
         const at = fret === undefined ? [] : place(string, fret);
         return run(at.flatMap((note) => Array.from({ length: spec.notes }, () => note)));
       });
+    case "rhythm":
+      return roots.flatMap((pitchClass) => {
+        const [string] = strings;
+        if (string === undefined) return [];
+        const [fret] = fretsFor(instrument, tuning, { string, pitchClass }, maxFret);
+        const [note] = fret === undefined ? [] : place(string, fret);
+        if (!note) return [];
+        return spec.figures.flatMap((figure) =>
+          run([...figure].flatMap((mark, slot) => (mark === "x" ? [{ ...note, slot }] : []))),
+        );
+      });
+    case "fingers": {
+      const index = Math.min(spec.fret, maxFret - FINGERS + 1);
+      if (index < 1) return [];
+      return spec.orders.flatMap((order) =>
+        run(strings.flatMap((string) => order.flatMap((finger) => press(string, index, finger)))),
+      );
+    }
+    case "shifts": {
+      const frets = spec.frets.filter((fret) => fret + FINGERS - 1 <= maxFret);
+      if (frets.length < 2) return [];
+      const order = Array.from({ length: FINGERS }, (_, i) => i + 1);
+      return strings.flatMap((string) =>
+        run(frets.flatMap((index) => order.flatMap((finger) => press(string, index, finger)))),
+      );
+    }
     case "ear": {
       const order: Pattern[] = [];
       return Array.from({ length: EAR_LAPS * roots.length }, (_, i) => i).flatMap((i) => {

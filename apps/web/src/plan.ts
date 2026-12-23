@@ -31,7 +31,12 @@ export function recentScore({ id }: Exercise): number | undefined {
 /** Everything about the path that depends on what the player did. */
 export function readPath(passed: ReadonlySet<string>) {
   const playable = new Set(exerciseLibrary.filter(isPlayable).map(({ id }) => id));
-  const states = unitStates(learningPath, passed, (id) => playable.has(id));
+  const states = unitStates(
+    learningPath,
+    passed,
+    (id) => playable.has(id),
+    (id) => exerciseOf(id)?.tempo !== undefined,
+  );
   const last = states.findLastIndex((state) => state !== "locked");
   const candidates = (past: readonly ExerciseHistory[]): Candidate[] =>
     learningPath.flatMap(({ exercises }, unit) =>

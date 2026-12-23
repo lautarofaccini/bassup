@@ -5,16 +5,16 @@ import {
   createGestures,
   exerciseSteps,
   FASTEST_BPM,
+  gridOf,
   hzToMidi,
   judgeTempo,
   nextTempo,
-  pitchClassName,
   SLOWEST_BPM,
   seriesOf,
   type TempoResult,
   tempoAfter,
 } from "@bassup/core";
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
 import { createCues } from "./cues.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
@@ -22,6 +22,7 @@ import { Neck } from "./Neck.tsx";
 import { stepTitle } from "./names.ts";
 import { type Past, startSession } from "./progress.ts";
 import { createClock, type Limit, type Result } from "./questions.ts";
+import { Series, seriesHeading, seriesHint } from "./Series.tsx";
 import { instrument, neckOptions, settings, t, tuning } from "./settings.ts";
 
 const COUNT_IN = 4;
@@ -72,8 +73,9 @@ export function Tempo(props: {
   const [level, setLevel] = createSignal(tempoAfter(firstBpm, past.runs));
   const [index, setIndex] = createSignal(past.runs.length % Math.max(1, all.length));
   const series = () => all[index()] ?? [];
+  const grid = () => gridOf(series(), 4 * notesPerBeat);
   const [phase, setPhase] = createSignal<Phase>("ready");
-  /** Beat of the count or note of the series that is on now. */
+  /** Beat of the count or place of the series that is on now. */
   const [current, setCurrent] = createSignal(0);
   const [result, setResult] = createSignal<TempoResult | null>(null);
   const [totals, setTotals] = createSignal({ runs: 0, clean: 0 });
@@ -109,8 +111,12 @@ export function Tempo(props: {
     const spacing = beat / notesPerBeat;
     const start = input.now() + LEAD;
     const first = start + COUNT_IN * beat;
-    const asked = steps.map(({ pitchClass }, i) => ({ at: first + i * spacing, pitchClass }));
-    const end = first + (steps.length - 1) * spacing;
+    const asked = steps.map(({ pitchClass, slot }, i) => ({
+      at: first + (slot ?? i) * spacing,
+      pitchClass,
+    }));
+    const end = asked.at(-1)?.at ?? first;
+    const places = grid().length;
     const before = input.report();
     played = [];
     for (let i = 0; i < COUNT_IN; i++) {
@@ -127,7 +133,7 @@ export function Tempo(props: {
       if (now < first) setCurrent(Math.floor((now - start) / beat));
       else {
         setPhase("run");
-        setCurrent(Math.min(steps.length - 1, Math.floor((now - first) / spacing)));
+        setCurrent(Math.min(places - 1, Math.floor((now - first) / spacing)));
       }
       if (now < end + LAST_NOTE) frame = requestAnimationFrame(follow);
       else finish();
@@ -210,27 +216,30 @@ export function Tempo(props: {
   onCleanup(halt);
   prepare();
 
-  const now = () => (phase() === "run" ? current() : 0);
+  /** The note that is on, or the one before a rest. */
+  const now = () => {
+    if (phase() !== "run") return 0;
+    return (
+      grid()
+        .slice(0, current() + 1)
+        .findLast((note) => note !== null) ?? 0
+    );
+  };
   const title = () => {
     const step = series()[now()];
     return step ? stepTitle(step) : "";
-  };
-  const mark = (i: number) => {
-    const note = result()?.notes[i];
-    if (!note) return { active: phase() === "run" && i === current() };
-    return { good: note.right, bad: !note.right };
   };
   const heading = () => {
     if (phase() === "paused") return t().paused;
     if (phase() === "count" && current() >= 0) return String(current() + 1);
     const run = result();
     if (run) return run.clean ? t().clean : t().notesRight(run.right, run.notes.length);
-    return pitchClassName(series()[now()]?.pitchClass ?? 0, settings.notation);
+    return seriesHeading(series()[now()]);
   };
   const feedback = () => {
     if (phase() === "paused") return t().pausedHint;
     const run = result();
-    if (!run) return "\u00a0";
+    if (!run) return seriesHint(series());
     const parts = [];
     if (run.right > 1) parts.push(t().spread(run.spreadMs));
     if (run.right > 2 && run.driftMs > DRIFT) parts.push(t().drags);
@@ -263,21 +272,13 @@ export function Tempo(props: {
         <p class="string-name">{title()}</p>
         <h1>{heading()}</h1>
         <p class="feedback">{feedback()}</p>
-        <ol class="series">
-          <For each={series()}>
-            {({ pitchClass }, i) => (
-              <li classList={mark(i())}>
-                {pitchClassName(pitchClass, settings.notation)}
-                <Show when={result()?.notes[i()]}>
-                  {(note) => {
-                    const late = () => note().lateMs;
-                    return <small>{late() === null ? "–" : t().late(late() ?? 0)}</small>;
-                  }}
-                </Show>
-              </li>
-            )}
-          </For>
-        </ol>
+        <Series
+          steps={series()}
+          grid={grid()}
+          notesPerBeat={notesPerBeat}
+          active={phase() === "run" ? current() : null}
+          result={result()}
+        />
         <Neck at={series()[now()]?.at ?? []} around={series()[0]?.around ?? []} />
       </section>
       <footer>

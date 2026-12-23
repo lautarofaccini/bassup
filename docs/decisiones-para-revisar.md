@@ -45,6 +45,8 @@ Tomadas sin consultar desde el PR 15. El detalle está en los ADR.
 | Tres series limpias suben 5 bpm; tres falladas bajan 5                    | Otros valores                      | 0016       |
 | La devolución diferida existe solo en Tempo                               | Ofrecerla en todos los ejercicios  | 0007, 0016 |
 | De oído, la app da la tónica y hay que tocar la segunda nota en su octava | Aceptar cualquier octava           | 0016       |
+| Una nota durante un silencio cuenta como nota de más                      | Avisar sin contarla                | 0020       |
+| La técnica comprueba nota y momento, no el dedo                           | Esperar a la cámara                | 0020       |
 
 ## Publicación
 

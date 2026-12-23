@@ -173,7 +173,7 @@ function Tempos() {
     });
   return (
     <Show when={reached().length > 0}>
-      <h2>{t().modules.tempo}</h2>
+      <h2>{t().tempos}</h2>
       <For each={reached()}>{(text) => <p>{text}</p>}</For>
     </Show>
   );

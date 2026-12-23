@@ -35,3 +35,13 @@ Usarla tres días seguidos. Anotar si los objetivos cambian de un día a otro y 
 3. Hacer lo mismo subiéndolo.
 
 Anotar si la segunda sesión empezó sin pedir las tres notas, cuánto tardó en oírte después de cada cambio y si marcó errores que no eran tuyos.
+
+## 7. Ritmo y técnica
+
+Están en **Modo libre**.
+
+1. Tocar tres series de **Negras y silencios** apagando la cuerda en los silencios, y otras tres dejándola sonar.
+2. Tocar tres series de **Síncopas**.
+3. Tocar tres series de **Un dedo por traste** y tres de **Cambios de posición**.
+
+Anotar cuántas notas de más marcó en cada caso, si alguna serie bien tocada no salió limpia y si 60 bpm resultó lento o rápido para empezar.
