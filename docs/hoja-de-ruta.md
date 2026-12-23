@@ -27,7 +27,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [ ] Bajar escalas e intervalos, y grados sueltos en una cuerda pedida.
 - [ ] Líneas de bajo sobre una progresión y temas cortos.
 - [ ] Elegir metas propias: por ejemplo, aprender una afinación.
-- [ ] Una explicación breve de cada concepto, la primera vez y a pedido.
+- [x] Una explicación breve de cada concepto, la primera vez y a pedido con el botón **?**.
 
 ## 4. Cámara
 

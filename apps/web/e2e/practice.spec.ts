@@ -36,6 +36,9 @@ async function open(wav: string, baseURL: string | undefined, run: (page: Page) 
 async function practise(page: Page, name: string) {
   await page.getByRole("button", { name: "Modo libre" }).click();
   await page.getByRole("button", { name, exact: true }).click();
+  // The first time, its concept is explained.
+  const start = page.getByRole("button", { name: "Empezar" });
+  if (await start.isVisible()) await start.click();
 }
 
 /** Every text shown from now on, even if it lasts less than a check. */

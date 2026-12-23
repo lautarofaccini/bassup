@@ -58,6 +58,8 @@ const schema = v.object({
   minutes: v.fallback(v.nullable(v.picklist(MINUTES)), 5),
   /** Seconds for each question when the app does not listen. */
   pace: v.fallback(v.picklist(PACES), 5),
+  /** Lessons already read. */
+  seen: v.fallback(v.array(v.string()), []),
   notation: v.fallback(v.picklist(NOTATIONS), "both"),
   language: v.fallback(v.picklist(languages), defaultLanguage),
 });

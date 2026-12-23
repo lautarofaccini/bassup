@@ -1,6 +1,7 @@
 import type { Exercise } from "@bassup/content";
 import { exerciseLibrary, learningPath, MODULES } from "@bassup/content";
 import { For, onMount, Show } from "solid-js";
+import { HelpButton } from "./Help.tsx";
 import {
   exerciseOf,
   goalsOf,
@@ -177,17 +178,20 @@ export function Free(props: { onPractice: (exercise: Exercise) => void; onBack: 
             <h2>{t().modules[module]}</h2>
             <For each={exerciseLibrary.filter((each) => each.module === module)}>
               {(exercise) => (
-                <button
-                  type="button"
-                  disabled={status() === "opening" || !isPlayable(exercise)}
-                  onClick={() => props.onPractice(exercise)}
-                >
-                  {exercise.name[settings.language]}
-                  <Show when={recentScore(exercise) !== undefined}>
-                    {" "}
-                    <small>{recentScore(exercise)} %</small>
-                  </Show>
-                </button>
+                <div class="choice">
+                  <button
+                    type="button"
+                    disabled={status() === "opening" || !isPlayable(exercise)}
+                    onClick={() => props.onPractice(exercise)}
+                  >
+                    {exercise.name[settings.language]}
+                    <Show when={recentScore(exercise) !== undefined}>
+                      {" "}
+                      <small>{recentScore(exercise)} %</small>
+                    </Show>
+                  </button>
+                  <HelpButton exercise={exercise} />
+                </div>
               )}
             </For>
           </section>

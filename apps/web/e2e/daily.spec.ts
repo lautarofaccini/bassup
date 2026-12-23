@@ -66,6 +66,8 @@ test("a day without a microphone counts for the streak and opens nothing", async
   await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page.getByText("Empezamos con")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Cuerdas al aire" })).toBeVisible();
+  await expect(page.getByText("se toca sin pisar ningún traste")).toBeVisible();
+  await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page.getByText("Mirá dónde está y tocala")).toBeVisible({ timeout: 10_000 });
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Menos tiempo" }).click();
   await expect(page.getByText("Buscala y tocala")).toBeVisible({ timeout: 40_000 });
@@ -90,12 +92,24 @@ test("follows a series with metronome without a microphone", async ({ browser, b
   const page = await visit(browser, baseURL);
   await page.getByLabel("Practicar sin micrófono").check();
   await page.getByRole("button", { name: "Modo libre" }).click();
-  await page.getByRole("button", { name: "Pulso en una nota" }).click();
+  const help = page.getByRole("button", { name: "Ayuda: Pulso en una nota" });
+  await help.click();
+  await expect(page.getByRole("dialog", { name: "El pulso" })).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await page.getByRole("button", { name: "Pulso en una nota", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "El pulso" })).toBeVisible();
+  await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page.getByText("60 bpm")).toBeVisible();
   await expect(page.getByRole("heading", { name: "4", exact: true })).toBeVisible();
   await expect(page.locator(".series .active")).toHaveCount(1);
+  await help.click();
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await expect(page.getByRole("button", { name: "Seguir" })).toBeVisible();
   await page.getByRole("button", { name: "Terminar" }).click();
   await expect(page.getByRole("heading", { name: "Modo libre" })).toBeVisible();
+  // It is only explained once.
+  await page.getByRole("button", { name: "Pulso en una nota", exact: true }).click();
+  await expect(page.getByText("60 bpm")).toBeVisible();
   await page.close();
 });
 
@@ -126,6 +140,7 @@ test("offers to go on when the microphone fails", async ({ browser, baseURL }) =
   await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page.getByText("No encontré ningún micrófono.")).toBeVisible();
   await page.getByRole("button", { name: "Practicar sin micrófono" }).click();
+  await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page.getByText("Sin micrófono: suma a tu racha")).toBeVisible({ timeout: 10_000 });
   await page.close();
 });

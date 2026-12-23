@@ -1,9 +1,10 @@
 import type { AudioInput } from "@bassup/audio";
-import type { Exercise, Trial } from "@bassup/content";
+import type { Exercise, Lesson, Trial } from "@bassup/content";
 import { createSignal, Match, onCleanup, Switch } from "solid-js";
 import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.tsx";
 import { Calibration } from "./Calibration.tsx";
 import { Follow } from "./Follow.tsx";
+import { LessonScreen, newLesson } from "./Help.tsx";
 import { Free, Home, Path } from "./Home.tsx";
 import { keepAwake, type Listening, openTuner, startListening } from "./listen.ts";
 import { Practice, Summary } from "./Practice.tsx";
@@ -35,6 +36,7 @@ type Screen =
   | { at: "trial"; trial: Trial; listening: Listening }
   | { at: "trialSummary"; report: TrialReport }
   | { at: "playing"; heard: number; input: AudioInput; gate: number; request: Request }
+  | { at: "lesson"; lesson: Lesson; request: Request }
   | { at: "follow"; exercise: Exercise; past: Past }
   | { at: "session"; plan: SessionPlan; listening: Listening | null }
   | { at: "sessionSummary"; summary: SessionSummaryData }
@@ -150,7 +152,9 @@ export function App() {
   };
   function practice(request: Request) {
     keepProgress();
-    void start(request);
+    const lesson = request.kind === "free" ? newLesson(request.exercise) : undefined;
+    if (lesson) show({ at: "lesson", lesson, request });
+    else void start(request);
   }
   const daily = (): Request => ({
     kind: "session",
@@ -189,6 +193,15 @@ export function App() {
           onPractice={(exercise) => practice({ kind: "free", exercise })}
           onBack={() => home()}
         />
+      </Match>
+      <Match when={when("lesson")} keyed>
+        {({ lesson, request }) => (
+          <LessonScreen
+            lesson={lesson}
+            onStart={() => start(request)}
+            onBack={() => show({ at: "free" })}
+          />
+        )}
       </Match>
       <Match when={screen().at === "settings"}>
         <Setup onBack={() => home()} />

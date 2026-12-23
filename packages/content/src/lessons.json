@@ -1,0 +1,236 @@
+[
+  {
+    "id": "open-strings",
+    "title": {
+      "es": "Cuerdas al aire",
+      "en": "Open strings"
+    },
+    "text": {
+      "es": "Una cuerda al aire se toca sin pisar ningún traste. Son el punto de partida para encontrar todas las demás notas.",
+      "en": "An open string is played without pressing any fret. Every other note is found from them."
+    },
+    "exercises": ["open-strings", "tempo-open-strings"]
+  },
+  {
+    "id": "neck",
+    "title": {
+      "es": "Las notas del mástil",
+      "en": "The notes of the neck"
+    },
+    "text": {
+      "es": "Cada traste sube medio tono. Entre E y F, y entre B y C, hay un solo traste; entre las demás notas naturales hay dos. En el traste 12 todo vuelve a empezar, una octava más arriba.",
+      "en": "Each fret goes up a half step. E to F and B to C are one fret apart; the other natural notes are two apart. At fret 12 everything starts again, an octave higher."
+    },
+    "exercises": ["one-note", "chromatic", "random", "random-low", "dots"]
+  },
+  {
+    "id": "sharps",
+    "title": {
+      "es": "Sostenidos y bemoles",
+      "en": "Sharps and flats"
+    },
+    "text": {
+      "es": "Un sostenido (#) sube la nota un traste y un bemol (b) la baja uno. Por eso A# y Bb son el mismo lugar con dos nombres.",
+      "en": "A sharp (#) raises the note one fret and a flat (b) lowers it one. That is why A# and Bb are the same place with two names."
+    },
+    "exercises": ["random-sharps"]
+  },
+  {
+    "id": "unison",
+    "title": {
+      "es": "El mismo sonido en dos cuerdas",
+      "en": "The same pitch on two strings"
+    },
+    "text": {
+      "es": "La misma nota se puede tocar en más de un lugar. Con cuerdas afinadas por cuartas, el traste 5 de una suena igual que la siguiente al aire. Elegir el lugar evita saltos de la mano.",
+      "en": "The same note can be played in more than one place. With strings tuned in fourths, fret 5 of one sounds like the next one open. Choosing the place saves jumps of the hand."
+    },
+    "exercises": ["same-pitch"]
+  },
+  {
+    "id": "intervals",
+    "title": {
+      "es": "Intervalos",
+      "en": "Intervals"
+    },
+    "text": {
+      "es": "Un intervalo es la distancia entre dos notas. En el bajo cada distancia tiene una forma, y esa forma sirve en todo el mástil. Los números cuentan desde la tónica: 5 es la quinta y b3 la tercera menor.",
+      "en": "An interval is the distance between two notes. On the bass each distance has a shape, and the shape works all over the neck. Numbers count from the root: 5 is the fifth and b3 the minor third."
+    },
+    "exercises": ["octaves", "fourths-fifths", "thirds", "seconds", "sixths-sevenths", "tritone"]
+  },
+  {
+    "id": "cycles",
+    "title": {
+      "es": "Ciclo de cuartas y quintas",
+      "en": "Cycle of fourths and fifths"
+    },
+    "text": {
+      "es": "Saltando siempre la misma distancia, una cuarta o una quinta, se pasa por las doce notas y se vuelve a la primera. Muchas canciones se mueven así de un acorde al siguiente.",
+      "en": "Always jumping the same distance, a fourth or a fifth, goes through all twelve notes and back to the first. Many songs move like this from chord to chord."
+    },
+    "exercises": ["cycle-fourths", "cycle-fifths"]
+  },
+  {
+    "id": "triads",
+    "title": {
+      "es": "Tríadas",
+      "en": "Triads"
+    },
+    "text": {
+      "es": "Una tríada son las tres notas de un acorde: tónica, tercera y quinta. La tercera decide si es mayor (3) o menor (b3).",
+      "en": "A triad is the three notes of a chord: root, third and fifth. The third makes it major (3) or minor (b3)."
+    },
+    "exercises": ["triads", "tempo-triads"]
+  },
+  {
+    "id": "pentatonics",
+    "title": {
+      "es": "Pentatónicas",
+      "en": "Pentatonics"
+    },
+    "text": {
+      "es": "Son escalas de cinco notas sin las distancias de un solo traste, así que casi todo suena bien. La menor es la base del rock y el blues.",
+      "en": "Scales of five notes without one-fret distances, so almost everything sounds right. The minor one is the base of rock and blues."
+    },
+    "exercises": ["pentatonics", "tempo-pentatonic"]
+  },
+  {
+    "id": "scales",
+    "title": {
+      "es": "Escalas mayor y menor",
+      "en": "Major and minor scales"
+    },
+    "text": {
+      "es": "Una escala es un camino de siete notas desde la tónica. La mayor avanza 2, 2, 1, 2, 2, 2 y 1 trastes. La menor cambia tres notas: b3, b6 y b7.",
+      "en": "A scale is a path of seven notes from the root. The major one moves 2, 2, 1, 2, 2, 2 and 1 frets. The minor one changes three notes: b3, b6 and b7."
+    },
+    "exercises": ["major-scale", "minor-scale", "major-from-root", "tempo-major-scale"]
+  },
+  {
+    "id": "blues",
+    "title": {
+      "es": "Escala de blues",
+      "en": "Blues scale"
+    },
+    "text": {
+      "es": "Es la pentatónica menor con una nota más, la b5. Esa nota suena tensa: se usa de paso.",
+      "en": "The minor pentatonic with one more note, the b5. It sounds tense: use it on the way to another."
+    },
+    "exercises": ["blues"]
+  },
+  {
+    "id": "sevenths",
+    "title": {
+      "es": "Acordes con séptima",
+      "en": "Seventh chords"
+    },
+    "text": {
+      "es": "Suman una cuarta nota a la tríada. La séptima mayor (7) suena suave y la menor (b7) pide seguir. Marcarla en una línea muestra qué acorde está sonando.",
+      "en": "They add a fourth note to the triad. The major seventh (7) sounds smooth and the minor one (b7) wants to move on. Playing it in a line tells which chord is sounding."
+    },
+    "exercises": ["seventh-chords"]
+  },
+  {
+    "id": "ear",
+    "title": {
+      "es": "Tocar de oído",
+      "en": "Playing by ear"
+    },
+    "text": {
+      "es": "La app dice la primera nota y hace sonar dos. Cantá la segunda antes de buscarla: el oído la encuentra más rápido que la vista.",
+      "en": "The app names the first note and plays two. Sing the second one before looking for it: the ear finds it faster than the eye."
+    },
+    "exercises": [
+      "ear-fifths-octaves",
+      "ear-thirds",
+      "ear-fourths-fifths",
+      "ear-seconds-thirds",
+      "ear-all"
+    ]
+  },
+  {
+    "id": "pulse",
+    "title": {
+      "es": "El pulso",
+      "en": "The pulse"
+    },
+    "text": {
+      "es": "El pulso es el latido parejo de la música. Suenan cuatro tiempos y después lo llevás vos. Importa más ser parejo que ser rápido: con tres series limpias sube el tempo.",
+      "en": "The pulse is the steady beat of music. Four beats sound and then you keep it. Being steady matters more than being fast: three clean series raise the tempo."
+    },
+    "exercises": ["tempo-pulse"]
+  },
+  {
+    "id": "rests",
+    "title": {
+      "es": "Silencios y corcheas",
+      "en": "Rests and eighth notes"
+    },
+    "text": {
+      "es": "Una negra dura un tiempo y una corchea, medio: se cuenta 1 y 2 y. En un silencio la cuerda se apaga, apoyando un dedo de cualquiera de las dos manos.",
+      "en": "A quarter note lasts one beat and an eighth note half: count 1 and 2 and. On a rest the string is muted, resting a finger of either hand on it."
+    },
+    "exercises": ["rhythm-rests", "rhythm-eighths"]
+  },
+  {
+    "id": "syncopation",
+    "title": {
+      "es": "Síncopas",
+      "en": "Syncopation"
+    },
+    "text": {
+      "es": "Una síncopa acentúa el y en lugar del número. Seguí contando los números aunque no toques en ellos.",
+      "en": "Syncopation stresses the and instead of the number. Keep counting the numbers even when you do not play on them."
+    },
+    "exercises": ["rhythm-syncopation"]
+  },
+  {
+    "id": "triplets",
+    "title": {
+      "es": "Tresillos y shuffle",
+      "en": "Triplets and shuffle"
+    },
+    "text": {
+      "es": "Un tresillo reparte un tiempo en tres partes iguales. Si se calla la del medio, aparece el shuffle: el balanceo del blues.",
+      "en": "A triplet splits a beat in three equal parts. Leave out the middle one and you get the shuffle: the swing of the blues."
+    },
+    "exercises": ["rhythm-triplets"]
+  },
+  {
+    "id": "sixteenths",
+    "title": {
+      "es": "Semicorcheas",
+      "en": "Sixteenth notes"
+    },
+    "text": {
+      "es": "Una semicorchea es un cuarto de tiempo: se cuenta 1 e y a. El galope calla la segunda. Alterná índice y mayor para no cansar la mano.",
+      "en": "A sixteenth note is a quarter of a beat: count 1 e and a. The gallop leaves out the second. Alternate index and middle so the hand does not tire."
+    },
+    "exercises": ["rhythm-sixteenths"]
+  },
+  {
+    "id": "fingers",
+    "title": {
+      "es": "Un dedo por traste",
+      "en": "One finger per fret"
+    },
+    "text": {
+      "es": "Cada dedo cubre un traste: 1 es el índice, 2 el mayor, 3 el anular y 4 el meñique. Pisá cerca del traste y con poca fuerza. Si duele, pará.",
+      "en": "Each finger covers one fret: 1 is the index, 2 the middle, 3 the ring and 4 the little finger. Press close to the fret and lightly. If it hurts, stop."
+    },
+    "exercises": ["finger-per-fret", "finger-orders"]
+  },
+  {
+    "id": "shifts",
+    "title": {
+      "es": "Cambios de posición",
+      "en": "Position shifts"
+    },
+    "text": {
+      "es": "La mano entera se mueve por el mástil con el pulgar flojo. Mirá el traste al que vas, no el que dejás.",
+      "en": "The whole hand moves along the neck with a loose thumb. Look at the fret you are going to, not the one you leave."
+    },
+    "exercises": ["position-shifts"]
+  }
+]

@@ -515,3 +515,33 @@ summary {
   border-radius: 0.6rem;
   padding: 0.6rem;
 }
+
+.choice {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.4rem;
+}
+.help {
+  min-width: 2.9rem;
+}
+dialog {
+  max-width: min(34rem, calc(100vw - 2rem));
+  padding: 1.4rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #ffffff2e;
+  border-radius: 0.8rem;
+}
+dialog[open] {
+  display: grid;
+  gap: 1rem;
+}
+dialog::backdrop {
+  background: #000000a6;
+}
+.lesson {
+  max-width: 34rem;
+  margin: 0 auto;
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
