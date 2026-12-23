@@ -49,7 +49,8 @@ const isRight = ({ heard, expected }: Step) =>
   heard !== null && Math.round(heard.midi) === expected;
 
 export function AmpTest(props: { listening: Listening; onFinish: (result: TestResult) => void }) {
-  const { input, noise, loudness } = props.listening;
+  const { input, noise } = props.listening;
+  const loudness = props.listening.loudness();
   const tuned = tuning();
   const steps: Step[] = tuned.strings.flatMap((open, string) =>
     FRETS.map((fret) => ({

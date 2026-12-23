@@ -281,7 +281,7 @@ export function Tempo(props: {
         <Neck at={series()[now()]?.at ?? []} around={series()[0]?.around ?? []} />
       </section>
       <footer>
-        <Level input={input} gate={listening.loudness.gate} />
+        <Level input={input} gate={listening.loudness().gate} />
       </footer>
     </main>
   );

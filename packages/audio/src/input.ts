@@ -58,6 +58,8 @@ export function soundWasLost(
 
 export interface AudioInput {
   readonly deviceId: string;
+  /** Tells microphones apart, also behind the system default. The same every day. */
+  readonly hardware: string;
   /** Seconds of the input clock, comparable with `HeardNote.attack`. */
   now(): number;
   /** Quieter sounds are ignored from now on. */
@@ -146,6 +148,7 @@ async function connect(
 
   return {
     deviceId: settings.deviceId ?? "",
+    hardware: `${settings.deviceId}/${track?.label}`,
     now: () => context.currentTime,
     setGate: (gate) => node.port.postMessage({ gate, minClarity: MIN_CLARITY, stable: STABLE }),
     onNote: notes.add,

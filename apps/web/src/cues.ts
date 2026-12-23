@@ -26,6 +26,14 @@ const VOLUME = 0.2;
 /** Until the microphone has heard the end, in seconds. */
 const TAIL = 0.22;
 
+let soundsUntil = 0;
+let speaking = 0;
+/** Whether the microphone may be hearing the notes or the voice of the app. */
+export const isSounding = () => speaking > 0 || performance.now() < soundsUntil;
+const willSound = (seconds: number) => {
+  soundsUntil = Math.max(soundsUntil, performance.now() + 1000 * seconds);
+};
+
 export type Cue = keyof typeof CUES;
 
 export function createCues() {
@@ -69,6 +77,7 @@ export function createCues() {
         const start = context.currentTime + 0.05 + i * LISTEN;
         tone(midiToHz(midi + up, a4Hz), start, LISTEN, LISTEN_VOLUME, "triangle");
       });
+      willSound(0.05 + midis.length * LISTEN + TAIL);
       const timer = setTimeout(done, 1000 * midis.length * LISTEN + 100);
       return () => {
         clearTimeout(timer);
@@ -80,7 +89,9 @@ export function createCues() {
       CUES[cue].forEach((hz, i) => {
         tone(hz, context.currentTime + i * TONE, TONE, VOLUME, "sine");
       });
-      return CUES[cue].length * TONE + TAIL;
+      const seconds = CUES[cue].length * TONE + TAIL;
+      willSound(seconds);
+      return seconds;
     },
     close: () => void context.close(),
   };
@@ -92,11 +103,17 @@ const LONGEST = 6000;
 /** Says it and calls back at the end. Returns how to cancel. */
 export function speak(text: string, language: string, done: () => void): () => void {
   let finished = false;
-  const finish = () => {
-    if (finished) return;
+  speaking++;
+  const end = () => {
+    if (finished) return false;
     finished = true;
+    speaking--;
+    willSound(TAIL);
     clearTimeout(timer);
-    done();
+    return true;
+  };
+  const finish = () => {
+    if (end()) done();
   };
   const timer = setTimeout(finish, LONGEST);
   const speech = window.speechSynthesis as SpeechSynthesis | undefined;
@@ -114,8 +131,7 @@ export function speak(text: string, language: string, done: () => void): () => v
   utterance.onerror = finish;
   speech.speak(utterance);
   return () => {
-    finished = true;
-    clearTimeout(timer);
+    end();
     speech.cancel();
   };
 }

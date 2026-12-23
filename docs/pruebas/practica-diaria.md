@@ -27,3 +27,11 @@ Anotar si el tiempo por pregunta alcanza y si el sonido de la respuesta ayuda.
 ## 5. Varios días
 
 Usarla tres días seguidos. Anotar si los objetivos cambian de un día a otro y si dan ganas de volver.
+
+## 6. Arranque
+
+1. Practicar una vez, terminar y empezar otra sesión.
+2. Con la app en la pantalla de inicio, bajar mucho el volumen del ampli y empezar.
+3. Hacer lo mismo subiéndolo.
+
+Anotar si la segunda sesión empezó sin pedir las tres notas, cuánto tardó en oírte después de cada cambio y si marcó errores que no eran tuyos.

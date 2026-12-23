@@ -359,10 +359,10 @@ export function Practice(props: {
         <Show when={outOfTune()}>
           <p class="error">{t().outOfTune}</p>
         </Show>
-        <Show when={loudness.noisy}>
+        <Show when={loudness().noisy}>
           <p class="error">{t().loud}</p>
         </Show>
-        <Level input={input} gate={loudness.gate} />
+        <Level input={input} gate={loudness().gate} />
       </footer>
     </main>
   );

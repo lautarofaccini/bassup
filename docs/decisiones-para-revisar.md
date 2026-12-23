@@ -32,6 +32,7 @@ Tomadas sin consultar desde el PR 15. El detalle está en los ADR.
 | Avisa si una cuerda se corre más de 30 cents mientras se practica | No avisar                   | 0014 |
 | Si faltó sonido durante una pregunta, el intento no cuenta        | Contarlo                    | 0014 |
 | Sonidos de acierto y error activados                              | Apagados                    | 0015 |
+| La calibración se recuerda y se corrige sola mientras se toca     | Pedir tres notas cada vez   | 0019 |
 | Voz desactivada                                                   | Activada                    | 0015 |
 | Tres toques al aire: la cuerda grave pausa, la aguda saltea       | Otros gestos                | 0015 |
 

@@ -230,8 +230,8 @@ export function startSession(exercise: Exercise, { input, noise, loudness }: Lis
   void save("calibration.recorded", {
     engine: input.report().engine,
     noise: noise.noise,
-    playing: loudness.playing,
-    gate: loudness.gate,
+    playing: loudness().playing,
+    gate: loudness().gate,
   });
   return {
     attempt(asked, result) {

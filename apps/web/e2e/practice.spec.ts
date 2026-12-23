@@ -39,7 +39,7 @@ async function practise(page: Page, name: string) {
 }
 
 /** Every text shown from now on, even if it lasts less than a check. */
-async function watchTexts(page: Page): Promise<(text: string) => Promise<void>> {
+async function watchTexts(page: Page) {
   await page.evaluate(() => {
     const seen = new Set<string>();
     Object.assign(window, { seen });
@@ -54,7 +54,10 @@ async function watchTexts(page: Page): Promise<(text: string) => Promise<void>> 
   });
   const all = () =>
     page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen].join("\n"));
-  return (text) => expect.poll(all, { timeout: 15_000 }).toContain(text);
+  return {
+    all,
+    shows: (text: string) => expect.poll(all, { timeout: 15_000 }).toContain(text),
+  };
 }
 
 test("the amp test hears the first positions", async ({ baseURL }, info) => {
@@ -132,7 +135,7 @@ test("a scale is played without muting, saved and continued", async ({ baseURL }
   const second = [36, 38, 39, ...scale.slice(2)];
   writeBass(wav, [...CALIBRATION, ...at(9, scale), ...at(20, second)], 60);
   await open(wav, baseURL, async (page) => {
-    const shows = await watchTexts(page);
+    const { shows } = await watchTexts(page);
     await practise(page, "Escala mayor");
     await expect(page.getByText("Escala mayor de C (Do)")).toBeVisible({ timeout: 15_000 });
     await shows("B (Si)");
@@ -331,4 +334,40 @@ test("asks only for the chosen strings and notes", async ({ browser, baseURL }) 
   await go("Modo libre");
   await expect(start).toBeDisabled();
   await page.close();
+});
+
+test("remembers the microphone, and measures again when it hears nothing", async ({
+  baseURL,
+}, info) => {
+  test.setTimeout(90_000);
+  const wav = info.outputPath("again.wav");
+  writeBass(wav, CALIBRATION, 60);
+  await open(wav, baseURL, async (page) => {
+    const question = page.getByText("De memoria");
+    const calibration = page.getByRole("heading", { name: "Tocá tres notas sueltas" });
+    const stop = async () => {
+      await page.getByRole("button", { name: "Terminar" }).click();
+      await page.getByRole("button", { name: "Volver" }).click();
+    };
+    await practise(page, "Notas al azar");
+    await expect(calibration).toBeVisible({ timeout: 10_000 });
+    await expect(question).toBeVisible({ timeout: 15_000 });
+    await stop();
+    await page.reload();
+    const later = await watchTexts(page);
+    await practise(page, "Notas al azar");
+    await expect(question).toBeVisible({ timeout: 10_000 });
+    expect(await later.all()).not.toContain("Tocá tres notas");
+    await stop();
+    // As if the amp had been much louder that day.
+    await page.evaluate(() => {
+      const all = JSON.parse(localStorage.getItem("bassup.calibration") ?? "{}");
+      for (const each of Object.values<{ playing: number }>(all)) each.playing *= 20;
+      localStorage.setItem("bassup.calibration", JSON.stringify(all));
+    });
+    await practise(page, "Notas al azar");
+    await expect(question).toBeVisible({ timeout: 10_000 });
+    await expect(calibration).toBeVisible({ timeout: 15_000 });
+    await expect(question).toBeVisible({ timeout: 15_000 });
+  });
 });

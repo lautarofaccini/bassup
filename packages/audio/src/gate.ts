@@ -46,3 +46,46 @@ export function measurePlaying({ noise, gate }: Noise, levels: readonly number[]
   const wanted = Math.max(gate, enough);
   return { playing, gate: wanted, still: Math.max(wanted / 2, 2 * noise), noisy: gate > enough };
 }
+
+/** This much louder than before, the noise says nothing about the old room. */
+const SAME_ROOM = 1.5;
+
+/** Whether what was learned another day still works with the noise of now. */
+export function stillApplies(noise: Noise, before: { playing: number; noise: number }): boolean {
+  return !measurePlaying(noise, [before.playing]).noisy || noise.noise <= SAME_ROOM * before.noise;
+}
+
+const LATEST_NOTES = 8;
+const ENOUGH_NOTES = 4;
+/** Smaller changes are the touch of the player, not another volume. */
+const CHANGED = 1.4;
+
+/** Follows how loud the player sounds. Returns the new loudness when it changes. */
+export function followLoudness(noise: Noise, start: Loudness): (level: number) => Loudness | null {
+  let current = start;
+  let latest: number[] = [];
+  return (level) => {
+    latest = [...latest, level].slice(-LATEST_NOTES);
+    if (realPlucks(latest).length < ENOUGH_NOTES) return null;
+    const now = measurePlaying(noise, latest);
+    const change = now.playing / current.playing;
+    if (change < CHANGED && change > 1 / CHANGED) return null;
+    current = now;
+    return now;
+  };
+}
+
+/** Reports, 43 ms each, of a string that sounds under the gate. */
+const UNDER_GATE = 45;
+const CLEAR = 0.8;
+/** Without any note for this long, in seconds, the volume may be another. */
+const NOTHING_HEARD = 30;
+
+/** Until the first note: tells whether the player may be sounding too low to be heard. */
+export function watchUnheard(noise: Noise, start: number) {
+  let sounding = 0;
+  return ({ level, clarity }: { level: number; clarity: number }, now: number): boolean => {
+    if (level > noise.gate && clarity > CLEAR) sounding++;
+    return sounding >= UNDER_GATE || now - start > NOTHING_HEARD;
+  };
+}

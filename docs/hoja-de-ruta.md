@@ -9,7 +9,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Modo libre.
 - [x] Práctica sin micrófono.
 - [ ] Ajustar los umbrales con práctica real.
-- [ ] Arranque inmediato: recordar la calibración, para que un minuto sea un minuto tocando.
+- [x] Arranque inmediato: recuerda la calibración de cada micrófono.
 - [ ] Recordatorio diario opcional.
 
 ## 2. Validar con el bajo
