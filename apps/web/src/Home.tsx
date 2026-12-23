@@ -54,7 +54,7 @@ export function Home(props: {
   /** Goes on without a microphone after an error with it. */
   onFollow: (() => void) | undefined;
   onStart: () => void;
-  onGo: (screen: "path" | "free" | "progress" | "settings") => void;
+  onGo: (screen: "path" | "free" | "progress" | "settings" | "trials") => void;
   onTune: () => void;
 }) {
   onMount(() => void refresh().catch(console.warn));
@@ -156,6 +156,9 @@ export function Home(props: {
         </button>
         <button type="button" onClick={() => props.onGo("settings")}>
           {t().settings}
+        </button>
+        <button type="button" onClick={() => props.onGo("trials")}>
+          {t().trials}
         </button>
       </nav>
     </main>

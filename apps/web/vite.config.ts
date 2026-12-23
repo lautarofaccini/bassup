@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import solid from "vite-plugin-solid";
@@ -8,7 +9,11 @@ const headers = {
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
 
+/** In a pull request, CI builds a merge commit: any of them tells the version. */
+const build = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(build) },
   plugins: [
     solid(),
     VitePWA({

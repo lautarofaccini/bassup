@@ -1,5 +1,5 @@
 import type { AudioInput } from "@bassup/audio";
-import type { Exercise } from "@bassup/content";
+import type { Exercise, Trial } from "@bassup/content";
 import { createSignal, Match, onCleanup, Switch } from "solid-js";
 import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.tsx";
 import { Calibration } from "./Calibration.tsx";
@@ -15,18 +15,25 @@ import { Session, type SessionPlan, SessionSummary, type SessionSummaryData } fr
 import { Setup } from "./Setup.tsx";
 import { saveSettings, settings, t } from "./settings.ts";
 import { Tempo, TempoSummary, type TempoSummaryData } from "./Tempo.tsx";
+import { TRIAL_SECONDS, type TrialReport, TrialRun, TrialSummary, Trials } from "./Trials.tsx";
 import { Tuner } from "./Tuner.tsx";
 
 /** What the player asked for. */
 type Request =
   | { kind: "free"; exercise: Exercise }
   | { kind: "session"; plan: SessionPlan }
+  | { kind: "trial"; trial: Trial }
   | { kind: "ampTest" };
+
+/** How much sound to keep for a report. */
+const SECONDS = { free: 0, session: 0, ampTest: TEST_SECONDS, trial: TRIAL_SECONDS };
 
 type Screen =
   /** `retry` is what the microphone did not allow. */
   | { at: "home"; error: string | null; retry: Request | null }
-  | { at: "opening" | "quiet" | "progress" | "path" | "free" | "settings" }
+  | { at: "opening" | "quiet" | "progress" | "path" | "free" | "settings" | "trials" }
+  | { at: "trial"; trial: Trial; listening: Listening }
+  | { at: "trialSummary"; report: TrialReport }
   | { at: "playing"; heard: number; input: AudioInput; gate: number; request: Request }
   | { at: "follow"; exercise: Exercise; past: Past }
   | { at: "session"; plan: SessionPlan; listening: Listening | null }
@@ -82,9 +89,9 @@ export function App() {
     try {
       const listening = await startListening(
         {
-          recordSeconds: request.kind === "ampTest" ? TEST_SECONDS : 0,
+          recordSeconds: SECONDS[request.kind],
           fixed: request.kind === "ampTest",
-          again,
+          again: again || request.kind === "trial",
         },
         {
           onOpen(input) {
@@ -103,6 +110,7 @@ export function App() {
         },
       );
       if (request.kind === "ampTest") return go({ at: "test", listening });
+      if (request.kind === "trial") return go({ at: "trial", trial: request.trial, listening });
       if (request.kind === "session") return go({ at: "session", plan: request.plan, listening });
       const { exercise } = request;
       const past = await loadPast(exercise);
@@ -183,7 +191,26 @@ export function App() {
         />
       </Match>
       <Match when={screen().at === "settings"}>
-        <Setup onTest={() => start({ kind: "ampTest" })} onBack={() => home()} />
+        <Setup onBack={() => home()} />
+      </Match>
+      <Match when={screen().at === "trials"}>
+        <Trials
+          onStart={(trial) => start({ kind: "trial", trial })}
+          onAmpTest={() => start({ kind: "ampTest" })}
+          onBack={() => home()}
+        />
+      </Match>
+      <Match when={when("trial")} keyed>
+        {({ trial, listening }) => (
+          <TrialRun
+            trial={trial}
+            listening={listening}
+            onFinish={(report) => show({ at: "trialSummary", report })}
+          />
+        )}
+      </Match>
+      <Match when={when("trialSummary")} keyed>
+        {({ report }) => <TrialSummary report={report} onBack={() => show({ at: "trials" })} />}
       </Match>
       <Match when={when("session")} keyed>
         {({ plan, listening }) => (

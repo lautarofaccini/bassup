@@ -12,13 +12,13 @@ Sirve para saber si la app detecta bien un bajo real por micrófono. Se hace una
 ## Prueba
 
 1. Abrir <https://bassup.pages.dev> y elegir la afinación.
-2. Tocar **Prueba con ampli** y aceptar el micrófono.
+2. En **Modo testeo**, tocar **Prueba con ampli** y aceptar el micrófono.
 3. Hacer silencio 2 segundos y después tocar tres notas sueltas, con la fuerza de siempre.
 4. Tocar cada posición una vez, sin apuro. Dejarla sonar y apagar la cuerda cuando lo pida.
 5. Tocar **Copiar resultado**.
 
 ## Qué devolver
 
-- El resultado copiado, aclarando si es de la PC o del celular.
+- El resultado copiado, que ya dice de qué equipo es.
 - Si se tocó mal alguna nota, cuál.
 - Si alguna falló, la grabación: **Bajar grabación** y guardarla en `grabaciones/`, que git ignora.

@@ -1,0 +1,172 @@
+[
+  {
+    "id": "rests-and-technique",
+    "version": 1,
+    "name": {
+      "es": "Silencios, técnica y volumen",
+      "en": "Rests, technique and volume"
+    },
+    "steps": [
+      {
+        "kind": "series",
+        "id": "muted",
+        "exercise": "rhythm-rests",
+        "runs": 3,
+        "say": {
+          "es": "Apagá la cuerda en los silencios.",
+          "en": "Mute the string on the rests."
+        }
+      },
+      {
+        "kind": "series",
+        "id": "ringing",
+        "exercise": "rhythm-rests",
+        "runs": 3,
+        "say": {
+          "es": "Dejá sonar la cuerda en los silencios.",
+          "en": "Let the string ring on the rests."
+        }
+      },
+      {
+        "kind": "series",
+        "id": "syncopation",
+        "exercise": "rhythm-syncopation",
+        "runs": 3,
+        "say": {
+          "es": "Apagá la cuerda en los silencios.",
+          "en": "Mute the string on the rests."
+        }
+      },
+      {
+        "kind": "series",
+        "id": "fingers",
+        "exercise": "finger-per-fret",
+        "runs": 2,
+        "say": {
+          "es": "Un dedo por traste, lo más parejo que puedas.",
+          "en": "One finger per fret, as steady as you can."
+        }
+      },
+      {
+        "kind": "series",
+        "id": "shifts",
+        "exercise": "position-shifts",
+        "runs": 2,
+        "say": {
+          "es": "Mové la mano después de cada meñique.",
+          "en": "Move the hand after each little finger."
+        }
+      },
+      {
+        "kind": "play",
+        "id": "usual",
+        "seconds": 10,
+        "expected": 8,
+        "say": {
+          "es": "Tocá ocho notas en la cuerda más grave al aire.",
+          "en": "Play eight notes on the lowest open string."
+        }
+      },
+      {
+        "kind": "play",
+        "id": "quieter",
+        "seconds": 16,
+        "expected": 8,
+        "say": {
+          "es": "Bajá el volumen del ampli a la mitad y tocá otras ocho.",
+          "en": "Turn the amp down to half and play eight more."
+        }
+      }
+    ]
+  },
+  {
+    "id": "articulations",
+    "version": 1,
+    "name": {
+      "es": "Hammer-on, pull-off, bends y más",
+      "en": "Hammer-ons, pull-offs, bends and more"
+    },
+    "steps": [
+      {
+        "kind": "play",
+        "id": "ring",
+        "seconds": 10,
+        "expected": 1,
+        "say": {
+          "es": "Tocá la cuerda más grave al aire una vez y dejala sonar.",
+          "en": "Play the lowest open string once and let it ring."
+        }
+      },
+      {
+        "kind": "play",
+        "id": "mute",
+        "seconds": 14,
+        "expected": 8,
+        "say": {
+          "es": "Tocá la misma cuerda ocho veces y apagala enseguida.",
+          "en": "Play the same string eight times, muting it right away."
+        }
+      },
+      {
+        "kind": "play",
+        "id": "hammer-on",
+        "seconds": 14,
+        "expected": 4,
+        "say": {
+          "es": "Cuerda más aguda: pulsá el traste 5 y martillá el 7. Cuatro veces.",
+          "en": "Highest string: pluck fret 5 and hammer on fret 7. Four times."
+        }
+      },
+      {
+        "kind": "play",
+        "id": "pull-off",
+        "seconds": 14,
+        "expected": 4,
+        "say": {
+          "es": "Cuerda más aguda: pulsá el traste 7 y soltá al 5. Cuatro veces.",
+          "en": "Highest string: pluck fret 7 and pull off to fret 5. Four times."
+        }
+      },
+      {
+        "kind": "play",
+        "id": "slide",
+        "seconds": 14,
+        "expected": 4,
+        "say": {
+          "es": "Cuerda más aguda: pulsá el traste 5 y deslizá hasta el 7. Cuatro veces.",
+          "en": "Highest string: pluck fret 5 and slide to fret 7. Four times."
+        }
+      },
+      {
+        "kind": "play",
+        "id": "bend",
+        "seconds": 14,
+        "expected": 4,
+        "say": {
+          "es": "Cuerda más aguda, traste 7: estirá medio tono y volvé. Cuatro veces.",
+          "en": "Highest string, fret 7: bend a half step and release. Four times."
+        }
+      },
+      {
+        "kind": "play",
+        "id": "tapping",
+        "seconds": 14,
+        "expected": 4,
+        "say": {
+          "es": "Cuerda más aguda: golpeá el traste 12 con la mano derecha. Cuatro veces.",
+          "en": "Highest string: tap fret 12 with the right hand. Four times."
+        }
+      },
+      {
+        "kind": "play",
+        "id": "chord",
+        "seconds": 14,
+        "expected": 4,
+        "say": {
+          "es": "Las dos cuerdas más agudas juntas, en el traste 5. Cuatro veces.",
+          "en": "The two highest strings together, on fret 5. Four times."
+        }
+      }
+    ]
+  }
+]

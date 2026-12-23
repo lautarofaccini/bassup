@@ -67,7 +67,7 @@ test("the amp test hears the first positions", async ({ baseURL }, info) => {
   const notes = [28, 31, 33, 35, 40].map((midi, i) => ({ at: 8 + 3 * i, midi }));
   writeBass(wav, [...CALIBRATION, ...notes], 60);
   await open(wav, baseURL, async (page) => {
-    await page.getByRole("button", { name: "Ajustes" }).click();
+    await page.getByRole("button", { name: "Modo testeo" }).click();
     await page.getByRole("button", { name: "Prueba con ampli" }).click();
     await expect(page.getByRole("heading", { name: "Al aire" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("6 de 20")).toBeVisible({ timeout: 25_000 });

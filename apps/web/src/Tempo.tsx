@@ -54,6 +54,8 @@ export function Tempo(props: {
   past: Past;
   limit?: Limit | undefined;
   onLimit?: (result: Result) => void;
+  /** Repeats the same series to measure it, and saves nothing as progress. */
+  trial?: { readonly say: string; readonly onRun: (run: TempoResult, bpm: number) => void };
   onFinish: (summary: TempoSummaryData, result: Result) => void;
 }) {
   const { exercise, listening, past } = props;
@@ -61,8 +63,8 @@ export function Tempo(props: {
   const tuned = tuning();
   const { bpm: firstBpm, notesPerBeat } = exercise.tempo ?? { bpm: 60, notesPerBeat: 1 };
   const all = seriesOf(exerciseSteps(exercise, instrument(), tuned, neckOptions(exercise)));
-  const session = startSession(exercise, listening);
-  onCleanup(session.end);
+  const session = props.trial ? null : startSession(exercise, listening);
+  onCleanup(() => session?.end());
   const clock = createClock();
   const answers: boolean[] = [];
   const outcome = (): Result => ({ progress: new Map(), answers, ms: clock.tick() });
@@ -151,7 +153,8 @@ export function Tempo(props: {
       return silent >= SILENT_RUNS ? pause() : prepare();
     }
     silent = 0;
-    session.run({
+    props.trial?.onRun(run, bpm);
+    session?.run({
       bpm,
       notesPerBeat,
       notes: run.notes.length,
@@ -173,7 +176,7 @@ export function Tempo(props: {
       const { limit } = props;
       const { ms } = outcome();
       if (limit && (ms >= limit.ms || answers.length >= limit.answers)) props.onLimit?.(outcome());
-      else if (tries === 0 || tries >= TRIES) skip();
+      else if (!props.trial && (tries === 0 || tries >= TRIES)) skip();
       else prepare();
     }, RESULT);
   }
@@ -239,7 +242,7 @@ export function Tempo(props: {
   const feedback = () => {
     if (phase() === "paused") return t().pausedHint;
     const run = result();
-    if (!run) return seriesHint(series());
+    if (!run) return props.trial?.say ?? seriesHint(series());
     const parts = [];
     if (run.right > 1) parts.push(t().spread(run.spreadMs));
     if (run.right > 2 && run.driftMs > DRIFT) parts.push(t().drags);

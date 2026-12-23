@@ -38,10 +38,4 @@ Anotar si la segunda sesión empezó sin pedir las tres notas, cuánto tardó en
 
 ## 7. Ritmo y técnica
 
-Están en **Modo libre**.
-
-1. Tocar tres series de **Negras y silencios** apagando la cuerda en los silencios, y otras tres dejándola sonar.
-2. Tocar tres series de **Síncopas**.
-3. Tocar tres series de **Un dedo por traste** y tres de **Cambios de posición**.
-
-Anotar cuántas notas de más marcó en cada caso, si alguna serie bien tocada no salió limpia y si 60 bpm resultó lento o rápido para empezar.
+En **Modo testeo**, hacer las dos pruebas de la lista y pasar el resultado y la grabación.
