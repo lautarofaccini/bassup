@@ -1,7 +1,9 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import {
+  type ExerciseSpec,
   exerciseSteps,
+  gridOf,
   judgeTempo,
   nextTempo,
   parseNote,
@@ -136,4 +138,46 @@ test("ear exercises name the root and hide the rest, in an order hard to guess",
     },
   );
   expect(seriesOf(pulse)[0]).toHaveLength(8);
+});
+
+const series = (spec: ExerciseSpec, maxFret = 12) => {
+  const strings = ["E1", "A1", "D2", "G2"].map((name) => parseNote(name) ?? expect.fail(name));
+  const bass = { kind: "bass", frets: 20, handedness: "right" } as const;
+  const options = { maxFret, accidentals: false, skippedNotes: [9] };
+  return seriesOf(exerciseSteps(spec, bass, { strings, a4Hz: 440 }, options));
+};
+
+test("a figure keeps its rests, also at the end of the bar", () => {
+  const [first = [], second = []] = series({ kind: "rhythm", figures: ["x-xx", "x-x-xx--"] });
+  expect(gridOf(first, 4)).toEqual([0, null, 1, 2]);
+  expect(gridOf(second, 4)).toEqual([0, null, 1, null, 2, 3, null, null]);
+  const [pulse = []] = series({ kind: "pulse", notes: 5 });
+  expect(gridOf(pulse, 4)).toEqual([0, 1, 2, 3, 4]);
+});
+
+test("a note during a rest is not clean, and neither is the figure of another", () => {
+  const slots = [0, 3, 6, 8, 11, 14];
+  const figure = slots.map((slot) => ({ at: slot * SPACING, pitchClass: 4 }));
+  const at = (list: number[]) => list.map((slot) => ({ midi: 28, attack: slot * SPACING + 0.1 }));
+  expect(judgeTempo(figure, at(slots), SPACING).clean).toBe(true);
+  expect(judgeTempo(figure, at([0, 3, 4, 6, 8, 11, 14]), SPACING)).toMatchObject({
+    right: 6,
+    extra: 1,
+    clean: false,
+  });
+  expect(judgeTempo(figure, at([0, 2, 4, 6, 8, 10, 12, 14]), SPACING).clean).toBe(false);
+});
+
+test("fingers cross every string, within the zone of the player", () => {
+  const frets = (list: ReturnType<typeof series>[number] = []) =>
+    list.map(({ at }) => `${at[0]?.string}/${at[0]?.fret}`);
+  const spec = { kind: "fingers", orders: [[1, 3, 2, 4]], fret: 5 } as const;
+  const [run] = series(spec);
+  expect(run?.map(({ finger }) => finger).slice(0, 4)).toEqual([1, 3, 2, 4]);
+  expect(frets(run).slice(0, 5)).toEqual(["0/5", "0/7", "0/6", "0/8", "1/5"]);
+  expect(run).toHaveLength(16);
+  expect(frets(series(spec, 5)[0]).slice(0, 4)).toEqual(["0/2", "0/4", "0/3", "0/5"]);
+  const shifts = { kind: "shifts", frets: [1, 5, 9] } as const;
+  expect(frets(series(shifts)[0])).toEqual(Array.from({ length: 12 }, (_, i) => `0/${i + 1}`));
+  expect(series(shifts, 5)).toEqual([]);
 });

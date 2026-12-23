@@ -24,17 +24,22 @@ export type UnitState = "locked" | "open" | "done";
 
 /**
  * A unit is done with one exercise left to pass, so nobody gets stuck on it.
+ * What needs a metronome does not hold it back either: a test cannot ask for it.
  * Passing one opens the next, and also the ones before.
  */
 export function unitStates(
   units: readonly Unit[],
   passed: ReadonlySet<string>,
   playable: (exercise: string) => boolean = () => true,
+  hasTempo: (exercise: string) => boolean = () => false,
 ): UnitState[] {
   const done = units.map(({ exercises }) => {
     const options = exercises.filter(playable);
     const needed = Math.max(1, options.length - 1);
-    return options.length > 0 && options.filter((id) => passed.has(id)).length >= needed;
+    if (options.length === 0) return false;
+    if (options.filter((id) => passed.has(id)).length >= needed) return true;
+    const free = options.filter((id) => !hasTempo(id));
+    return free.length > 0 && free.every((id) => passed.has(id));
   });
   // A unit that cannot be played with these settings does not block the path.
   const playableAt = units.map(({ exercises }) => exercises.some(playable));

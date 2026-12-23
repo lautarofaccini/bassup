@@ -59,6 +59,17 @@ test("a unit opens the next one with one exercise left", () => {
   expect(unitStates(units, new Set(["a1"]), playable)).toEqual(["done", "open", "open"]);
 });
 
+test("a unit can be passed without a metronome", () => {
+  const units = [
+    { id: "a", exercises: ["a1", "a2", "beat1", "beat2"] },
+    { id: "b", exercises: ["b1"] },
+  ];
+  const states = (...passed: string[]) =>
+    unitStates(units, new Set(passed), undefined, (id) => id.startsWith("beat"));
+  expect(states("a1", "beat1")).toEqual(["open", "locked"]);
+  expect(states("a1", "a2")).toEqual(["done", "open"]);
+});
+
 test("a day mixes skills, and reviews what was learned a while ago", () => {
   const start = [
     candidate("strings", "neck"),

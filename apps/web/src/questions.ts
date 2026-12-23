@@ -25,6 +25,8 @@ const RANDOM = {
   guided: false,
   prompt: "note",
   around: [],
+  slot: null,
+  finger: null,
   first: true,
   last: true,
 } as const;

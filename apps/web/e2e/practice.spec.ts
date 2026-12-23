@@ -226,6 +226,24 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
   });
 });
 
+test("counts what is played during the rests", async ({ baseURL }, info) => {
+  test.setTimeout(60_000);
+  const wav = info.outputPath("rests.wav");
+  // On every beat, also on the two rests between the notes of the figure.
+  const notes = Array.from({ length: 40 }, (_, i) => ({ at: 9.1 + i, midi: 36, length: 0.6 }));
+  writeBass(wav, [...CALIBRATION, ...notes], 60);
+  await open(wav, baseURL, async (page) => {
+    await practise(page, "Negras y silencios");
+    await expect(page.getByText("apagá la cuerda en los demás")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".series li")).toHaveCount(8);
+    await expect(page.locator(".series .rest")).toHaveCount(3);
+    await expect(page.getByRole("heading", { name: "5 de 5 notas" })).toBeVisible({
+      timeout: 25_000,
+    });
+    await expect(page.getByText("2 notas de más")).toBeVisible();
+  });
+});
+
 test("asks to repeat an interval by ear", async ({ baseURL }, info) => {
   test.setTimeout(60_000);
   const wav = info.outputPath("ear.wav");

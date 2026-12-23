@@ -62,7 +62,9 @@
       "en": "Random notes up to fret 5"
     },
     "kind": "random",
-    "neck": { "maxFret": 5 }
+    "neck": {
+      "maxFret": 5
+    }
   },
   {
     "id": "random-sharps",
@@ -72,7 +74,9 @@
       "en": "Random notes with sharps"
     },
     "kind": "random",
-    "neck": { "accidentals": true }
+    "neck": {
+      "accidentals": true
+    }
   },
   {
     "id": "octaves",
@@ -573,5 +577,119 @@
         "semitones": [2, 4, 5, 7, 9, 11, 12]
       }
     ]
+  },
+  {
+    "id": "rhythm-rests",
+    "module": "tempo",
+    "name": {
+      "es": "Negras y silencios",
+      "en": "Quarter notes and rests"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "rhythm",
+    "figures": ["x-x-xxx-", "xx-xx-x-", "x--xx-xx"]
+  },
+  {
+    "id": "rhythm-eighths",
+    "module": "tempo",
+    "name": {
+      "es": "Corcheas y silencios",
+      "en": "Eighth notes and rests"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "rhythm",
+    "figures": ["x-xxx-xxx-xxx-x-", "xxx-xxx-xxx-x---", "x-x-xxx-x-xxx-x-"]
+  },
+  {
+    "id": "rhythm-syncopation",
+    "module": "tempo",
+    "name": {
+      "es": "Síncopas",
+      "en": "Syncopation"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "rhythm",
+    "figures": ["x--x--x-x--x--x-", "x-xx-xx-x-xx-x--", "x--xx-x-x--xx---"]
+  },
+  {
+    "id": "rhythm-triplets",
+    "module": "tempo",
+    "name": {
+      "es": "Tresillos y shuffle",
+      "en": "Triplets and shuffle"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 3
+    },
+    "kind": "rhythm",
+    "figures": ["xxxxxxxxxxxx", "x-xx-xx-xx-x", "xxxx--xxxx--"]
+  },
+  {
+    "id": "rhythm-sixteenths",
+    "module": "tempo",
+    "name": {
+      "es": "Semicorcheas y galopes",
+      "en": "Sixteenth notes and gallops"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 4
+    },
+    "kind": "rhythm",
+    "figures": ["xxxxx---xxxxx---", "x-xxx-xxx-xxx-xx", "xxx-xxx-xxx-xxx-"]
+  },
+  {
+    "id": "finger-per-fret",
+    "module": "technique",
+    "name": {
+      "es": "Un dedo por traste",
+      "en": "One finger per fret"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "fingers",
+    "orders": [[1, 2, 3, 4], [4, 3, 2, 1]],
+    "fret": 5
+  },
+  {
+    "id": "finger-orders",
+    "module": "technique",
+    "name": {
+      "es": "Los dedos en otro orden",
+      "en": "The fingers in another order"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "fingers",
+    "orders": [[1, 3, 2, 4], [1, 2, 4, 3], [1, 4, 2, 3], [2, 1, 4, 3], [3, 1, 4, 2]],
+    "fret": 5
+  },
+  {
+    "id": "position-shifts",
+    "module": "technique",
+    "name": {
+      "es": "Cambios de posición",
+      "en": "Position shifts"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "shifts",
+    "frets": [1, 5, 9]
   }
 ]

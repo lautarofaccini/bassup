@@ -20,8 +20,9 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 
 ## 3. Más para aprender
 
-- [ ] Ritmo: silencios, corcheas alternadas y síncopas.
-- [ ] Técnica: permutaciones de dedos, cambios de posición y volumen parejo.
+- [x] Ritmo: silencios, corcheas, síncopas, tresillos y semicorcheas.
+- [x] Técnica: permutaciones de dedos y cambios de posición.
+- [ ] Volumen parejo entre notas.
 - [ ] Bajar escalas e intervalos, y grados sueltos en una cuerda pedida.
 - [ ] Líneas de bajo sobre una progresión y temas cortos.
 - [ ] Elegir metas propias: por ejemplo, aprender una afinación.

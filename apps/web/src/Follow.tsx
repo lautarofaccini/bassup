@@ -2,17 +2,19 @@ import type { Exercise } from "@bassup/content";
 import {
   exerciseSteps,
   FASTEST_BPM,
+  gridOf,
   SLOWEST_BPM,
   type Step,
   seriesOf,
   tempoAfter,
 } from "@bassup/core";
-import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import { createCues, speak } from "./cues.ts";
 import { Neck } from "./Neck.tsx";
-import { headingOf, noteName, spokenStep, stepTitle } from "./names.ts";
+import { headingOf, spokenStep, stepTitle } from "./names.ts";
 import { type Past, saveFollowed } from "./progress.ts";
 import { createClock, createQuestions, type Limit, type Result } from "./questions.ts";
+import { Series, seriesHeading, seriesHint } from "./Series.tsx";
 import { instrument, neckOptions, PACES, setSettings, settings, t, tuning } from "./settings.ts";
 
 interface FollowProps {
@@ -214,10 +216,11 @@ function FollowTempo(props: FollowProps) {
   onCleanup(cues.close);
   const [bpm, setBpm] = createSignal(tempoAfter(firstBpm, past.runs).bpm);
   const [lap, setLap] = createSignal(past.runs.length * LAPS);
-  /** Note of the series that is on now. Negative during the count. */
+  /** Place of the series that is on now. Negative during the count. */
   const [current, setCurrent] = createSignal(-1);
   const [paused, setPaused] = createSignal(false);
   const series = () => all[Math.floor(lap() / LAPS) % Math.max(1, all.length)] ?? [];
+  const grid = () => gridOf(series(), 4 * notesPerBeat);
   let frame = 0;
   let resumeTime = () => {};
 
@@ -230,7 +233,7 @@ function FollowTempo(props: FollowProps) {
   function play() {
     halt();
     const beat = 60 / bpm();
-    const beats = Math.ceil(series().length / notesPerBeat);
+    const beats = Math.ceil(grid().length / notesPerBeat);
     const start = cues.now() + LEAD;
     for (let i = 0; i < COUNT_IN + beats; i++) {
       cues.click(LEAD + i * beat, i === 0 || i === COUNT_IN ? "accent" : "count");
@@ -266,7 +269,12 @@ function FollowTempo(props: FollowProps) {
     setPaused(!paused());
   }
 
-  const now = () => series()[Math.min(series().length - 1, Math.max(0, current()))];
+  const now = () =>
+    series()[
+      grid()
+        .slice(0, Math.max(0, current()) + 1)
+        .findLast((note) => note !== null) ?? 0
+    ];
   play();
   return (
     <Stage
@@ -286,14 +294,15 @@ function FollowTempo(props: FollowProps) {
       }
     >
       <Show when={now()}>{(step) => <p class="string-name">{stepTitle(step())}</p>}</Show>
-      <h1>{current() < 0 ? COUNT_IN + 1 + current() : noteName(now()?.pitchClass ?? 0)}</h1>
-      <ol class="series">
-        <For each={series()}>
-          {({ pitchClass }, i) => (
-            <li classList={{ active: i() === current() }}>{noteName(pitchClass)}</li>
-          )}
-        </For>
-      </ol>
+      <h1>{current() < 0 ? COUNT_IN + 1 + current() : seriesHeading(now())}</h1>
+      <p class="feedback">{seriesHint(series())}</p>
+      <Series
+        steps={series()}
+        grid={grid()}
+        notesPerBeat={notesPerBeat}
+        active={current()}
+        result={null}
+      />
       <Neck at={now()?.at ?? []} around={series()[0]?.around ?? []} />
     </Stage>
   );

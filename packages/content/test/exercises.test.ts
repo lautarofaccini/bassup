@@ -37,6 +37,12 @@ it("rejects broken content", () => {
   expect(works([good])).toBe(true);
   expect(works([good, good])).toBe(false);
   expect(works([{ ...good, kind: "other" }])).toBe(false);
+  const { patterns: _, ...rest } = good;
+  const rhythm = (figure: string) =>
+    works([{ ...rest, kind: "rhythm", tempo: { bpm: 60, notesPerBeat: 2 }, figures: [figure] }]);
+  expect(rhythm("x-xxx-x-")).toBe(true);
+  expect(rhythm("-xxxx-x-")).toBe(false);
+  expect(rhythm("x-xx")).toBe(false);
   expect(works([{ ...good, patterns: [{ id: "unnamed", semitones: [12] }] }])).toBe(false);
   expect(works([{ ...good, patterns: [{ id: "octave", semitones: [7, 4] }] }])).toBe(false);
 });
