@@ -84,41 +84,13 @@ export function resumeAt(steps: readonly Step[], last: LastStep | null): number 
 
 /** Latest attempts that tell how an exercise is going. */
 export const RECENT = 20;
-const LEARNED = 0.85;
-/** Then it is worth checking again. */
-const LEARNED_FOR = 7 * DAY;
-/** Exercises in progress at the same time. */
-const IN_PROGRESS = 3;
 
 export interface ExerciseHistory {
   readonly exerciseId: string;
-  /** Up to RECENT. */
+  /** Up to RECENT. None when it was only practised without a microphone. */
   readonly asked: number;
   readonly right: number;
   /** Different days among them. */
   readonly days: number;
   readonly lastAt: number;
-}
-
-export function isLearned({ asked, right, days, lastAt }: ExerciseHistory, now: number): boolean {
-  return asked >= RECENT && right / asked >= LEARNED && days > 1 && now - lastAt < LEARNED_FOR;
-}
-
-/**
- * What to practise now. Goes through the exercises in order, a few at a time,
- * and picks the one left the longest ago.
- */
-export function suggestExercise<T extends { readonly id: string }>(
-  exercises: readonly T[],
-  history: readonly ExerciseHistory[],
-  now: number,
-): T | undefined {
-  const of = ({ id }: T) => history.find(({ exerciseId }) => exerciseId === id);
-  const lastAt = (exercise: T) => of(exercise)?.lastAt ?? 0;
-  const oldest = (list: readonly T[]) => list.toSorted((a, b) => lastAt(a) - lastAt(b))[0];
-  const pending = exercises.filter((exercise) => {
-    const past = of(exercise);
-    return !past || !isLearned(past, now);
-  });
-  return oldest(pending.slice(0, IN_PROGRESS)) ?? oldest(exercises);
 }

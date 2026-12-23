@@ -1,0 +1,29 @@
+# Prueba de la práctica diaria
+
+## 1. Un minuto
+
+1. Elegir **1 min** y tocar **Empezar**.
+
+Anotar cuánto tardó en empezar la primera pregunta y si el minuto alcanzó para algo útil.
+
+## 2. Quince minutos
+
+1. Elegir **15 min** y tocar hasta que termine sola.
+
+Anotar si algún cambio de ejercicio llegó antes o después de lo que hubieras querido, si algo se hizo largo o repetitivo, y si te trabaste en algún ejercicio.
+
+## 3. Nivel
+
+1. En **Camino**, tocar **Rendir la etapa** en la primera que creas saber.
+
+Anotar si el resultado te pareció justo.
+
+## 4. Sin micrófono
+
+1. Marcar **Practicar sin micrófono** y hacer 5 minutos.
+
+Anotar si el tiempo por pregunta alcanza y si el sonido de la respuesta ayuda.
+
+## 5. Varios días
+
+Usarla tres días seguidos. Anotar si los objetivos cambian de un día a otro y si dan ganas de volver.

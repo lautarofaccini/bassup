@@ -1,4 +1,4 @@
-import { tuningLibrary, tuningStrings } from "@bassup/content";
+import { type Exercise, tuningLibrary, tuningStrings } from "@bassup/content";
 import {
   formatNote,
   type Instrument,
@@ -16,6 +16,8 @@ const KEY = "bassup.settings";
 export const FRETS = [19, 20, 21, 22, 24];
 export const ZONES = [5, 7, 12];
 export const A4 = [432, 438, 439, 440, 441, 442, 443, 444];
+export const MINUTES = [1, 5, 15, 30];
+export const PACES = [2, 3, 4, 5, 6, 8, 10, 15];
 /** Tuning that is not in the library: the notes are in `customTuning`. */
 export const CUSTOM = "custom";
 
@@ -24,7 +26,7 @@ const languages = Object.keys(LANGUAGES) as Language[];
 
 /** Each field falls back alone, so an old or broken value never blocks the app. */
 const schema = v.object({
-  /** These two stay on this device. The rest belongs to the profile. */
+  /** These two and `listens` stay on this device. The rest belongs to the profile. */
   profileId: v.fallback(v.string(), ""),
   deviceId: v.fallback(v.string(), ""),
   tuningId: v.fallback(
@@ -50,6 +52,12 @@ const schema = v.object({
   /** Metronome over the notes, not only before them. */
   click: v.fallback(v.boolean(), false),
   bassControl: v.fallback(v.boolean(), true),
+  /** Without it, the app shows and the player follows. */
+  listens: v.fallback(v.boolean(), true),
+  /** Minutes of the daily practice. Null has no end. */
+  minutes: v.fallback(v.nullable(v.picklist(MINUTES)), 5),
+  /** Seconds for each question when the app does not listen. */
+  pace: v.fallback(v.picklist(PACES), 5),
   notation: v.fallback(v.picklist(NOTATIONS), "both"),
   language: v.fallback(v.picklist(languages), defaultLanguage),
 });
@@ -67,14 +75,14 @@ export const [settings, setSettings] = createStore(load());
 
 /** What goes with the profile to other devices. */
 export function profileSettings(): Record<string, unknown> {
-  const { profileId: _, deviceId: __, ...shared } = settings;
+  const { profileId: _, deviceId: __, listens: ___, ...shared } = settings;
   return JSON.parse(JSON.stringify(shared));
 }
 
 /** Without settings of its own, the profile takes the current ones. */
 export function useProfile(profileId: string, saved: Readonly<Record<string, unknown>> | null) {
-  const { deviceId } = settings;
-  setSettings(saved ? v.parse(schema, { ...saved, profileId, deviceId }) : { profileId });
+  const { deviceId, listens } = settings;
+  setSettings(saved ? v.parse(schema, { ...saved, profileId, deviceId, listens }) : { profileId });
 }
 
 export function saveSettings() {
@@ -97,9 +105,9 @@ export const instrument = (): Instrument => ({
   handedness: settings.leftHanded ? "left" : "right",
 });
 
-export const neckOptions = (): NeckOptions => ({
-  maxFret: settings.zone,
-  accidentals: settings.accidentals,
+export const neckOptions = ({ neck }: Pick<Exercise, "neck">): NeckOptions => ({
+  maxFret: Math.min(settings.zone, neck?.maxFret ?? settings.zone),
+  accidentals: neck?.accidentals ?? settings.accidentals,
   skippedStrings: settings.skippedStrings,
   skippedNotes: settings.skippedNotes,
 });

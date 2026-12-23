@@ -54,6 +54,8 @@ const payloads = {
     offsetMs: integer,
     clean: v.boolean(),
   }),
+  /** Practice that the app did not listen to: it says nothing about the skill. */
+  "practice.followed": v.strictObject({ exerciseId: id, questions: integer, ms: integer }),
   "attempt.recorded": v.strictObject({
     exerciseId: id,
     itemKey: id,

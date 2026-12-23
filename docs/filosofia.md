@@ -1,0 +1,38 @@
+# Filosofía de Bassup
+
+Lo que decidió el dueño del producto. Toda función nueva se mide contra esta página. Las decisiones técnicas están en los [ADR](adr); lo que falta, en la [hoja de ruta](hoja-de-ruta.md).
+
+## Para qué existe
+
+Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustrar a quien lo tiene en la mano.
+
+## Principios
+
+1. **Todos los días, con objetivos.** Un plan de aprendizaje al estilo de Duolingo: objetivos diarios que mejoran de a poco cada habilidad.
+2. **Cualquier rato sirve.** Vale el día en que hay un minuto y el día en que se puede tocar por horas.
+3. **Se adapta al bajista.** La dificultad, la ayuda y lo que se repasa salen de cómo toca.
+4. **Ni aburrido ni repetitivo.** Las sesiones mezclan habilidades y no repiten el mismo ejercicio seguido.
+5. **Los ejercicios se desbloquean de a poco.** El camino muestra qué sigue.
+6. **Modo libre.** Cualquier ejercicio, sin parar y sin candados.
+7. **Se adapta a lo que puede oír o ver.** Sin cámara, o con un micrófono malo, se practica igual. Lo que la app no puede comprobar no hace avanzar el progreso.
+8. **Enseña lo que dice enseñar.** Un ejercicio entra si sirve para aprender algo concreto y se puede saber si se aprendió.
+9. **Sin tocar la pantalla mientras se toca.**
+
+## Decisiones de producto
+
+- Es para cualquier bajista. La configuración del dueño es el caso piloto.
+- Por ahora, solo bajo. La guitarra queda para más adelante.
+- El navegador alcanza para los ejercicios básicos. Los que necesitan respuesta rápida son para la app de escritorio.
+- Tiene que funcionar con micrófono y ampli, que es lo que tiene quien no compró una interfaz.
+- El celular de referencia es el Poco X6 Pro. Después se suman otros.
+- La cámara es una mejora futura y no frena lo importante.
+- Se quieren probar las dos formas de corregir: en el momento y al terminar ([ADR 0007](adr/0007-modos-de-devolucion.md)).
+- Se puede elegir qué cuerdas y qué notas practicar.
+- Los textos de la app dicen solo lo que hace falta para usarla.
+- El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
+
+## Forma de trabajo
+
+- La arquitectura elegida es la que mejor logra el objetivo, no la más fácil. Se cambia con números y un ADR.
+- Los PR se mergean con el CI en verde, sin preguntar.
+- El 2026-12-22 se decidió seguir desarrollando aunque falten las pruebas con el bajo. Las pruebas pendientes se acumulan en [pruebas](pruebas) y lo que muestren tiene prioridad.

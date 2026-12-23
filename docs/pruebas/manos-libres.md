@@ -1,6 +1,6 @@
 # Prueba de manos libres, tempo y oído
 
-Se hace con el bajo, el ampli y los parlantes de la PC a volumen normal, sin auriculares.
+Se hace con el bajo, el ampli y los parlantes de la PC a volumen normal, sin auriculares. Los ejercicios están en **Modo libre**.
 
 ## 1. Afinador
 
@@ -19,7 +19,7 @@ Anotar si apareció una nota que no tocaste y si un gesto falló o salió solo.
 
 ## 3. Voz
 
-1. En **Más opciones**, activar **Decir las consignas en voz alta**.
+1. En **Ajustes**, activar **Decir las consignas en voz alta**.
 2. Abrir **Una nota por todo el mástil**.
 
 Anotar si la app se contestó sola.
@@ -40,6 +40,6 @@ Anotar el valor de ± ms de cada serie y si alguna bien tocada no salió limpia.
 
 ## 6. C drop
 
-1. Elegir la afinación C drop y hacer la **Prueba con ampli**.
+1. Elegir la afinación C drop y hacer la **Prueba con ampli**, que está en **Ajustes**.
 
 Devolver el resultado copiado. Si algo falló, guardar la grabación y las etiquetas en `grabaciones/`.

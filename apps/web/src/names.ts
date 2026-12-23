@@ -30,6 +30,17 @@ export function stepTitle({ string, pattern, root, prompt }: Step, solved = fals
   return string === null ? "" : stringName(string);
 }
 
+/** The big text of a question. `solved` when the answer can be seen. */
+export function headingOf(
+  { prompt, pitchClass, semitones }: Step,
+  solved: boolean,
+  sounding: boolean,
+): string {
+  if (solved || prompt === "note") return pitchClassName(pitchClass, settings.notation);
+  if (prompt === "ear") return sounding ? t().listen : t().repeatIt;
+  return prompt === "degree" ? degreeName(semitones ?? 0) : t().next;
+}
+
 /** "Do sostenido": how a voice has to say it. */
 function spokenNote(pitchClass: number): string {
   const [name = ""] = pitchClassName(

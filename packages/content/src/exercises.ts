@@ -4,7 +4,6 @@ import exercises from "./exercises.json" with { type: "json" };
 import { localized } from "./localized.ts";
 import patterns from "./patterns.json" with { type: "json" };
 
-/** In the order to learn them. So are the exercises inside each one. */
 export const MODULES = ["fretboard", "intervals", "scales", "ear", "tempo"] as const;
 export type Module = (typeof MODULES)[number];
 
@@ -26,6 +25,10 @@ const base = {
   id: v.pipe(v.string(), v.regex(/^[a-z]+(-[a-z]+)*$/)),
   module: v.picklist(MODULES),
   name: localized,
+  /** Easier or harder than what the player chose for the neck. */
+  neck: v.optional(
+    v.strictObject({ maxFret: v.optional(fret), accidentals: v.optional(v.boolean()) }),
+  ),
   /** Played with a metronome. The player starts here and speeds up. */
   tempo: v.optional(
     v.strictObject({
@@ -74,6 +77,9 @@ export interface ExerciseInfo {
   readonly id: string;
   readonly module: Module;
   readonly name: v.InferOutput<typeof localized>;
+  readonly neck?:
+    | { readonly maxFret?: number | undefined; readonly accidentals?: boolean | undefined }
+    | undefined;
   readonly tempo?: { readonly bpm: number; readonly notesPerBeat: 1 | 2 } | undefined;
 }
 export type Exercise = ExerciseInfo & ExerciseSpec;

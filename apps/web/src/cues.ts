@@ -54,6 +54,8 @@ export function createCues() {
 
   return {
     silence,
+    /** Seconds, on the clock of the clicks. */
+    now: () => context.currentTime,
     /** A click in so many seconds. */
     click(wait: number, kind: keyof typeof CLICKS) {
       const [hz, length, volume] = CLICKS[kind];

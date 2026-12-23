@@ -3,19 +3,34 @@ import type { Exercise } from "@bassup/content";
 import { createSignal, Match, onCleanup, Switch } from "solid-js";
 import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.tsx";
 import { Calibration } from "./Calibration.tsx";
+import { Follow } from "./Follow.tsx";
+import { Free, Home, Path } from "./Home.tsx";
 import { keepAwake, type Listening, openTuner, startListening } from "./listen.ts";
-import { Practice, type Progress, Summary } from "./Practice.tsx";
+import { Practice, Summary } from "./Practice.tsx";
 import { ProgressScreen } from "./ProgressScreen.tsx";
+import type { Unit } from "./plan.ts";
 import { keepProgress, loadPast, type Past, saveProfileSettings } from "./progress.ts";
+import type { Progress } from "./questions.ts";
+import { Session, type SessionPlan, SessionSummary, type SessionSummaryData } from "./Session.tsx";
 import { Setup } from "./Setup.tsx";
-import { saveSettings, t } from "./settings.ts";
+import { saveSettings, settings, t } from "./settings.ts";
 import { Tempo, TempoSummary, type TempoSummaryData } from "./Tempo.tsx";
 import { Tuner } from "./Tuner.tsx";
 
+/** What the player asked for. */
+type Request =
+  | { kind: "free"; exercise: Exercise }
+  | { kind: "session"; plan: SessionPlan }
+  | { kind: "ampTest" };
+
 type Screen =
-  | { at: "setup"; error: string | null }
-  | { at: "opening" | "quiet" | "progress" }
-  | { at: "playing"; heard: number; input: AudioInput; gate: number }
+  /** `retry` is what the microphone did not allow. */
+  | { at: "home"; error: string | null; retry: Request | null }
+  | { at: "opening" | "quiet" | "progress" | "path" | "free" | "settings" }
+  | { at: "playing"; heard: number; input: AudioInput; gate: number; request: Request }
+  | { at: "follow"; exercise: Exercise; past: Past }
+  | { at: "session"; plan: SessionPlan; listening: Listening | null }
+  | { at: "sessionSummary"; summary: SessionSummaryData }
   | { at: "tuner"; input: AudioInput }
   | { at: "practice"; exercise: Exercise; listening: Listening; past: Past }
   | { at: "tempo"; exercise: Exercise; listening: Listening; past: Past }
@@ -27,7 +42,7 @@ type Screen =
 export function App() {
   saveSettings();
   saveProfileSettings();
-  const [screen, setScreen] = createSignal<Screen>({ at: "setup", error: null });
+  const [screen, setScreen] = createSignal<Screen>({ at: "home", error: null, retry: null });
   let stop = () => {};
   onCleanup(() => stop());
 
@@ -36,35 +51,60 @@ export function App() {
     stop = () => {};
     setScreen(next);
   }
-  const home = (error: string | null = null) => show({ at: "setup", error });
+  const home = (error: string | null = null, retry: Request | null = null) =>
+    show({ at: "home", error, retry });
 
-  /** Without an exercise, the amp test. */
-  async function start(exercise?: Exercise) {
+  /** The app cannot check a test without hearing it. */
+  const canFollow = (request: Request) =>
+    request.kind === "free" || (request.kind === "session" && request.plan.kind === "daily");
+
+  async function follow(request: Request) {
     show({ at: "opening" });
-    const sleep = keepAwake();
-    try {
-      const listening = await startListening(exercise ? 0 : TEST_SECONDS, {
-        onOpen(input) {
-          stop = () => {
-            sleep();
-            void input.close();
-          };
-          input.onLost(() => home(t().errors.lost));
-        },
-        onQuiet: () => setScreen({ at: "quiet" }),
-        onPlay: (heard, input, gate) => setScreen({ at: "playing", heard, input, gate }),
-      });
-      if (!exercise) return setScreen({ at: "test", listening });
+    stop = keepAwake();
+    if (request.kind === "session") {
+      setScreen({ at: "session", plan: request.plan, listening: null });
+    } else if (request.kind === "free") {
+      const { exercise } = request;
       const past = await loadPast(exercise);
-      setScreen({ at: exercise.tempo ? "tempo" : "practice", exercise, listening, past });
-    } catch (error) {
-      sleep();
-      fail(error);
+      setScreen({ at: "follow", exercise, past });
     }
   }
 
-  function fail(error: unknown) {
-    home(t().errors[(error as Error).name] ?? t().unknownError);
+  async function start(request: Request) {
+    if (!settings.listens && canFollow(request)) return follow(request);
+    show({ at: "opening" });
+    const sleep = keepAwake();
+    /** The player went on without the microphone. */
+    let left = false;
+    const go = (next: Screen) => {
+      if (!left) setScreen(next);
+    };
+    try {
+      const listening = await startListening(request.kind === "ampTest" ? TEST_SECONDS : 0, {
+        onOpen(input) {
+          stop = () => {
+            left = true;
+            sleep();
+            void input.close();
+          };
+          input.onLost(() => home(t().errors.lost, request));
+        },
+        onQuiet: () => go({ at: "quiet" }),
+        onPlay: (heard, input, gate) => go({ at: "playing", heard, input, gate, request }),
+      });
+      if (request.kind === "ampTest") return go({ at: "test", listening });
+      if (request.kind === "session") return go({ at: "session", plan: request.plan, listening });
+      const { exercise } = request;
+      const past = await loadPast(exercise);
+      go({ at: exercise.tempo ? "tempo" : "practice", exercise, listening, past });
+    } catch (error) {
+      sleep();
+      fail(error, request);
+    }
+  }
+
+  function fail(error: unknown, retry: Request | null = null) {
+    home(t().errors[(error as Error).name] ?? t().unknownError, retry);
     console.error(error);
   }
 
@@ -90,10 +130,17 @@ export function App() {
     const now = screen();
     return now.at === at ? (now as Extract<Screen, { at: A }>) : undefined;
   };
-  function practice(exercise: Exercise) {
+  function practice(request: Request) {
     keepProgress();
-    void start(exercise);
+    void start(request);
   }
+  const daily = (): Request => ({
+    kind: "session",
+    plan: { kind: "daily", minutes: settings.minutes },
+  });
+  const test = (unit: Unit): Request => ({ kind: "session", plan: { kind: "test", unit } });
+  const ifPossible = (request: Request | null) =>
+    request && canFollow(request) ? () => void follow(request) : undefined;
   const message = (title: string, hint: string) => (
     <main class="stage">
       <section class="prompt" aria-live="polite">
@@ -105,15 +152,50 @@ export function App() {
 
   return (
     <Switch>
-      <Match when={when("setup")}>
+      <Match when={when("home")}>
         {(now) => (
-          <Setup
+          <Home
             error={now().error}
-            onPractice={practice}
-            onTest={() => start()}
+            onFollow={ifPossible(now().retry)}
+            onStart={() => practice(daily())}
             onTune={tune}
-            onProgress={() => show({ at: "progress" })}
+            onGo={(at) => show({ at })}
           />
+        )}
+      </Match>
+      <Match when={screen().at === "path"}>
+        <Path onTest={(unit) => practice(test(unit))} onBack={() => home()} />
+      </Match>
+      <Match when={screen().at === "free"}>
+        <Free
+          onPractice={(exercise) => practice({ kind: "free", exercise })}
+          onBack={() => home()}
+        />
+      </Match>
+      <Match when={screen().at === "settings"}>
+        <Setup onTest={() => start({ kind: "ampTest" })} onBack={() => home()} />
+      </Match>
+      <Match when={when("session")} keyed>
+        {({ plan, listening }) => (
+          <Session
+            plan={plan}
+            listening={listening}
+            onFinish={(summary) => show({ at: "sessionSummary", summary })}
+          />
+        )}
+      </Match>
+      <Match when={when("sessionSummary")} keyed>
+        {({ summary }) => (
+          <SessionSummary
+            summary={summary}
+            onAgain={() => start({ kind: "session", plan: summary.plan })}
+            onBack={() => home()}
+          />
+        )}
+      </Match>
+      <Match when={when("follow")} keyed>
+        {({ exercise, past }) => (
+          <Follow exercise={exercise} past={past} onFinish={() => show({ at: "free" })} />
         )}
       </Match>
       <Match when={screen().at === "progress"}>
@@ -127,6 +209,7 @@ export function App() {
             heard={now().heard}
             input={now().input}
             gate={now().gate}
+            onFollow={ifPossible(now().request)}
             onBack={() => home()}
           />
         )}
@@ -140,7 +223,7 @@ export function App() {
             exercise={exercise}
             listening={listening}
             past={past}
-            onFinish={(progress) => show({ at: "summary", exercise, progress })}
+            onFinish={({ progress }) => show({ at: "summary", exercise, progress })}
           />
         )}
       </Match>
@@ -158,7 +241,7 @@ export function App() {
         {(now) => (
           <TempoSummary
             summary={now().summary}
-            onAgain={() => start(now().exercise)}
+            onAgain={() => start({ kind: "free", exercise: now().exercise })}
             onBack={() => home()}
           />
         )}
@@ -175,14 +258,18 @@ export function App() {
         {(now) => (
           <Summary
             progress={now().progress}
-            onAgain={() => start(now().exercise)}
+            onAgain={() => start({ kind: "free", exercise: now().exercise })}
             onBack={() => home()}
           />
         )}
       </Match>
       <Match when={when("testSummary")}>
         {(now) => (
-          <TestSummary result={now().result} onAgain={() => start()} onBack={() => home()} />
+          <TestSummary
+            result={now().result}
+            onAgain={() => start({ kind: "ampTest" })}
+            onBack={() => home()}
+          />
         )}
       </Match>
     </Switch>

@@ -72,6 +72,7 @@ test("takes the progress to another device and back", async ({ browser, baseURL 
   await expect(other.getByText("Intentos sumados: 3")).toBeVisible();
   await other.getByRole("button", { name: "Volver" }).click();
   await expect(other.getByLabel("Afinación")).toHaveValue("bass-4-c");
+  await other.getByRole("button", { name: "Modo libre" }).click();
   await expect(other.getByRole("button", { name: "Notas al azar 67 %" })).toBeVisible();
   await other.close();
   await page.close();
@@ -99,6 +100,7 @@ test("each profile has its settings and progress", async ({ browser, baseURL }) 
   await expect(page.getByLabel("Perfil").getByRole("option")).toHaveCount(1);
   await page.reload();
   await expect(page.getByLabel("Afinación")).toHaveValue("bass-4-eb");
+  await page.getByRole("button", { name: "Modo libre" }).click();
   await expect(page.getByRole("button", { name: /%/ })).toHaveCount(0);
   await page.close();
 });

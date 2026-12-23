@@ -1,6 +1,6 @@
 # ADR 0012: Progreso guardado y repetición espaciada
 
-- Estado: aceptado
+- Estado: aceptado. La sugerencia la reemplaza el [ADR 0018](0018-practica-diaria.md)
 - Fecha: 2026-12-22
 - Aplica el [ADR 0002](0002-sqlite-opfs.md) y el modelo de eventos aprobado en la Fase 0.
 

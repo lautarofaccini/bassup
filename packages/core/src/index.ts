@@ -6,6 +6,7 @@ export * from "./neck-route.ts";
 export * from "./notation.ts";
 export * from "./note.ts";
 export { hzToMidi, midiToHz } from "./pitch.ts";
+export * from "./plan.ts";
 export * from "./skill.ts";
 export * from "./tempo.ts";
 export * from "./tuner.ts";
