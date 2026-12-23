@@ -7,7 +7,6 @@ async function run(
   baseURL: string | undefined,
   name: string,
   until: (page: Page) => Promise<void>,
-  args: string[] = [],
 ) {
   const browser = await chromium.launch({
     args: [
@@ -15,7 +14,6 @@ async function run(
       "--use-fake-ui-for-media-stream",
       `--use-file-for-fake-audio-capture=${wav}`,
       "--autoplay-policy=no-user-gesture-required",
-      ...args,
     ],
   });
   try {
@@ -47,6 +45,21 @@ async function run(
     return report;
   } finally {
     await browser.close();
+  }
+}
+
+/** Any four corners: the fake camera has no neck. */
+async function markNeck(page: Page) {
+  const photo = await page.locator(".view svg").boundingBox();
+  if (!photo) throw new Error("No photo");
+  const corners: [number, number][] = [
+    [0.9, 0.7],
+    [0.9, 0.5],
+    [0.3, 0.8],
+    [0.3, 0.4],
+  ];
+  for (const [x, y] of corners) {
+    await page.mouse.click(photo.x + x * photo.width, photo.y + y * photo.height);
   }
 }
 
@@ -88,36 +101,35 @@ test("the camera trial marks the neck and reports what it saw", async ({ baseURL
     length: 0.6,
   }));
   writeBass(wav, [...CALIBRATION, ...notes], 95);
-  const { steps } = await run(
-    wav,
-    baseURL,
-    "Cámara",
-    async (page) => {
-      await expect(page.getByText("la cuerda más grave cruza la cejuela")).toBeVisible({
-        timeout: 60_000,
-      });
-      const photo = await page.locator(".view svg").boundingBox();
-      if (!photo) throw new Error("No photo");
-      const corners: [number, number][] = [
-        [0.9, 0.7],
-        [0.9, 0.5],
-        [0.3, 0.8],
-        [0.3, 0.4],
-      ];
-      for (const [x, y] of corners) {
-        await page.mouse.click(photo.x + x * photo.width, photo.y + y * photo.height);
-      }
-      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/check.png` });
-      await page.getByRole("button", { name: "Sí, empezar" }).click();
-      await expect(page.getByText("Traste 3 · anular")).toBeVisible({ timeout: 15_000 });
-      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/play.png` });
-      await expect(page.getByText("3 de 24")).toBeVisible({ timeout: 15_000 });
-    },
-    process.env.CAMERA ? [`--use-file-for-fake-video-capture=${process.env.CAMERA}`] : [],
-  );
+  const { steps } = await run(wav, baseURL, "Cámara", async (page) => {
+    await expect(page.getByText("la cuerda más grave cruza la cejuela")).toBeVisible({
+      timeout: 60_000,
+    });
+    await markNeck(page);
+    await page.getByRole("button", { name: "Sí, empezar" }).click();
+    await expect(page.getByText("Traste 3 · anular")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("3 de 24")).toBeVisible({ timeout: 15_000 });
+  });
   expect(steps).toHaveLength(1);
-  expect(steps[0]).toMatchObject({ step: "positions", played: "2/24" });
-  expect(steps[0].notes[0]).toMatchObject({ string: 0, fret: 1, finger: 1 });
+  expect(steps[0]).toMatchObject({ step: "positions", shown: "2/24", heard: 2 });
+  expect(steps[0].notes[0]).toMatchObject({ string: 0, fret: 1, finger: 1, heard: true });
   expect(steps[0].notes[0].frames).toBeGreaterThan(0);
-  if (process.env.CAMERA) console.log(JSON.stringify(steps[0]));
+});
+
+test("the camera is measured also when the bass is not heard", async ({ baseURL }, info) => {
+  test.setTimeout(120_000);
+  const wav = info.outputPath("silent.wav");
+  writeBass(wav, CALIBRATION, 100);
+  const { steps } = await run(wav, baseURL, "Cámara", async (page) => {
+    await page.getByRole("button", { name: "Foto en 5 segundos" }).click({ timeout: 60_000 });
+    await expect(page.getByText("la cuerda más grave cruza la cejuela")).toBeVisible({
+      timeout: 20_000,
+    });
+    await markNeck(page);
+    await page.getByRole("button", { name: "Sí, empezar" }).click();
+    await expect(page.getByText("2 de 24")).toBeVisible({ timeout: 20_000 });
+  });
+  expect(steps[0]).toMatchObject({ shown: "1/24", heard: 0, stringRight: "0/1" });
+  expect(steps[0].notes[0]).toMatchObject({ string: 0, fret: 1, heard: false, seen: 0 });
+  expect(steps[0].notes[0].frames).toBeGreaterThan(0);
 });

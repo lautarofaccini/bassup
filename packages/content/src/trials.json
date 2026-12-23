@@ -1,7 +1,7 @@
 [
   {
     "id": "camera",
-    "version": 1,
+    "version": 2,
     "name": {
       "es": "Cámara: cuerda, traste y dedo",
       "en": "Camera: string, fret and finger"

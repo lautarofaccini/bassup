@@ -77,7 +77,7 @@ export function Home(props: {
           </button>
         </Show>
       </Show>
-      <Show when={updateState() !== "none"}>
+      <Show when={["ready", "installing", "failed"].includes(updateState())}>
         <button type="button" disabled={updateState() === "installing"} onClick={update}>
           {updateState() === "installing" ? t().updating : t().update}
         </button>
