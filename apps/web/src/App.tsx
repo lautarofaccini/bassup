@@ -70,7 +70,7 @@ export function App() {
     }
   }
 
-  async function start(request: Request) {
+  async function start(request: Request, again = false) {
     if (!settings.listens && canFollow(request)) return follow(request);
     show({ at: "opening" });
     const sleep = keepAwake();
@@ -80,18 +80,28 @@ export function App() {
       if (!left) setScreen(next);
     };
     try {
-      const listening = await startListening(request.kind === "ampTest" ? TEST_SECONDS : 0, {
-        onOpen(input) {
-          stop = () => {
-            left = true;
-            sleep();
-            void input.close();
-          };
-          input.onLost(() => home(t().errors.lost, request));
+      const listening = await startListening(
+        {
+          recordSeconds: request.kind === "ampTest" ? TEST_SECONDS : 0,
+          fixed: request.kind === "ampTest",
+          again,
         },
-        onQuiet: () => go({ at: "quiet" }),
-        onPlay: (heard, input, gate) => go({ at: "playing", heard, input, gate, request }),
-      });
+        {
+          onOpen(input) {
+            stop = () => {
+              left = true;
+              sleep();
+              void input.close();
+            };
+            input.onLost(() => home(t().errors.lost, request));
+          },
+          onQuiet: () => go({ at: "quiet" }),
+          onPlay: (heard, input, gate) => go({ at: "playing", heard, input, gate, request }),
+          onUnheard: () => {
+            if (!left) void start(request, true);
+          },
+        },
+      );
       if (request.kind === "ampTest") return go({ at: "test", listening });
       if (request.kind === "session") return go({ at: "session", plan: request.plan, listening });
       const { exercise } = request;

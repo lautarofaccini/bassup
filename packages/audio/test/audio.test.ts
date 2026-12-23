@@ -1,5 +1,14 @@
 import { expect, test } from "vitest";
-import { encodeWav, measureNoise, measurePlaying, realPlucks, soundWasLost } from "../src/index.ts";
+import {
+  encodeWav,
+  followLoudness,
+  measureNoise,
+  measurePlaying,
+  realPlucks,
+  soundWasLost,
+  stillApplies,
+  watchUnheard,
+} from "../src/index.ts";
 
 test("the gate follows the usual noise, not a single knock", () => {
   const quiet = Array.from({ length: 30 }, () => 0.004);
@@ -45,4 +54,37 @@ test("a noisy room keeps the gate over the noise", () => {
   expect(gate).toBeCloseTo(0.075);
   expect(still).toBeGreaterThan(0.03);
   expect(still).toBeLessThan(gate);
+});
+
+test("a remembered loudness works until the noise gets close to it", () => {
+  const before = { playing: 0.6, noise: 0.003 };
+  expect(stillApplies(measureNoise([0.004]), before)).toBe(true);
+  expect(stillApplies(measureNoise([0.08]), { playing: 0.3, noise: 0.003 })).toBe(false);
+  // It was already that noisy when it was learned.
+  expect(stillApplies(measureNoise([0.08]), { playing: 0.3, noise: 0.07 })).toBe(true);
+});
+
+test("the gate follows the volume, not a few soft notes or finger noise", () => {
+  const noise = measureNoise([0.002]);
+  const start = measurePlaying(noise, [0.6, 0.6, 0.6]);
+  const next = followLoudness(noise, start);
+  const play = (levels: number[]) => levels.map(next).filter((each) => each !== null);
+  expect(play([0.6, 0.5, 0.7, 0.3, 0.02, 0.6, 0.55, 0.3])).toEqual([]);
+  const lower = play(Array.from({ length: 8 }, () => 0.15));
+  expect(lower.at(-1)?.gate).toBeCloseTo(0.03);
+  const louder = play(Array.from({ length: 8 }, () => 0.9));
+  expect(louder.at(-1)?.gate).toBeCloseTo(0.18);
+});
+
+test("notices a player who is not heard", () => {
+  const noise = measureNoise([0.002]);
+  const string = { level: 0.02, clarity: 0.95 };
+  const room = { level: 0.02, clarity: 0.3 };
+  const count = (reading: typeof string) => {
+    const isUnheard = watchUnheard(noise, 10);
+    for (let i = 0; i < 2000; i++) if (isUnheard(reading, 10 + i * 0.043)) return i * 0.043;
+    return null;
+  };
+  expect(count(string)).toBeCloseTo(1.9, 1);
+  expect(count(room)).toBeCloseTo(30, 0);
 });
