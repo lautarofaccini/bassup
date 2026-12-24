@@ -1,0 +1,90 @@
+import { expect, test } from "@playwright/test";
+import { openWith } from "./app.ts";
+import { CALIBRATION, writeBass } from "./bass.ts";
+
+const TAB = `Riff · 80 BPM
+
+G|----------------|----------------|
+D|----------------|0---------------|
+A|--------3---5---|----------------|
+E|3---5-----------|----------------|
+`;
+const file = (name: string, text: string) => ({
+  name,
+  mimeType: "text/plain",
+  buffer: Buffer.from(text),
+});
+
+test("a tablature is opened, practised in parts and kept", async ({ baseURL }, info) => {
+  test.setTimeout(120_000);
+  const wav = info.outputPath("song.wav");
+  writeBass(wav, CALIBRATION, 100);
+  await openWith(wav, baseURL, async (page) => {
+    await page.getByRole("button", { name: "Tablaturas" }).click();
+    const picker = page.locator("input[type=file]");
+    await picker.setInputFiles(file("notes.txt", "Hello"));
+    await expect(page.getByRole("alert")).toHaveText(/No encontré una tablatura/);
+    await picker.setInputFiles(file("Riff.txt", TAB));
+    await expect(page.getByRole("heading", { name: "Riff" })).toBeVisible();
+    const bars = page.locator(".measure svg");
+    await expect(bars).toHaveCount(2);
+    await expect(bars.first()).toHaveAttribute("aria-label", "Compás 1: 3 5 3 5");
+    await page.getByRole("button", { name: "Escuchar la tablatura" }).click();
+    await expect(page.locator(".measure .now")).toBeAttached();
+    await page.getByRole("button", { name: "Parar" }).click();
+
+    await page.getByLabel("Hasta el compás").selectOption({ label: "1" });
+    await page.getByRole("button", { name: "Más rápido" }).click();
+    await page.getByRole("button", { name: "Practicar 1 compás" }).click();
+    await expect(page.locator(".measure .now")).toBeAttached({ timeout: 40_000 });
+    await expect(bars).toHaveCount(1);
+    await page.getByRole("button", { name: "Siguiente parte" }).click();
+    await expect(bars).toHaveAttribute("aria-label", "Compás 2: 0");
+    // Nobody plays: it waits.
+    await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 40_000 });
+    await page.getByRole("button", { name: "Terminar" }).click();
+    await page.getByRole("button", { name: "Volver" }).click();
+    await page.getByRole("button", { name: /^Riff/ }).click();
+    await expect(page.getByLabel("Desde el compás")).toHaveValue("1");
+    await expect(page.getByText("75 %")).toBeVisible();
+  });
+});
+
+test("tells how a pass of the tablature went", async ({ baseURL }, info) => {
+  test.setTimeout(120_000);
+  const wav = info.outputPath("pass.wav");
+  // The same note on every beat of 80 BPM: whenever the count starts, some of them fit.
+  const beat = 60 / 80;
+  const pulse = Array.from({ length: 100 }, (_, i) => ({
+    at: 9 + i * beat,
+    midi: 31,
+    length: 0.65,
+  }));
+  writeBass(wav, [...CALIBRATION, ...pulse], 90);
+  const song =
+    "Riff 80 BPM\nG|----------------|\nD|----------------|\nA|----------------|\nE|3---3---3---3---|\n";
+  await openWith(wav, baseURL, async (page) => {
+    await page.getByRole("button", { name: "Tablaturas" }).click();
+    await page.locator("input[type=file]").setInputFiles(file("Pulse.txt", song));
+    for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Más rápido" }).click();
+    await expect(page.getByText("100 %")).toBeVisible();
+    await page.getByRole("button", { name: "Practicar 1 compás" }).click();
+    await expect(page.locator(".measure .sign")).toHaveCount(4, { timeout: 60_000 });
+    await expect(page.locator(".measure .bad, .measure .good")).toHaveCount(4);
+    await expect(page.getByRole("heading", { name: /¡Limpia!|de 4 notas/ })).toBeVisible();
+  });
+});
+
+test("a file with more than one instrument asks which one", async ({ baseURL }, info) => {
+  const wav = info.outputPath("silence.wav");
+  writeBass(wav, CALIBRATION, 10);
+  const part = (id: string, step: string) =>
+    `<part id="${id}"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>${step}</step><octave>2</octave></pitch><duration>4</duration><voice>1</voice><type>whole</type></note></measure></part>`;
+  const score = `<?xml version="1.0"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Voz</part-name></score-part><score-part id="P2"><part-name>Tuba</part-name></score-part></part-list>${part("P1", "C")}${part("P2", "G")}</score-partwise>`;
+  await openWith(wav, baseURL, async (page) => {
+    await page.getByRole("button", { name: "Tablaturas" }).click();
+    await page.locator("input[type=file]").setInputFiles(file("Duo.musicxml", score));
+    await page.getByRole("button", { name: "Tuba" }).click();
+    await expect(page.locator(".measure svg")).toHaveAttribute("aria-label", "Compás 1: 0");
+  });
+});

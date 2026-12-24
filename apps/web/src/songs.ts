@@ -1,0 +1,49 @@
+import type { Song } from "@bassup/core";
+import type { ReadScore } from "@bassup/scores";
+import { createStore } from "./store.ts";
+
+/** A tablature to practise, and where the player was. */
+export interface KeptSong {
+  readonly id: string;
+  readonly profileId: string;
+  /** When it was added, in milliseconds. */
+  readonly at: number;
+  readonly name: string;
+  readonly song: Song;
+  /** Bars of the section: the second one is left out. */
+  readonly from: number;
+  readonly to: number;
+  /** Part of the written tempo, from 0 to 100. */
+  readonly speed: number;
+}
+
+export type SongPlace = Pick<KeptSong, "from" | "to" | "speed">;
+
+export const songs = createStore<KeptSong>("bassup-songs", "songs");
+
+/** What fits in the hands at first. */
+const SECTION = 4;
+const FIRST_SPEED = 70;
+export const SLOWEST_SPEED = 40;
+export const FULL_SPEED = 100;
+
+export const newSong = (
+  name: string,
+  song: Song,
+  { id, profileId, at }: Pick<KeptSong, "id" | "profileId" | "at">,
+): KeptSong => {
+  // The bass may come in later.
+  const first = song.notes[0]?.at ?? 0;
+  const from = Math.max(
+    0,
+    song.bars.findIndex(({ at, beats }) => first < at + beats - 0.001),
+  );
+  const to = Math.min(song.bars.length, from + SECTION);
+  return { id, profileId, at, name, song, from, to, speed: FIRST_SPEED };
+};
+
+/** The formats weigh a lot: they are loaded the first time that a file is opened. */
+export async function readFile(file: File): Promise<ReadScore | null> {
+  const { readScore } = await import("./scores.ts");
+  return readScore(new Uint8Array(await file.arrayBuffer()), file.name);
+}

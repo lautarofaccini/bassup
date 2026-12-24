@@ -21,7 +21,7 @@ Antes de decidir qué construir o cómo tiene que sentirse, leer `docs/filosofia
 | `pnpm e2e`                        | Playwright (la primera vez: `pnpm e2e:install`)                          |
 | `pnpm e2e:slow`                   | Playwright con poco procesador, como en CI. Antes, `pnpm build`          |
 
-Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y tests si hay cambios. Antes de subir cambios en la interfaz o en los e2e, correr `pnpm e2e:slow`; si una prueba es nueva o depende del tiempo, repetirla (`pnpm e2e:slow trials --repeat-each=3`). Cada PR publica una preview en Cloudflare Pages; `main` publica producción.
+Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y tests si hay cambios. Antes de subir cambios en la interfaz o en los e2e, correr `pnpm e2e:slow`; si una prueba es nueva o depende del tiempo, repetirla (`pnpm e2e:slow trials --repeat-each=3`). Si en Windows fallan pruebas que nadie tocó, correrlas en Linux: `wsl bash scripts/e2e-linux.sh`. Cada PR publica una preview en Cloudflare Pages; `main` publica producción.
 
 ## Estructura
 
@@ -35,6 +35,7 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - `packages/core`: lógica musical en TypeScript puro.
 - `packages/content`: afinaciones, ejercicios y camino como JSON validado con Valibot.
 - `packages/vision`: cámara, puntas de los dedos y ubicación del mástil (ADR 0024).
+- `packages/scores`: lector de Guitar Pro, MusicXML y texto (ADR 0031).
 - `packages/db`: progreso en SQLite, dentro de un Worker (ADR 0012).
 - `docs/adr`: decisiones de arquitectura.
 

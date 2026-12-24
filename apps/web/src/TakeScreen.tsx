@@ -8,8 +8,8 @@ import {
   tabText,
 } from "@bassup/core";
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { type Clip, saveClip } from "./clips.ts";
-import { createCues, type Sounding } from "./cues.ts";
+import { type Clip, clips } from "./clips.ts";
+import { createCues, type Sounding, soundOf } from "./cues.ts";
 import { type FileToSave, timestamp } from "./files.ts";
 import { SaveFiles } from "./SaveFiles.tsx";
 import { Check } from "./Setup.tsx";
@@ -20,10 +20,7 @@ import { barSeconds, barsFor, cutSound, readSound, type Take, writeTab } from ".
 /** Sound kept before the first bar, in seconds: the first note may be early. */
 const EARLY = 0.1;
 const WAIT = 0.15;
-const AHEAD = 1.5;
-const EVERY_MS = 200;
 const TECHNIQUES: readonly TabTechnique[] = ["hammer", "pull", "slide", "bend", "vibrato", "tap"];
-const TOUCHES = { hammer: "legato", pull: "legato", tap: "legato" } as const;
 
 interface Sound {
   readonly samples: Float32Array<ArrayBuffer>;
@@ -32,7 +29,11 @@ interface Sound {
 }
 
 /** Listens to an improvisation, corrects its tablature and keeps a part of it. */
-export function TakeScreen(props: { source: { take: Take } | { clip: Clip }; onDone: () => void }) {
+export function TakeScreen(props: {
+  source: { take: Take } | { clip: Clip };
+  onPractice: (clip: Clip) => void;
+  onDone: () => void;
+}) {
   const { source } = props;
   const clip = "clip" in source ? source.clip : null;
   const bpm = "clip" in source ? source.clip.bpm : source.take.bpm;
@@ -53,6 +54,8 @@ export function TakeScreen(props: { source: { take: Take } | { clip: Clip }; onD
   const [name, setName] = createSignal(clip?.name ?? t().takeName(new Date(at)));
   const [withSound, setWithSound] = createSignal(clip ? clip.audio !== null : true);
   const [failed, setFailed] = createSignal(false);
+  /** As it was kept the last time. */
+  const [saved, setSaved] = createSignal(clip);
   const [files, setFiles] = createSignal<readonly FileToSave[] | null>(null);
 
   onMount(async () => {
@@ -85,10 +88,10 @@ export function TakeScreen(props: { source: { take: Take } | { clip: Clip }; onD
 
   /** Bar that sounds now, with its fraction. */
   const [now, setNow] = createSignal<number | null>(null);
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let stop = () => {};
   let frame = 0;
   function halt() {
-    clearInterval(timer);
+    stop();
     cancelAnimationFrame(frame);
     cues.silence();
     setNow(null);
@@ -105,27 +108,15 @@ export function TakeScreen(props: { source: { take: Take } | { clip: Clip }; onD
       const place = (index: number) => Math.max(0, Math.round((lead + index * bar) * sampleRate));
       cues.sample(samples.slice(place(first), place(last)), sampleRate, WAIT);
     }
-    const written = what === "tab" ? barsOf(notes(), first, last) : [];
-    let ready = 0;
-    // Little by little: every note is a sound to prepare.
-    const prepare = () => {
-      const near: Sounding[] = [];
-      const passed = cues.now() - start;
-      for (let note = written[ready]; note && note.slot * slot < passed + AHEAD; ) {
-        near.push(soundingOf(note));
-        note = written[++ready];
-      }
-      if (near.length > 0) cues.strum(near, tuned.a4Hz, start - cues.now());
-    };
     const soundingOf = (note: TabNote): Sounding => ({
       at: note.slot * slot,
       length: note.length * slot,
       midi: (tuned.strings[note.string]?.midi ?? 0) + (note.fret ?? 0),
-      bends: note.how === "bend",
-      touch: note.fret === null ? "muted" : (TOUCHES[note.how as "hammer"] ?? "pluck"),
+      ...soundOf(note),
     });
-    timer = setInterval(prepare, EVERY_MS);
-    prepare();
+    if (what === "tab") {
+      stop = cues.stream(barsOf(notes(), first, last).map(soundingOf), tuned.a4Hz, start);
+    }
     const follow = () => {
       const place = first + (cues.now() - start) / bar;
       if (place >= last) return halt();
@@ -206,7 +197,8 @@ export function TakeScreen(props: { source: { take: Take } | { clip: Clip }; onD
         audio,
         lead: recorded ? recorded.lead + from() * bar - start : 0,
       };
-      await saveClip(kept);
+      await clips.save(kept);
+      setSaved(kept);
       const title = `bassup-${timestamp(new Date(at))}`;
       const names = tuned.strings.map(({ letter, accidental }) => letter + accidental);
       const text = `${kept.name} · ${bpm} BPM\n\n${tabText(kept.notes, names)}\n`;
@@ -383,6 +375,13 @@ export function TakeScreen(props: { source: { take: Take } | { clip: Clip }; onD
           {(ready) => (
             <div class="actions">
               <p role="status">{t().takeSaved}</p>
+              <Show when={saved()}>
+                {(kept) => (
+                  <button type="button" onClick={() => props.onPractice(kept())}>
+                    {t().practiseTake}
+                  </button>
+                )}
+              </Show>
               <SaveFiles files={ready} />
             </div>
           )}

@@ -20,7 +20,7 @@ import {
   type Status,
 } from "@bassup/db";
 import { batch, createEffect, createSignal } from "solid-js";
-import { deleteClips } from "./clips.ts";
+import { clips } from "./clips.ts";
 import type { Listening } from "./listen.ts";
 import {
   instrument,
@@ -30,6 +30,7 @@ import {
   tuning,
   useProfile,
 } from "./settings.ts";
+import { songs } from "./songs.ts";
 
 const [status, setStatus] = createSignal<Status>("opening");
 const [history, setHistory] = createSignal<readonly ExerciseHistory[]>([]);
@@ -63,7 +64,8 @@ const opened = store.profiles().then((all) => {
     useProfile(first.id, first.settings);
   }
 });
-opened.catch(() => {}); // The status already tells.
+/** Until then, the first time, nobody is practising yet. */
+export const profileKnown = opened.catch(() => {}); // The status already tells.
 
 export async function refresh() {
   if (status() !== "ready") return;
@@ -114,7 +116,7 @@ export async function createProfile() {
 }
 
 export async function deleteProfile() {
-  await deleteClips(settings.profileId);
+  await Promise.all([clips, songs].map((kept) => kept.removeAll(settings.profileId)));
   await store.append(createEvent("profile.deleted", settings.profileId, null, {}));
   const all = await store.profiles();
   setProfiles(all);

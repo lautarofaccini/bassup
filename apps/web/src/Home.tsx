@@ -46,7 +46,9 @@ export function Home(props: {
   onFollow: (() => void) | undefined;
   onStart: () => void;
   onAssess: () => void;
-  onGo: (screen: "levels" | "free" | "improvise" | "progress" | "settings" | "trials") => void;
+  onGo: (
+    screen: "levels" | "free" | "improvise" | "songs" | "progress" | "settings" | "trials",
+  ) => void;
   onTune: () => void;
 }) {
   onMount(() => void refresh().catch(console.warn));
@@ -147,6 +149,9 @@ export function Home(props: {
         </button>
         <button type="button" onClick={() => props.onGo("improvise")}>
           {t().improvise}
+        </button>
+        <button type="button" onClick={() => props.onGo("songs")}>
+          {t().songs}
         </button>
         <button type="button" onClick={() => props.onTune()}>
           {t().tuner}

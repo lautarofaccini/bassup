@@ -806,6 +806,7 @@ button:active:enabled {
   gap: 0.8rem 0;
 }
 .measure {
+  max-width: 100%;
   padding: 0;
   border: 0;
   border-right: 2px solid var(--muted);
@@ -967,4 +968,36 @@ button:active:enabled {
   .practice .neck .spot {
     animation: none;
   }
+}
+
+.sheet {
+  --beat: 4.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* As big as it fits: it is read from the bass. */
+.prompt .sheet {
+  --beat: clamp(4.75rem, min(11cqw, 22cqh), 9rem);
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 9rem;
+  align-content: start;
+  justify-content: center;
+  overflow: auto;
+}
+.measure .good .back {
+  fill: #1f4a33;
+}
+.measure .bad .back {
+  fill: #5a2a22;
+}
+.measure .good .sign {
+  fill: var(--right);
+}
+.measure .bad .sign {
+  fill: var(--wrong);
 }

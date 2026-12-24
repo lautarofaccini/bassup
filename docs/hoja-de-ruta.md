@@ -77,9 +77,12 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 
 ## 7. Tablaturas
 
-- [ ] Cargar una tablatura (Guitar Pro, MusicXML o texto).
-- [ ] Practicarla entera o por secciones, más lento y en bucle.
-- [ ] Evaluar notas, tiempos, silencios, duraciones y técnicas.
+- [x] Cargar una tablatura: Guitar Pro, MusicXML o texto ([ADR 0031](adr/0031-tablaturas.md)).
+- [x] Practicarla entera o por secciones, más lento y en bucle. También las improvisaciones guardadas.
+- [x] Evaluar notas, tiempos, silencios y duraciones.
+- [ ] Medirlo con [el bajo](pruebas/tablaturas.md).
+- [ ] Evaluar técnicas.
+- [ ] Que sumen a la racha y a los objetivos del día.
 - [ ] Reproducir lo tocado con los errores marcados.
 
 ## 8. Interfaz

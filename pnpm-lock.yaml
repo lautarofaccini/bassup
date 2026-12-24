@@ -224,6 +224,9 @@ importers:
       '@bassup/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@bassup/scores':
+        specifier: workspace:*
+        version: link:../../packages/scores
       '@bassup/vision':
         specifier: workspace:*
         version: link:../../packages/vision
@@ -314,6 +317,19 @@ importers:
       valibot:
         specifier: 1.6.0
         version: 1.6.0(typescript@7.1.2)
+    devDependencies:
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))
+
+  packages/scores:
+    dependencies:
+      '@bassup/core':
+        specifier: workspace:*
+        version: link:../core
+      '@coderline/alphatab':
+        specifier: 1.9.0
+        version: 1.9.0
     devDependencies:
       vitest:
         specifier: 5.1.2
@@ -983,6 +999,18 @@ packages:
       vitest: ^4.1.0 || ^5.0.0
     peerDependenciesMeta:
       vitest:
+        optional: true
+
+  '@coderline/alphatab@1.9.0':
+    resolution: {integrity: sha512-pG/Um03DdiTW7i9KR+rPTRRnzIW5oJBWs67altBXtCkxGvUG1RuvkgRTZO3GIaOD2vATjcw+5OevMZl9I2/T+Q==}
+    engines: {node: '>=6.0.0'}
+    peerDependencies:
+      '@coderline/alphatab-vite': ^1.9.0
+      '@coderline/alphatab-webpack': ^1.9.0
+    peerDependenciesMeta:
+      '@coderline/alphatab-vite':
+        optional: true
+      '@coderline/alphatab-webpack':
         optional: true
 
   '@commitlint/cli@21.3.0':
@@ -4379,6 +4407,8 @@ snapshots:
       undici: 8.13.1
     optionalDependencies:
       vitest: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))
+
+  '@coderline/alphatab@1.9.0': {}
 
   '@commitlint/cli@21.3.0(conventional-commits-parser@7.1.6)(typescript@7.1.2)':
     dependencies:
