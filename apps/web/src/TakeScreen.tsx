@@ -10,9 +10,11 @@ import {
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { type Clip, clips } from "./clips.ts";
 import { createCues, type Sounding, soundOf } from "./cues.ts";
+import { Check } from "./fields.tsx";
 import { type FileToSave, timestamp } from "./files.ts";
+import { Icon, IconButton } from "./icons.tsx";
 import { SaveFiles } from "./SaveFiles.tsx";
-import { Check } from "./Setup.tsx";
+import { Inner } from "./Shell.tsx";
 import { instrument, settings, t, tuning } from "./settings.ts";
 import { Tab, type TabPlace } from "./Tab.tsx";
 import { barSeconds, barsFor, cutSound, readSound, type Take, writeTab } from "./take.ts";
@@ -259,15 +261,12 @@ export function TakeScreen(props: {
           {(how) => <option value={how}>{t().tabTechniques[how]}</option>}
         </For>
       </select>
-      <button type="button" onClick={remove}>
-        {t().deleteNote}
-      </button>
+      <IconButton icon="trash" label={t().deleteNote} onClick={remove} />
     </section>
   );
 
   return (
-    <main class="setup take">
-      <h1>{clip ? clip.name : t().yourTake}</h1>
+    <Inner class="take" title={clip ? clip.name : t().yourTake} onBack={props.onDone}>
       <Show when={state() === "writing"}>
         <p role="status">{t().writingTab}</p>
       </Show>
@@ -282,16 +281,19 @@ export function TakeScreen(props: {
             when={now() === null}
             fallback={
               <button type="button" class="primary" onClick={halt}>
+                <Icon name="stop" />
                 {t().stopPlaying}
               </button>
             }
           >
             <Show when={sound()}>
               <button type="button" class="primary" onClick={() => play("sound")}>
+                <Icon name="start" />
                 {t().playTake}
               </button>
             </Show>
             <button type="button" onClick={() => play("tab")}>
+              <Icon name="tab" />
               {t().playTab}
             </button>
           </Show>
@@ -392,9 +394,12 @@ export function TakeScreen(props: {
           </p>
         </Show>
       </Show>
-      <button type="button" onClick={() => props.onDone()}>
-        {clip || files() ? t().back : t().discardTake}
-      </button>
-    </main>
+      <Show when={!clip && !files()}>
+        <button type="button" onClick={() => props.onDone()}>
+          <Icon name="trash" />
+          {t().discardTake}
+        </button>
+      </Show>
+    </Inner>
   );
 }

@@ -89,6 +89,8 @@ pub struct AttackDetector {
     bands: [Band; BANDS],
     /// Loudest sample of each band in the latest blocks.
     history: Vec<[f32; BANDS]>,
+    /// Loudest sample of the whole sound in the same blocks.
+    loudness: Vec<f32>,
     pos: usize,
     /// Blocks of `history` that cover a period of the note that is sounding.
     compared: usize,
@@ -113,6 +115,7 @@ impl AttackDetector {
                 Band::new(sample_rate, LOWEST_BAND_HZ * (1 << i) as f32)
             }),
             history: vec![[0.0; BANDS]; blocks],
+            loudness: vec![0.0; blocks],
             pos: 0,
             compared: blocks,
             before: [0.0; BANDS],
@@ -165,6 +168,7 @@ impl AttackDetector {
         self.hole = if loudest == 0.0 { self.hole + BLOCK } else { 0 };
         if self.hole == 0 || self.hole > self.max_hole {
             self.history[self.pos] = now;
+            self.loudness[self.pos] = loudest;
             self.pos = (self.pos + 1) % self.history.len();
         }
         self.since = self.since.saturating_add(BLOCK);
@@ -177,6 +181,15 @@ impl AttackDetector {
         self.before = before;
         self.bends.pluck = self.bends.now.max(bend_before);
         Some(start)
+    }
+
+    /// Loudest sample during the latest period of a note, or of the lowest one.
+    pub fn loudness(&self, hz: Option<f32>) -> f32 {
+        let len = self.loudness.len();
+        let blocks = hz.map_or(len, |hz| self.blocks_of(hz));
+        (1..=blocks).fold(0.0, |max, ago| {
+            self.loudness[(self.pos + len - ago) % len].max(max)
+        })
     }
 
     fn blocks_of(&self, hz: f32) -> usize {

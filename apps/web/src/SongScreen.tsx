@@ -1,17 +1,41 @@
-import { fitSong, songPlace, songTime } from "@bassup/core";
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import {
+  type ChosenFingers,
+  type Finger,
+  fingerKeys,
+  fitSong,
+  type PlacedNote,
+  type PluckFinger,
+  songPlace,
+  songTime,
+} from "@bassup/core";
+import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { createCues, type Sounding, soundOf } from "./cues.ts";
+import { songFingers } from "./fingering.ts";
+import { Icon, Segments } from "./icons.tsx";
+import { Inner } from "./Shell.tsx";
 import { SongTab } from "./SongTab.tsx";
 import { instrument, t, tuning } from "./settings.ts";
-import { FULL_SPEED, type KeptSong, SLOWEST_SPEED, type SongPlace } from "./songs.ts";
+import {
+  FULL_SPEED,
+  type KeptSong,
+  SLOWEST_SPEED,
+  type SongFingers,
+  type SongPlace,
+} from "./songs.ts";
+import { TempoChoice } from "./TempoChoice.tsx";
 
 const WAIT = 0.15;
 const STEP = 5;
+const LEFT: readonly Finger[] = [1, 2, 3, 4];
+const RIGHT: readonly PluckFinger[] = [1, 2];
+const numbered = <T extends number>(finger: T) => [finger, String(finger)] as const;
 
 /** Chooses what part of a tablature to practise, and how fast. */
 export function SongScreen(props: {
   song: KeptSong;
   onStart: (place: SongPlace) => void;
+  /** Something changed that is worth keeping. */
+  onKeep: (place: SongPlace) => void;
   onBack: () => void;
 }) {
   const { song } = props.song;
@@ -21,6 +45,20 @@ export function SongScreen(props: {
   const [to, setTo] = createSignal(props.song.to);
   const [speed, setSpeed] = createSignal(props.song.speed);
   const [now, setNow] = createSignal<number | null>(null);
+  const [corrected, setCorrected] = createSignal<SongFingers>(props.song.fingers ?? {});
+  const [chosen, setChosen] = createSignal<PlacedNote | null>(null);
+  const keys = fingerKeys(fitted);
+  const fingers = createMemo(() => songFingers(fitted, corrected()));
+  const own = (note: PlacedNote) => corrected()[keys.get(note) ?? ""];
+  const place = (): SongPlace => ({ from: from(), to: to(), speed: speed(), fingers: corrected() });
+  const choose = (note: PlacedNote) => setChosen((now) => (now === note ? null : note));
+  /** Every bar like this one changes, and the notes around adapt to it. */
+  function correct(note: PlacedNote, fingers: ChosenFingers) {
+    const { [keys.get(note) ?? ""]: _, ...others } = corrected();
+    const isEmpty = !fingers.left && !fingers.right;
+    setCorrected(isEmpty ? others : { ...others, [keys.get(note) ?? ""]: fingers });
+    props.onKeep(place());
+  }
   const cues = createCues();
   onCleanup(cues.close);
   let stop = () => {};
@@ -75,8 +113,7 @@ export function SongScreen(props: {
   const faster = (by: number) =>
     change(() => setSpeed((speed) => Math.min(FULL_SPEED, Math.max(SLOWEST_SPEED, speed + by))));
   return (
-    <main class="setup take">
-      <h1>{props.song.name}</h1>
+    <Inner class="take" title={props.song.name} onBack={props.onBack}>
       <Show when={fitted.lost > 0}>
         <p class="error">{t().lostNotes(fitted.lost)}</p>
       </Show>
@@ -125,30 +162,46 @@ export function SongScreen(props: {
         >
           {t().wholeSong}
         </button>
-        <div class="bpm">
-          <button type="button" aria-label={t().slower} onClick={() => faster(-STEP)}>
-            −
-          </button>
-          <strong>
-            {speed()} % <small>{bpm()} BPM</small>
-          </strong>
-          <button type="button" aria-label={t().faster} onClick={() => faster(STEP)}>
-            +
-          </button>
-        </div>
+        <TempoChoice
+          text={
+            <>
+              {speed()} % <small>{bpm()} BPM</small>
+            </>
+          }
+          by={STEP}
+          onChange={faster}
+        />
       </div>
       <div class="player">
-        <button
-          type="button"
-          class="primary"
-          onClick={() => props.onStart({ from: from(), to: to(), speed: speed() })}
-        >
+        <button type="button" class="primary" onClick={() => props.onStart(place())}>
+          <Icon name="start" />
           {t().practiseBars(to() - from())}
         </button>
         <button type="button" onClick={() => (now() === null ? listen() : halt())}>
+          <Icon name={now() === null ? "sound" : "stop"} />
           {now() === null ? t().playTab : t().stopPlaying}
         </button>
       </div>
+      <Show when={chosen()} keyed fallback={<p class="editor">{t().chooseFinger}</p>}>
+        {(note) => (
+          <section class="editor">
+            <Segments
+              label={t().leftHand}
+              shown
+              value={own(note)?.left ?? null}
+              options={[[null, t().autoFinger] as const, ...LEFT.map(numbered)]}
+              onChange={(left) => correct(note, { ...own(note), left: left ?? undefined })}
+            />
+            <Segments
+              label={t().rightHand}
+              shown
+              value={own(note)?.right ?? null}
+              options={[[null, t().autoFinger] as const, ...RIGHT.map(numbered)]}
+              onChange={(right) => correct(note, { ...own(note), right: right ?? undefined })}
+            />
+          </section>
+        )}
+      </Show>
       <SongTab
         bars={song.bars}
         notes={fitted.notes}
@@ -158,10 +211,10 @@ export function SongScreen(props: {
         from={from()}
         to={to()}
         now={now()}
+        fingers={fingers()}
+        chosen={chosen()}
+        onChoose={choose}
       />
-      <button type="button" onClick={() => props.onBack()}>
-        {t().back}
-      </button>
-    </main>
+    </Inner>
   );
 }

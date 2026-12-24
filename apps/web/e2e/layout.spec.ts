@@ -1,4 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import { go, withoutMicrophone } from "./app.ts";
+
+test.use({ locale: "es-AR" });
 
 /** A notebook, one with a big zoom, a big screen and a phone in both positions. */
 const SCREENS = [
@@ -26,25 +29,38 @@ const measure = (page: Page) =>
 test("every exercise fits in the screen, without scrolling", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
-  await page.getByLabel(/^(Practise without a|Practicar sin) micr/).check();
-  await page.getByRole("button", { name: /^(Free mode|Modo libre)$/ }).click();
-  const exercises = page.locator(".choice > button:not(.help)");
-  const count = await exercises.count();
-  expect(count).toBeGreaterThan(20);
-  for (let i = 0; i < count; i++) {
-    const name = await exercises.nth(i).textContent();
-    await exercises.nth(i).click();
-    const start = page.getByRole("button", { name: /^(Start|Empezar)$/ });
-    await expect(start.or(page.locator(".neck")).first()).toBeAttached();
-    if (await start.isVisible()) await start.click();
-    await expect(page.locator(".neck")).toBeAttached();
-    for (const screen of SCREENS) {
-      await page.setViewportSize(screen);
-      const { outside, neck } = await measure(page);
-      const where = `${name} in ${screen.width}x${screen.height}`;
-      expect.soft(outside, where).toBeLessThanOrEqual(1);
-      expect.soft(neck, where).toBeGreaterThan(55);
-    }
-    await page.getByRole("button", { name: /^(Stop|Finish|End|Terminar)$/ }).click();
+  await withoutMicrophone(page);
+  await go(page, "Camino");
+  const names: (string | null)[] = [];
+  const disciplines = await page.locator(".disciplines > li").count();
+  for (let i = 0; i < disciplines; i++) {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    const closed = page.locator(".disciplines > li").nth(i).locator(".closed");
+    if (await closed.isVisible()) await closed.click();
+    names.push(...(await page.locator(".chosen-step > p").allTextContents()));
+    const steps = page.locator(".opened .track button");
+    const count = await steps.count();
+    for (let step = 0; step < count; step++) await visit(page, step);
   }
+  expect(names).toHaveLength(10);
 });
+
+/** Opens a step of the discipline that is open, and measures it in every screen. */
+async function visit(page: Page, step: number) {
+  await page.locator(".opened .track button").nth(step).click();
+  const name = await page.locator(".chosen-step > p").textContent();
+  await page.getByRole("button", { name: /^Practicar:/ }).click();
+  const start = page.getByRole("button", { name: "Empezar" });
+  await expect(start.or(page.locator(".neck")).first()).toBeAttached();
+  if (await start.isVisible()) await start.click();
+  await expect(page.locator(".neck")).toBeAttached();
+  for (const screen of SCREENS) {
+    await page.setViewportSize(screen);
+    const { outside, neck } = await measure(page);
+    const where = `${name} in ${screen.width}x${screen.height}`;
+    expect.soft(outside, where).toBeLessThanOrEqual(1);
+    expect.soft(neck, where).toBeGreaterThan(55);
+  }
+  await page.getByRole("button", { name: "Terminar" }).click();
+  await page.setViewportSize({ width: 1366, height: 768 });
+}

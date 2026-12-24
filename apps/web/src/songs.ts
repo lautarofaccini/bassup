@@ -1,4 +1,4 @@
-import type { Song } from "@bassup/core";
+import type { ChosenFingers, Song } from "@bassup/core";
 import type { ReadScore } from "@bassup/scores";
 import { createStore } from "./store.ts";
 
@@ -15,9 +15,15 @@ export interface KeptSong {
   readonly to: number;
   /** Part of the written tempo, from 0 to 100. */
   readonly speed: number;
+  /** Fingers that the player chose, by where the note is. */
+  readonly fingers?: SongFingers | undefined;
 }
 
-export type SongPlace = Pick<KeptSong, "from" | "to" | "speed">;
+/** By the names that `fingerKeys` gives to the notes. */
+export type SongFingers = Readonly<Record<string, ChosenFingers>>;
+
+export type SongPlace = Pick<KeptSong, "from" | "to" | "speed"> &
+  Partial<Pick<KeptSong, "fingers">>;
 
 export const songs = createStore<KeptSong>("bassup-songs", "songs");
 

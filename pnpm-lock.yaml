@@ -230,6 +230,12 @@ importers:
       '@bassup/vision':
         specifier: workspace:*
         version: link:../../packages/vision
+      '@fontsource/archivo':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/archivo-black':
+        specifier: 5.3.1
+        version: 5.3.1
       '@mediapipe/tasks-vision':
         specifier: 0.10.35
         version: 0.10.35
@@ -1260,6 +1266,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/archivo-black@5.3.1':
+    resolution: {integrity: sha512-SdfQ0o8JjtIANNWe9IO360wqAGlCBvNuEiQaUhL+N/34YqmEeh1jOdCkdS/Q5JGOVo7uyeRzj2Qc3j2jh6X5aA==}
+
+  '@fontsource/archivo@5.3.1':
+    resolution: {integrity: sha512-SLs+3vQMMo7NFsXwt+gP+ufJnpuCQHRetBGzPqMyIalxUIkb9s2R6KZXIv8SwON8ujPYT4qBAPh3SO8wKm0ffw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -4613,6 +4625,10 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/archivo-black@5.3.1': {}
+
+  '@fontsource/archivo@5.3.1': {}
 
   '@img/colour@1.1.0': {}
 

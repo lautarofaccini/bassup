@@ -17,7 +17,9 @@ const CUES = {
 const CLICKS = {
   accent: [2093, 0.03, 0.3],
   count: [1568, 0.03, 0.3],
-  /** Over the notes: the one that confuses the detector the least. */
+  /** The beats during a series. */
+  beat: [1568, 0.03, 0.2],
+  /** Over a recording: the one that confuses the detector the least. */
   soft: [8000, 0.03, 0.05],
 } as const;
 /** The notes of an ear exercise. */

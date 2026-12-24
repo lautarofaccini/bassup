@@ -29,16 +29,22 @@ export interface TempoResult {
   readonly driftMs: number;
   /** Delay of the equipment and the player together, in seconds. */
   readonly offset: number;
+  /** Good enough to go on. */
   readonly clean: boolean;
+  readonly perfect: boolean;
 }
 
 /** The delay of a run lies between these, in seconds. */
 const EARLIEST = -0.12;
 const LATEST = 0.4;
-/** How far from the pulse a note is still clean, as a part of its length. */
-const TOLERANCE = 0.2;
-const TIGHTEST = 0.04;
-const LOOSEST = 0.09;
+/** How far from the pulse a note is still in time, as a part of its length. */
+const TOLERANCE = 0.25;
+const TIGHTEST = 0.05;
+const LOOSEST = 0.15;
+/** Mistakes that a good run may have, out of its notes. */
+const MISTAKES = 0.25;
+/** The right note again this soon is the same one that rings, as a part of its length. */
+const RINGS = 0.6;
 
 const median = (values: readonly number[]): number => {
   const sorted = values.toSorted((a, b) => a - b);
@@ -56,9 +62,8 @@ export function judgeTempo(
   spacing: number,
 ): TempoResult {
   const near = spacing / 2;
-  const pair = (offset: number) => {
-    const free = new Set(played);
-    return asked.map(({ at, pitchClass }) => {
+  const pair = (offset: number, free = new Set(played)) =>
+    asked.map(({ at, pitchClass }) => {
       const beat = at + offset;
       const options = [...free].filter(({ attack }) => Math.abs(attack - beat) < near);
       const distance = (note: PlayedNote) => Math.abs(note.attack - beat);
@@ -68,7 +73,6 @@ export function judgeTempo(
       if (best) free.delete(best);
       return best ? best.attack - at : null;
     });
-  };
   const found = (late: readonly (number | null)[]) => late.filter((each) => each !== null);
   const misfit = (late: readonly (number | null)[], offset: number) =>
     found(late).reduce((sum, each) => sum + Math.abs(each - offset), 0) +
@@ -83,13 +87,22 @@ export function judgeTempo(
     offset = candidate;
   }
   offset = Math.min(LATEST, Math.max(EARLIEST, median(found(pair(offset)))));
-  const late = pair(offset).map((each) => (each === null ? null : each - offset));
+  const unused = new Set(played);
+  const late = pair(offset, unused).map((each) => (each === null ? null : each - offset));
   const heard = found(late);
   const tolerance = Math.min(LOOSEST, Math.max(TIGHTEST, TOLERANCE * spacing));
   const from = (asked[0]?.at ?? 0) + offset - near;
   const to = (asked.at(-1)?.at ?? 0) + offset + near;
-  const during = played.filter(({ attack }) => attack > from && attack < to).length;
-  const extra = Math.max(0, during - heard.length);
+  const rings = ({ attack, midi }: PlayedNote) =>
+    asked.some(({ at, pitchClass }, i) => {
+      const since = attack - (at + offset + (late[i] ?? Number.POSITIVE_INFINITY));
+      return pitchClassOf(midi) === pitchClass && Math.abs(since) < RINGS * spacing;
+    });
+  const extra = [...unused].filter(
+    (note) => note.attack > from && note.attack < to && !rings(note),
+  ).length;
+  const steady = late.filter((each) => each !== null && Math.abs(each) <= tolerance).length;
+  const mistakes = asked.length - steady + extra;
   const third = Math.max(1, Math.floor(heard.length / 3));
   return {
     notes: late.map((each) => ({
@@ -97,21 +110,19 @@ export function judgeTempo(
       lateMs: each === null ? null : Math.round(1000 * each),
     })),
     right: heard.length,
-    steady: late.filter((each) => each !== null && Math.abs(each) <= tolerance).length,
+    steady,
     extra,
     spreadMs: Math.round(1000 * median(heard.map(Math.abs))),
     driftMs: Math.round(1000 * (median(heard.slice(-third)) - median(heard.slice(0, third)))),
     offset,
-    clean:
-      asked.length > 0 &&
-      extra === 0 &&
-      late.every((each) => each !== null && Math.abs(each) <= tolerance),
+    clean: asked.length > 0 && mistakes <= MISTAKES * asked.length,
+    perfect: asked.length > 0 && mistakes === 0,
   };
 }
 
 export interface TempoLevel {
   readonly bpm: number;
-  /** Clean runs in a row; negative, failed ones. */
+  /** Clean runs to go faster; negative, failed ones in a row. */
   readonly streak: number;
 }
 
@@ -119,11 +130,15 @@ export const SLOWEST_BPM = 40;
 export const FASTEST_BPM = 200;
 const STEP_BPM = 5;
 export const CLEAN_RUNS = 3;
+const FAILED_RUNS = 5;
 
-/** Three clean runs in a row speed it up, and three failed ones slow it down. */
+/**
+ * Three clean runs speed it up. A failed one only takes back another, and it
+ * slows down after many in a row.
+ */
 export function nextTempo({ bpm, streak }: TempoLevel, clean: boolean): TempoLevel {
-  const now = clean ? Math.max(0, streak) + 1 : Math.min(0, streak) - 1;
-  if (Math.abs(now) < CLEAN_RUNS) return { bpm, streak: now };
+  const now = clean ? Math.max(0, streak) + 1 : streak - 1;
+  if (now < CLEAN_RUNS && now > -FAILED_RUNS) return { bpm, streak: now };
   const next = bpm + (clean ? STEP_BPM : -STEP_BPM);
   return { bpm: Math.min(FASTEST_BPM, Math.max(SLOWEST_BPM, next)), streak: 0 };
 }

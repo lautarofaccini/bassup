@@ -1,9 +1,14 @@
-import { degreeName, pitchClassName, type Step, type TempoResult } from "@bassup/core";
-import { For, Show } from "solid-js";
-import { settings, t } from "./settings.ts";
+import { degreeName, type PluckFinger, type Step, type TempoResult } from "@bassup/core";
+import { createMemo, For, Show } from "solid-js";
+import { shortName } from "./Exercise.tsx";
+import { noteName } from "./names.ts";
+import { t } from "./settings.ts";
 
 /** Places in each line, by notes per beat: the bars stay aligned. */
 const COLUMNS: Record<number, number> = { 1: 4, 2: 8, 3: 6, 4: 8 };
+
+/** Lines in sight: the one that is played and the next. */
+const LINES = 2;
 
 /** Two strings or positions in each line. */
 const FINGER_COLUMNS = 8;
@@ -19,14 +24,13 @@ export function seriesHeading(step: Step | undefined): string {
   if (!step) return "";
   const [at] = step.at;
   if (step.finger !== null && at) return t().fret(at.fret);
-  return pitchClassName(step.pitchClass, settings.notation);
+  return noteName(step.pitchClass);
 }
 
 /** What to know before playing a series, if anything. */
-export function seriesHint(series: readonly Step[]): string {
-  if (isLine(series)) return "\u00a0";
-  if (hasRests(series)) return t().rhythmHint;
-  return hasFingers(series) ? t().fingersHint : "\u00a0";
+export function seriesHint(series: readonly Step[]): string | undefined {
+  if (isLine(series)) return undefined;
+  return hasRests(series) ? t().rhythmHint : undefined;
 }
 
 /** The notes of a series, with its rests. */
@@ -38,38 +42,52 @@ export function Series(props: {
   /** The place that is on now. */
   active: number | null;
   result: TempoResult | null;
+  /** Finger of the right hand for each note. */
+  fingers?: readonly (PluckFinger | null)[] | undefined;
 }) {
   const label = (slot: number, step: Step | undefined) => {
     if (step && step.slot === null) {
-      return step.finger ?? pitchClassName(step.pitchClass, settings.notation);
+      return step.finger ?? shortName(noteName(step.pitchClass));
     }
     if (isLine(props.steps)) return step ? degreeName(step.semitones ?? 0) : "·";
     const within = slot % props.notesPerBeat;
     const beat = Math.floor(slot / props.notesPerBeat) % 4;
     return within === 0 ? beat + 1 : (t().offbeats[props.notesPerBeat]?.[within - 1] ?? "·");
   };
+  const columns = () =>
+    hasFingers(props.steps) ? FINGER_COLUMNS : (COLUMNS[props.notesPerBeat] ?? 4);
+  const places = createMemo(() => {
+    const all = props.grid.map((note, slot) => ({ note, slot }));
+    // After playing, the first line with something to fix.
+    const wrong = props.result?.notes.findIndex(({ right }) => !right) ?? -1;
+    const now = wrong >= 0 ? props.grid.indexOf(wrong) : (props.active ?? 0);
+    const last = Math.max(0, Math.ceil(all.length / columns()) - LINES);
+    const first = Math.min(last, Math.floor(Math.max(0, now) / columns()));
+    return all.slice(first * columns(), (first + LINES) * columns());
+  });
   return (
-    <ol
-      class="series"
-      classList={{ aligned: hasRests(props.steps) || hasFingers(props.steps) }}
-      style={{
-        "--columns": hasFingers(props.steps) ? FINGER_COLUMNS : COLUMNS[props.notesPerBeat],
-      }}
-    >
-      <For each={props.grid}>
-        {(note, slot) => {
+    <ol class="series" style={{ "--columns": columns() }}>
+      <For each={places()}>
+        {({ note, slot }) => {
           const judged = () => (note === null ? undefined : props.result?.notes[note]);
           return (
             <li
               classList={{
                 rest: note === null,
-                active: slot() === props.active,
+                active: slot === props.active,
                 good: judged()?.right === true,
                 bad: judged()?.right === false,
               }}
             >
-              {label(slot(), note === null ? undefined : props.steps[note])}
-              <Show when={judged()} fallback={<small>{"\u00a0"}</small>}>
+              {label(slot, note === null ? undefined : props.steps[note])}
+              <Show
+                when={judged()}
+                fallback={
+                  <small class="pluck">
+                    {(note === null ? null : props.fingers?.[note]) ?? "\u00a0"}
+                  </small>
+                }
+              >
                 {(each) => {
                   const late = () => each().lateMs;
                   return <small>{late() === null ? "–" : t().late(late() ?? 0)}</small>;

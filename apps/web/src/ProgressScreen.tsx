@@ -10,8 +10,9 @@ import {
 } from "@bassup/core";
 import type { Overview } from "@bassup/db";
 import { createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { Choice } from "./fields.tsx";
 import { saveFiles } from "./files.ts";
-import { shortName, stringName } from "./names.ts";
+import { noteName, shortName, stringName } from "./names.ts";
 import {
   createProfile,
   deleteProfile,
@@ -24,7 +25,7 @@ import {
   switchProfile,
   tempos,
 } from "./progress.ts";
-import { Choice } from "./Setup.tsx";
+import { Inner } from "./Shell.tsx";
 import { settings, t, tuning } from "./settings.ts";
 
 const DAY = 86_400_000;
@@ -55,7 +56,7 @@ function itemName(key: string): string | null {
   }
   const string = tuning().strings.findIndex(({ midi }) => String(midi) === first);
   if (kind !== "string" || string < 0) return null;
-  return `${stringName(string)}, ${pitchClassName(Number(second), settings.notation)}`;
+  return `${stringName(string)}, ${noteName(Number(second))}`;
 }
 
 /** The ones that fail the most now, by name. */
@@ -96,6 +97,7 @@ function NeckLevels(props: { items: ReadonlyMap<string, Item> }) {
     pitchClassName(
       pitchClassOf((tuning().strings[string]?.midi ?? 0) + fret),
       settings.notation === "latin" ? "latin" : "american",
+      settings.spelling,
     ).replace(/^.*\//, "");
   return (
     <div class="scroll">
@@ -179,31 +181,13 @@ function Tempos() {
   );
 }
 
-export function ProgressScreen(props: { onBack: () => void }) {
-  const [all, { refetch }] = createResource(() => settings.profileId, overview);
-  const [message, setMessage] = createSignal("");
-  const [deleting, setDeleting] = createSignal(false);
-  let picker: HTMLInputElement | undefined;
-  const active = () => profiles().find(({ id }) => id === settings.profileId);
-  // Only changes with the name, not each time that something is saved: that
-  // would erase what is being typed.
-  const name = createMemo(() => active()?.name ?? "");
+/** What the player knows of the neck and of each pattern. */
+export function Known(props: { onBack: () => void }) {
+  const [all] = createResource(() => settings.profileId, overview);
+  const [isCopied, setIsCopied] = createSignal(false);
   const byKey = () => new Map(all()?.items.map((item) => [item.itemKey, item]));
-
-  async function open(file: File | undefined) {
-    if (!file) return;
-    try {
-      setMessage(t().imported(await importProgress(file)));
-      await refetch();
-    } catch (error) {
-      console.warn(error);
-      setMessage(t().notABackup);
-    }
-  }
-
   return (
-    <main class="setup">
-      <h1>{t().progress}</h1>
+    <Inner title={t().whatIKnow} onBack={props.onBack}>
       <Show when={all()}>
         {(now) => (
           <>
@@ -228,44 +212,40 @@ export function ProgressScreen(props: { onBack: () => void }) {
               type="button"
               onClick={async () => {
                 await navigator.clipboard.writeText(summary(now()));
-                setMessage(t().copied);
+                setIsCopied(true);
               }}
             >
-              {t().copySummary}
+              {isCopied() ? t().copied : t().copySummary}
             </button>
           </>
         )}
       </Show>
-      <h2>{t().otherDevices}</h2>
-      <div class="actions">
-        <button
-          type="button"
-          onClick={async () => {
-            const date = new Date().toISOString().slice(0, 10);
-            const file = { name: `bassup-${date}.json`, blob: await exportProgress() };
-            const saved = await saveFiles([file]);
-            if (saved) setMessage(saved.folder ? t().savedIn(saved.folder) : t().saved);
-          }}
-        >
-          {t().exportProgress}
-        </button>
-        <button type="button" onClick={() => picker?.click()}>
-          {t().importProgress}
-        </button>
-        <input
-          ref={(element) => {
-            picker = element;
-          }}
-          type="file"
-          accept=".json,application/json"
-          hidden
-          onChange={(event) => {
-            void open(event.currentTarget.files?.[0]);
-            event.currentTarget.value = "";
-          }}
-        />
-        <p role="status">{message()}</p>
-      </div>
+    </Inner>
+  );
+}
+
+/** Whose progress it is, and how to take it somewhere else. */
+export function ProfileScreen(props: { onBack: () => void }) {
+  const [message, setMessage] = createSignal("");
+  const [deleting, setDeleting] = createSignal(false);
+  let picker: HTMLInputElement | undefined;
+  const active = () => profiles().find(({ id }) => id === settings.profileId);
+  // Only changes with the name, not each time that something is saved: that
+  // would erase what is being typed.
+  const name = createMemo(() => active()?.name ?? "");
+
+  async function open(file: File | undefined) {
+    if (!file) return;
+    try {
+      setMessage(t().imported(await importProgress(file)));
+    } catch (error) {
+      console.warn(error);
+      setMessage(t().notABackup);
+    }
+  }
+
+  return (
+    <Inner title={t().profile} onBack={props.onBack}>
       <form onSubmit={(event) => event.preventDefault()}>
         <Choice
           label={t().profile}
@@ -312,9 +292,36 @@ export function ProgressScreen(props: { onBack: () => void }) {
           </button>
         </Show>
       </form>
-      <button type="button" onClick={() => props.onBack()}>
-        {t().back}
-      </button>
-    </main>
+      <h2>{t().otherDevices}</h2>
+      <div class="actions">
+        <button
+          type="button"
+          onClick={async () => {
+            const date = new Date().toISOString().slice(0, 10);
+            const file = { name: `bassup-${date}.json`, blob: await exportProgress() };
+            const saved = await saveFiles([file]);
+            if (saved) setMessage(saved.folder ? t().savedIn(saved.folder) : t().saved);
+          }}
+        >
+          {t().exportProgress}
+        </button>
+        <button type="button" onClick={() => picker?.click()}>
+          {t().importProgress}
+        </button>
+        <input
+          ref={(element) => {
+            picker = element;
+          }}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(event) => {
+            void open(event.currentTarget.files?.[0]);
+            event.currentTarget.value = "";
+          }}
+        />
+        <p role="status">{message()}</p>
+      </div>
+    </Inner>
   );
 }

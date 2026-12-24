@@ -1,5 +1,6 @@
 import { type Exercise, type Lesson, lessonOf } from "@bassup/content";
 import { Show } from "solid-js";
+import { IconButton } from "./icons.tsx";
 import { setSettings, settings, t } from "./settings.ts";
 
 /** The lesson of an exercise, the first time that its concept appears. */
@@ -24,17 +25,14 @@ export function HelpButton(props: { exercise: Exercise; onOpen?: () => void }) {
     <Show when={lessonOf(props.exercise.id)}>
       {(lesson) => (
         <>
-          <button
-            type="button"
-            class="help"
-            aria-label={t().helpFor(props.exercise.name[settings.language])}
+          <IconButton
+            icon="help"
+            label={t().helpFor(props.exercise.name[settings.language])}
             onClick={() => {
               props.onOpen?.();
               dialog?.showModal();
             }}
-          >
-            ?
-          </button>
+          />
           <dialog ref={dialog} aria-label={lesson().title[settings.language]}>
             <h2>{lesson().title[settings.language]}</h2>
             <p>{lesson().text[settings.language]}</p>

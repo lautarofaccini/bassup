@@ -3,16 +3,16 @@ import { formatNote, hzToMidi } from "@bassup/core";
 import { createSignal, For, onCleanup } from "solid-js";
 import { timestamp } from "./files.ts";
 import { Heading } from "./Heading.tsx";
+import { IconButton } from "./icons.tsx";
 import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, stringName } from "./names.ts";
 import { SaveFiles } from "./SaveFiles.tsx";
+import { Inner } from "./Shell.tsx";
 import { instrument, settings, t, tuning } from "./settings.ts";
 
-/** Longest recording. A test at an easy pace takes about half. */
-export const TEST_SECONDS = 300;
 const FRETS = [0, 3, 5, 7, 12];
 /** Without hurry: it only moves on alone when nothing is ever heard. */
 const REMIND = 10_000;
@@ -207,13 +207,17 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
     <main class="stage" classList={{ resting: resting() || phase() === "paused" }}>
       <header>
         <span>{t().step(index() + 1, steps.length)}</span>
-        <div class="toggles">
-          <button type="button" onClick={toggle}>
-            {phase() === "paused" ? t().resume : t().pause}
-          </button>
-          <button type="button" onClick={() => finish(index() + (step().heard ? 1 : 0))}>
-            {t().stop}
-          </button>
+        <div class="buttons">
+          <IconButton
+            icon={phase() === "paused" ? "start" : "pause"}
+            label={phase() === "paused" ? t().resume : t().pause}
+            onClick={toggle}
+          />
+          <IconButton
+            icon="close"
+            label={t().stop}
+            onClick={() => finish(index() + (step().heard ? 1 : 0))}
+          />
         </div>
       </header>
       <section class="prompt" aria-live="polite">
@@ -249,8 +253,7 @@ export function TestSummary(props: {
       : []),
   ];
   return (
-    <main class="setup">
-      <h1>{t().testDone}</h1>
+    <Inner title={t().testDone} onBack={props.onBack}>
       <p>{t().detected(props.result.steps.length - failed().length, props.result.steps.length)}</p>
       <ul>
         <For each={failed()}>
@@ -277,12 +280,9 @@ export function TestSummary(props: {
         <button type="button" onClick={() => props.onAgain()}>
           {t().again}
         </button>
-        <button type="button" onClick={() => props.onBack()}>
-          {t().back}
-        </button>
         <small>{t().testPrivate}</small>
       </div>
       <pre>{props.result.json}</pre>
-    </main>
+    </Inner>
   );
 }

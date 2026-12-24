@@ -19,16 +19,18 @@ import {
   type Step,
   stringNumber,
 } from "@bassup/core";
-import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { createSignal, For, onCleanup, Show } from "solid-js";
 import { sight } from "./camera.ts";
 import { type Cue, createCues, speak } from "./cues.ts";
+import { Instead, Panel, type PanelState, Stage, Steps, Where } from "./Exercise.tsx";
+import { fingersOf } from "./fingering.ts";
 import { HandsFree } from "./HandsFree.tsx";
-import { Heading } from "./Heading.tsx";
 import { HelpButton } from "./Help.tsx";
+import { IconButton } from "./icons.tsx";
 import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
-import { Neck } from "./Neck.tsx";
+import { labelOf, Neck } from "./Neck.tsx";
 import { headingOf, noteName, spokenStep, stepName, stepTitle } from "./names.ts";
 import { listenOrders } from "./orders.ts";
 import { type Past, startSession } from "./progress.ts";
@@ -76,6 +78,11 @@ const LOOK = 300;
 const DOUBTS = 2;
 /** Until the room is quiet after the voice, in seconds. */
 const AFTER_VOICE = 0.3;
+
+/** Answers in a row of the header. */
+const TEN = 10;
+/** The neck is drawn up to here. */
+const LAST_FRET = 12;
 
 type Phase = "asking" | "revealed" | "missed" | "right" | "paused";
 
@@ -489,100 +496,163 @@ export function Practice(props: {
 
   const shown = () => phase() !== "paused" && (question().guided || phase() === "revealed");
   const solved = () => phase() === "right" || phase() === "revealed";
+  const handsOf = fingersOf(props.exercise, questions.steps);
+  /** The left hand would tell where it is. */
+  const hands = () => {
+    const fingers = phase() === "paused" ? undefined : handsOf(question());
+    return fingers && { ...fingers, left: shown() || solved() ? fingers.left : null };
+  };
+  const state = (): PanelState => {
+    if (phase() === "paused") return "calm";
+    if (phase() === "right") return "right";
+    return mistake() || phase() === "missed" ? "wrong" : "ask";
+  };
+  /** With the answer in sight, the finger that goes there. */
+  const places = () =>
+    shown() || solved()
+      ? question().at.map((place) => ({ ...place, label: labelOf(place.fret, hands()?.left) }))
+      : [];
+  /** Where the wrong note is, on the string that was asked. */
+  const playedAt = (): Position | undefined => {
+    const wrong = mistake();
+    if (!wrong || state() !== "wrong") return undefined;
+    if (wrong.place) return wrong.place;
+    const { string } = question();
+    if (string === null) return undefined;
+    const fret = wrong.midi - (tuned.strings[string]?.midi ?? 0);
+    return fret >= 0 && fret <= LAST_FRET ? { string, fret } : undefined;
+  };
+  const heading = () => headingOf(question(), solved() || shown(), sounding());
+  /** What was played instead, to see it at a glance. */
+  const instead = () => {
+    const wrong = mistake();
+    if (state() !== "wrong" || !wrong || wrong.answer !== "wrong_note") return null;
+    const isTold = question().prompt === "note" || shown();
+    return { played: noteName(wrong.midi), asked: isTold ? noteName(question().pitchClass) : null };
+  };
+  const quiet = () => {
+    const wrong = mistake();
+    if (phase() === "right") return t().answers.right;
+    if (phase() === "paused" || phase() === "missed" || phase() === "revealed") return undefined;
+    if (wrong) {
+      return wrong.answer === "wrong_note"
+        ? `${t().answers.wrong_note}. ${t().played(noteName(wrong.midi))}.`
+        : undefined;
+    }
+    return question().guided ? t().guided : undefined;
+  };
+  const note = () => {
+    const wrong = mistake();
+    if (phase() === "paused") return t().pausedHint;
+    if (phase() === "missed") return t().another;
+    if (phase() === "right") return muting() ? t().mute : undefined;
+    if (phase() === "revealed") return t().reveal;
+    if (wrong?.place) {
+      return t().otherPlace(
+        stringNumber(tuned, wrong.place.string),
+        wrong.place.fret,
+        stringNumber(tuned, question().string ?? 0),
+      );
+    }
+    if (wrong) return wrong.answer === "wrong_note" ? undefined : t().answers[wrong.answer];
+    return question().guided || question().prompt === "ear" ? undefined : t().fromMemory;
+  };
+  /** The latest answers, by tens. */
+  const latest = () => {
+    const { asked } = score();
+    return questions.answers.slice(TEN * Math.floor(Math.max(0, asked - 1) / TEN), asked);
+  };
   return (
-    <main class="stage practice" classList={{ [phase()]: true, mistake: mistake() !== null }}>
-      <header>
-        <span>{props.assess?.title ?? t().score(score().right, score().asked)}</span>
-        <div class="toggles">
-          <Show
-            when={props.assess}
-            fallback={<HelpButton exercise={props.exercise} onOpen={pause} />}
-          >
-            <button type="button" disabled={phase() !== "asking"} onClick={() => obey("skip")}>
-              {t().dontKnow}
-            </button>
-          </Show>
-          <button type="button" onClick={toggle}>
-            {phase() === "paused" ? t().resume : t().pause}
-          </button>
-          <button type="button" onClick={() => props.onFinish(result())}>
-            {t().stop}
-          </button>
-        </div>
-      </header>
+    <>
       <Show when={hits()} keyed>
         <div class="flash" aria-hidden="true" />
       </Show>
-      <section class="prompt" aria-live="polite">
-        {/* A new element for each question: it arrives again. */}
-        <Show when={question()} keyed>
-          {(asked) => (
-            <p class="string-name">
-              {phase() === "paused" ? "\u00a0" : stepTitle(asked, solved())}
-            </p>
-          )}
-        </Show>
-        <Heading
-          text={
-            phase() === "paused"
-              ? t().paused
-              : headingOf(question(), solved() || shown(), sounding())
-          }
-        />
-        <p class="feedback">
-          <Switch
+      <Stage
+        class={`practice ${phase()} ${mistake() ? "mistake" : ""}`}
+        left={
+          <Show
+            when={props.assess}
             fallback={
-              question().guided
-                ? t().guided
-                : question().prompt === "ear"
-                  ? "\u00a0"
-                  : t().fromMemory
+              <Steps label={t().score(score().right, score().asked)} total={TEN} done={latest()} />
             }
           >
-            <Match when={phase() === "paused"}>{t().pausedHint}</Match>
-            <Match when={phase() === "missed"}>{t().another}</Match>
-            <Match when={phase() === "right"}>
-              {t().answers.right} {muting() && t().mute}
-            </Match>
-            <Match when={mistake()}>
-              {(wrong) => (
-                <Show
-                  when={wrong().place}
-                  fallback={
-                    <>
-                      {t().answers[wrong().answer]}. {t().played(noteName(wrong().midi))}.
-                    </>
-                  }
-                >
-                  {(place) =>
-                    t().otherPlace(
-                      stringNumber(tuned, place().string),
-                      place().fret,
-                      stringNumber(tuned, question().string ?? 0),
-                    )
-                  }
-                </Show>
-              )}
-            </Match>
-            <Match when={phase() === "revealed"}>{t().reveal}</Match>
-          </Switch>
-        </p>
-        <Neck
-          hidden={!shown()}
-          at={question().at}
-          around={question().guided ? question().around : []}
-        />
-      </section>
-      <footer>
-        <Show
-          when={outOfTune() || loudness().noisy}
-          fallback={<HandsFree skip={props.assess ? t().dontKnow : undefined} />}
-        >
-          <p class="error">{outOfTune() ? t().outOfTune : t().loud}</p>
-        </Show>
-        <Level input={input} gate={loudness().gate} />
-      </footer>
-    </main>
+            {(now) => <span>{now().title}</span>}
+          </Show>
+        }
+        buttons={
+          <>
+            <Show
+              when={props.assess}
+              fallback={
+                <>
+                  <HelpButton exercise={props.exercise} onOpen={pause} />
+                  <IconButton icon="skip" label={t().skipPart} onClick={() => obey("skip")} />
+                </>
+              }
+            >
+              <button type="button" disabled={phase() !== "asking"} onClick={() => obey("skip")}>
+                {t().dontKnow}
+              </button>
+            </Show>
+            <IconButton
+              icon={phase() === "paused" ? "start" : "pause"}
+              label={phase() === "paused" ? t().resume : t().pause}
+              onClick={toggle}
+            />
+            <IconButton icon="close" label={t().stop} onClick={() => props.onFinish(result())} />
+          </>
+        }
+        panel={
+          <Panel
+            state={state()}
+            text={phase() === "paused" ? t().paused : heading()}
+            icon={phase() === "paused" ? "pause" : undefined}
+            quiet={quiet()}
+            note={note()}
+          >
+            {instead() ? (
+              <Instead played={instead()?.played ?? ""} asked={instead()?.asked ?? null} />
+            ) : null}
+          </Panel>
+        }
+        side={
+          // A new element for each question: it arrives again.
+          <Show when={question()} keyed>
+            {(asked) => (
+              <Where
+                title={phase() === "paused" ? "\u00a0" : stepTitle(asked, solved())}
+                string={
+                  phase() === "paused"
+                    ? null
+                    : (asked.string ?? (shown() || solved() ? asked.at[0]?.string : null))
+                }
+                hands={hands()}
+              />
+            )}
+          </Show>
+        }
+        neck={
+          <Neck
+            at={places()}
+            string={phase() === "paused" ? null : question().string}
+            around={question().guided && phase() !== "paused" ? question().around : []}
+            played={playedAt()}
+            state={phase() === "right" ? "right" : undefined}
+          />
+        }
+        footer={
+          <>
+            <Show
+              when={outOfTune() || loudness().noisy}
+              fallback={<HandsFree skip={props.assess ? t().dontKnow : undefined} />}
+            >
+              <p class="error">{outOfTune() ? t().outOfTune : t().loud}</p>
+            </Show>
+            <Level input={input} gate={loudness().gate} />
+          </>
+        }
+      />
+    </>
   );
 }
 

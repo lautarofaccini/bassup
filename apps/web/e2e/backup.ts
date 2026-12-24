@@ -38,7 +38,8 @@ export function backup(answers: Record<string, number>, daysAgo: number) {
 }
 
 export async function load(page: Page, buffer: Buffer) {
-  await page.getByRole("button", { name: "Tu progreso" }).click();
+  await page.getByRole("button", { name: "Mi equipo", exact: true }).click();
+  await page.getByRole("button", { name: "Perfil" }).click();
   const file = { name: "b.json", mimeType: "application/json", buffer };
   await page.locator("input[type=file]").setInputFiles(file);
   await expect(page.getByText(/^Intentos sumados/)).toBeVisible();

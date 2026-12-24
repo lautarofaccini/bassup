@@ -2,9 +2,11 @@ import { placesOf } from "@bassup/core";
 import { createSignal, onCleanup, Show } from "solid-js";
 import { sight } from "./camera.ts";
 import { createCues } from "./cues.ts";
-import { chordName, guitarBar, JAM_SECONDS, type JamPlan } from "./jam.ts";
+import { IconButton } from "./icons.tsx";
+import { chordName, guitarBar, type JamPlan } from "./jam.ts";
 import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
+import { JAM_SECONDS } from "./lengths.ts";
 import type { Listening } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { instrument, settings, t, tuning } from "./settings.ts";
@@ -131,9 +133,13 @@ export function Jam(props: {
         <span>
           {bpm} BPM · {t().bar(now() + 1)} · {left()}
         </span>
-        <button type="button" disabled={isEnding()} onClick={() => void finish()}>
-          {t().finishTake}
-        </button>
+        <IconButton
+          icon="stop"
+          class="primary"
+          label={t().finishTake}
+          disabled={isEnding()}
+          onClick={() => void finish()}
+        />
       </header>
       <section class="prompt">
         <h1 classList={{ small: !progression && at() >= 0 }}>{at() < -1 ? "\u00a0" : title()}</h1>

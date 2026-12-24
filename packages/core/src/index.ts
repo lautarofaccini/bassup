@@ -2,6 +2,7 @@ export * from "./assess.ts";
 export * from "./backing.ts";
 export * from "./discipline.ts";
 export * from "./exercise.ts";
+export * from "./fingers.ts";
 export * from "./gesture.ts";
 export * from "./instrument.ts";
 export * from "./learning.ts";

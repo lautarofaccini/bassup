@@ -1,0 +1,185 @@
+import type { Finger, PluckFinger } from "@bassup/core";
+import { stringNumber } from "@bassup/core";
+import { For, type JSX, Show } from "solid-js";
+import { Heading } from "./Heading.tsx";
+import { Icon, type IconName } from "./icons.tsx";
+import { t, tuning } from "./settings.ts";
+
+/** Every exercise is played in this screen: what to do, where, and the neck. */
+export function Stage(props: {
+  class?: string | undefined;
+  /** How far it goes. */
+  left: JSX.Element;
+  buttons: JSX.Element;
+  panel: JSX.Element;
+  side?: JSX.Element;
+  neck: JSX.Element;
+  footer: JSX.Element;
+}) {
+  return (
+    <main class={`stage exercise ${props.class ?? ""}`}>
+      <header>
+        <div class="left">{props.left}</div>
+        <div class="buttons">{props.buttons}</div>
+      </header>
+      <section class="prompt">
+        {props.panel}
+        {props.side}
+        {props.neck}
+      </section>
+      <footer>{props.footer}</footer>
+    </main>
+  );
+}
+
+const HEIGHTS = [52, 62, 56, 40];
+
+/** A hand, as a bar for each finger. The one to use is filled. */
+function Hand(props: { fingers: number; now: number | null; name: string }) {
+  return (
+    <div
+      class="hand"
+      role="img"
+      aria-label={props.now ? `${props.name}: ${props.now}` : props.name}
+    >
+      <div class="fingers" aria-hidden="true">
+        <For each={HEIGHTS.slice(0, props.fingers)}>
+          {(height, i) => (
+            <span classList={{ on: i() + 1 === props.now }} style={{ "--height": height }}>
+              {i() + 1}
+            </span>
+          )}
+        </For>
+      </div>
+      <small aria-hidden="true">{props.name}</small>
+    </div>
+  );
+}
+
+/** What each hand does with the note that is on. */
+export interface Hands {
+  readonly left: Finger | 0 | null;
+  readonly right: PluckFinger | null;
+}
+
+/** The string to play, and the fingers that make it comfortable. */
+export function Where(props: {
+  /** "3rd string: A", or "Major scale from G". */
+  title: string;
+  string: number | null | undefined;
+  /** Undefined when the exercise is not about the hands. */
+  hands?: Hands | undefined;
+}) {
+  const number = () =>
+    props.string === null || props.string === undefined
+      ? null
+      : stringNumber(tuning(), props.string);
+  /** The title only names the string, which is already there. */
+  const isString = () => number() !== null && props.title.startsWith(t().string("", number() ?? 0));
+  return (
+    <div class="where">
+      <p class="string-name" classList={{ "hidden-text": isString() }}>
+        {props.title}
+      </p>
+      <Show when={number()}>
+        {(now) => (
+          <p class="ordinal" aria-hidden="true">
+            <b>{t().ordinal(now())}</b> <span>{t().stringWord}</span>
+          </p>
+        )}
+      </Show>
+      <Show when={props.hands}>
+        {(hands) => (
+          <div class="hands">
+            <Hand fingers={4} now={hands().left || null} name={t().leftHand} />
+            <Hand fingers={2} now={hands().right} name={t().rightHand} />
+          </div>
+        )}
+      </Show>
+    </div>
+  );
+}
+
+export type PanelState = "ask" | "right" | "wrong" | "calm";
+
+/** The big box: red asks, white with a tick is right, and black is something to fix. */
+export function Panel(props: {
+  state: PanelState;
+  text: string | number;
+  /** Instead of the text, for what is seen. */
+  children?: JSX.Element;
+  icon?: IconName | undefined;
+  /** What a glance does not tell. */
+  note?: JSX.Element;
+  /** The same, when only who listens to the screen needs it. */
+  quiet?: string | undefined;
+  live?: boolean;
+}) {
+  const icon = () => props.icon ?? (props.state === "right" ? "check" : undefined);
+  return (
+    <div class={`panel ${props.state}`} aria-live={props.live === false ? "off" : "polite"}>
+      <div class="big">
+        <Show when={!props.children} fallback={<h1 class="hidden-text">{props.text}</h1>}>
+          <Heading text={props.text} />
+        </Show>
+        {props.children}
+        <Show when={icon()}>{(name) => <Icon name={name()} />}</Show>
+      </div>
+      <p class="feedback" classList={{ "hidden-text": !props.note }}>
+        {props.quiet}
+        <Show when={props.quiet && props.note}> </Show>
+        {props.note}
+      </p>
+    </div>
+  );
+}
+
+/** Cuts the way in pieces: done, the one that is on, and those left. */
+export function Steps(props: {
+  label: string;
+  total: number;
+  /** One for each piece that is over: whether it went well. */
+  done: readonly boolean[];
+}) {
+  return (
+    <div class="steps" role="img" aria-label={props.label} title={props.label}>
+      <For each={Array.from({ length: props.total }, (_, i) => i)}>
+        {(i) => (
+          <span
+            classList={{
+              done: props.done[i] === true,
+              failed: props.done[i] === false,
+              now: i === props.done.length,
+            }}
+          />
+        )}
+      </For>
+    </div>
+  );
+}
+
+/** A short name for the big letters: "C (Do)" is read, and "C" is seen. */
+export const shortName = (name: string) => name.replace(/ \(.*\)$/, "").replace(/^.*\//, "");
+
+/** What was played, and what was asked instead when it can be told. */
+export function Instead(props: { played: string; asked: string | null }) {
+  const played = () => shortName(props.played);
+  const asked = () => props.asked && shortName(props.asked);
+  return (
+    <p
+      class="instead"
+      aria-hidden="true"
+      style={{ "--letters": played().length + (asked()?.length ?? 0) + 1.5 }}
+    >
+      <s>{played()}</s>
+      <Show when={asked()}>
+        {(name) => (
+          <>
+            <Icon name="arrow" />
+            <b>{name()}</b>
+          </>
+        )}
+      </Show>
+    </p>
+  );
+}

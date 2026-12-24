@@ -13,7 +13,7 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 3. **Se adapta al bajista.** La dificultad, la ayuda y lo que se repasa salen de cómo toca.
 4. **Ni aburrido ni repetitivo.** Las sesiones mezclan habilidades y no repiten el mismo ejercicio seguido.
 5. **Los ejercicios se desbloquean de a poco.** Cada disciplina muestra qué sigue.
-6. **Modo libre.** Cualquier ejercicio, sin parar y sin candados.
+6. **Libertad.** En el Camino, cualquier ejercicio, sin parar y sin candados.
 7. **Se adapta a lo que puede oír o ver.** Sin cámara, o con un micrófono malo, se practica igual. Lo que la app no puede comprobar no hace avanzar el progreso.
 8. **Enseña lo que dice enseñar.** Un ejercicio entra si sirve para aprender algo concreto y se puede saber si se aprendió.
 9. **Sin tocar la pantalla mientras se toca.** Todo entra en la pantalla: nunca hay que desplazarla.
@@ -64,9 +64,12 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - La app es visual: un ícono conocido antes que un botón con texto, y ninguna palabra de más.
 - Todo lo que se toca responde a la vista en el momento.
 - La cuerda que se pide se destaca en el dibujo, y cada una tiene su grosor. Se tiene que ubicar de lejos y sin leer. Vale para cualquier estilo.
-- La notación elegida se usa en toda la app.
+- La notación elegida se usa en toda la app, y también si las alteraciones se muestran como sostenidos o como bemoles.
 - Los dedos de la mano izquierda se nombran con números: 1 es el índice y 4 el meñique. La app enseña con cuál va cada nota.
 - La mano derecha también se enseña: dedos 1 y 2, índice y mayor, rasguido y lo que siga.
+- La digitación de la mano derecha tiene que ser cómoda, no solo alternada: al bajar de cuerda sigue el mismo dedo, al subir toca el otro, y un riff termina de manera que la vuelta siguiente empiece con los mismos dedos. No hay un algoritmo fijo, depende de cada uno. En las tablaturas se deduce y se puede corregir. En los ejercicios generales tiene que estar bien, porque enseña. En las notas al azar no hace falta.
+- Los ejercicios con metrónomo toleran errores: el metrónomo se oye, y una nota corrida no arruina la vuelta.
+- Una cuerda que sigue sonando no es una nota equivocada.
 - El afinador sigue midiendo una cuerda aunque ya esté afinada.
 - Lo que se puede hacer desde el bajo se tiene que ver mientras se toca.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.

@@ -8,17 +8,20 @@ import {
   seriesOf,
   tempoAfter,
 } from "@bassup/core";
-import { createSignal, type JSX, onCleanup, Show } from "solid-js";
+import { createSignal, type JSX, onCleanup } from "solid-js";
 import { createCues, speak } from "./cues.ts";
-import { Heading } from "./Heading.tsx";
+import { Panel, Stage, Where } from "./Exercise.tsx";
+import { fingersOf } from "./fingering.ts";
 import { HelpButton } from "./Help.tsx";
+import { IconButton } from "./icons.tsx";
 import { onToggle } from "./keys.ts";
-import { Neck } from "./Neck.tsx";
+import { labelOf, Neck } from "./Neck.tsx";
 import { headingOf, spokenStep, stepTitle } from "./names.ts";
 import { type Past, saveFollowed } from "./progress.ts";
 import { createClock, createQuestions, type Limit, type Result } from "./questions.ts";
 import { Series, seriesHeading, seriesHint } from "./Series.tsx";
 import { instrument, neckOptions, PACES, setSettings, settings, t, tuning } from "./settings.ts";
+import { TempoChoice } from "./TempoChoice.tsx";
 
 interface FollowProps {
   exercise: Exercise;
@@ -63,46 +66,51 @@ function createLog({ exercise }: FollowProps) {
   };
 }
 
-function Stage(props: {
+function FollowStage(props: {
   exercise: Exercise;
   controls: JSX.Element;
   paused: boolean;
   onPause: () => void;
   onFinish: () => void;
-  /** Next to the words, when the screen is wide. */
-  series?: JSX.Element;
+  text: string | number;
+  quiet?: string | undefined;
+  note?: string | undefined;
+  side: JSX.Element;
   neck: JSX.Element;
-  children: JSX.Element;
 }) {
   onToggle(() => props.onPause());
   return (
-    <main class="stage" classList={{ resting: props.paused }}>
-      <header>
-        <div class="toggles">{props.controls}</div>
-        <div class="toggles">
+    <Stage
+      class={props.paused ? "paused" : ""}
+      left={props.controls}
+      buttons={
+        <>
           <HelpButton
             exercise={props.exercise}
             onOpen={() => {
               if (!props.paused) props.onPause();
             }}
           />
-          <button type="button" onClick={() => props.onPause()}>
-            {props.paused ? t().resume : t().pause}
-          </button>
-          <button type="button" onClick={() => props.onFinish()}>
-            {t().stop}
-          </button>
-        </div>
-      </header>
-      <section class="prompt" classList={{ beside: !!props.series }} aria-live="polite">
-        <div class="words">{props.children}</div>
-        {props.series}
-        {props.neck}
-      </section>
-      <footer>
-        <small>{t().notListening}</small>
-      </footer>
-    </main>
+          <IconButton
+            icon={props.paused ? "start" : "pause"}
+            label={props.paused ? t().resume : t().pause}
+            onClick={() => props.onPause()}
+          />
+          <IconButton icon="close" label={t().stop} onClick={() => props.onFinish()} />
+        </>
+      }
+      panel={
+        <Panel
+          state={props.paused ? "calm" : "ask"}
+          text={props.text}
+          quiet={props.quiet}
+          note={props.note}
+        />
+      }
+      side={props.side}
+      neck={props.neck}
+      footer={<small>{t().notListening}</small>}
+    />
   );
 }
 
@@ -190,31 +198,48 @@ function FollowQuestions(props: FollowProps) {
   }
 
   ask(step());
+  const handsOf = fingersOf(props.exercise, questions.steps);
+  /** The left hand would tell where it is. */
+  const hands = () => {
+    const fingers = handsOf(step());
+    return fingers && { ...fingers, left: shown() ? fingers.left : null };
+  };
   return (
-    <Stage
+    <FollowStage
       exercise={props.exercise}
       paused={paused()}
       onPause={toggle}
       onFinish={() => props.onFinish(log.result())}
       controls={
-        <>
-          <button type="button" aria-label={t().lessTime} onClick={() => changePace(-1)}>
-            −
-          </button>
-          <span class="bpm">{t().pace(settings.pace)}</span>
-          <button type="button" aria-label={t().moreTime} onClick={() => changePace(1)}>
-            +
-          </button>
-        </>
+        <TempoChoice
+          text={t().pace(settings.pace)}
+          by={1}
+          names={[t().lessTime, t().moreTime]}
+          onChange={changePace}
+        />
       }
-      neck={<Neck hidden={!shown()} at={step().at} around={step().guided ? step().around : []} />}
-    >
-      <p class="string-name">{stepTitle(step(), shown())}</p>
-      <Heading text={headingOf(step(), shown(), sounding())} />
-      <p class="feedback">
-        {step().guided ? t().guided : shown() ? t().compare : sounding() ? "\u00a0" : t().findIt}
-      </p>
-    </Stage>
+      text={headingOf(step(), shown(), sounding())}
+      quiet={step().guided ? t().guided : undefined}
+      note={step().guided || sounding() ? undefined : shown() ? t().compare : t().findIt}
+      side={
+        <Where
+          title={stepTitle(step(), shown())}
+          string={step().string ?? (shown() ? step().at[0]?.string : null)}
+          hands={hands()}
+        />
+      }
+      neck={
+        <Neck
+          at={
+            shown()
+              ? step().at.map((place) => ({ ...place, label: labelOf(place.fret, hands()?.left) }))
+              : []
+          }
+          string={step().string}
+          around={step().guided ? step().around : []}
+        />
+      }
+    />
   );
 }
 
@@ -291,38 +316,43 @@ function FollowTempo(props: FollowProps) {
         .slice(0, Math.max(0, current()) + 1)
         .findLast((note) => note !== null) ?? 0
     ];
+  const handsOf = fingersOf(exercise, all.flat());
+  const title = () => {
+    const step = now();
+    return step ? stepTitle(step) : "";
+  };
   play();
   return (
-    <Stage
+    <FollowStage
       exercise={props.exercise}
       paused={paused()}
       onPause={toggle}
       onFinish={() => props.onFinish(log.result())}
-      controls={
-        <>
-          <button type="button" aria-label={t().slower} onClick={() => change(-5)}>
-            −
-          </button>
-          <span class="bpm">{t().bpm(bpm())}</span>
-          <button type="button" aria-label={t().faster} onClick={() => change(5)}>
-            +
-          </button>
-        </>
+      controls={<TempoChoice text={t().bpm(bpm())} by={5} onChange={change} />}
+      text={current() < 0 ? COUNT_IN + 1 + current() : seriesHeading(now())}
+      note={seriesHint(series())}
+      side={
+        <div class="side">
+          <Where title={title()} string={now()?.at[0]?.string} hands={handsOf(now())} />
+          <Series
+            steps={series()}
+            grid={grid()}
+            notesPerBeat={notesPerBeat}
+            active={current()}
+            result={null}
+            fingers={series().map((step) => handsOf(step)?.right ?? null)}
+          />
+        </div>
       }
-      series={
-        <Series
-          steps={series()}
-          grid={grid()}
-          notesPerBeat={notesPerBeat}
-          active={current()}
-          result={null}
+      neck={
+        <Neck
+          at={(now()?.at ?? []).map((place) => ({
+            ...place,
+            label: labelOf(place.fret, now()?.finger ?? handsOf(now())?.left),
+          }))}
+          around={series()[0]?.around ?? []}
         />
       }
-      neck={<Neck at={now()?.at ?? []} around={series()[0]?.around ?? []} />}
-    >
-      <Show when={now()}>{(step) => <p class="string-name">{stepTitle(step())}</p>}</Show>
-      <Heading text={current() < 0 ? COUNT_IN + 1 + current() : seriesHeading(now())} />
-      <p class="feedback">{seriesHint(series())}</p>
-    </Stage>
+    />
   );
 }

@@ -117,6 +117,8 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
 
   return {
     answers,
+    /** In order, or empty when it is random. */
+    steps,
     /** Notes of each question: a scale is a single one. */
     size: steps.length === 0 ? 1 : steps.slice(from).findIndex(({ last }) => last) + 1,
     /** Leaves the rest of the series out. */

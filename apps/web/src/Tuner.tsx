@@ -1,17 +1,11 @@
 import type { AudioInput } from "@bassup/audio";
-import {
-  centsFrom,
-  hzToMidi,
-  IN_TUNE,
-  pitchClassOf,
-  stringNumber,
-  stringToTune,
-  writeName,
-} from "@bassup/core";
+import { centsFrom, hzToMidi, IN_TUNE, stringNumber, stringToTune } from "@bassup/core";
 import { createSignal, For, onCleanup, Show } from "solid-js";
+import { Icon, IconButton } from "./icons.tsx";
 import { Level } from "./Level.tsx";
-import { noteName } from "./names.ts";
-import { settings, t, tuning } from "./settings.ts";
+import { thickness } from "./Neck.tsx";
+import { noteName, openName } from "./names.ts";
+import { t, tuning } from "./settings.ts";
 
 /** Readings that make the needle steady: one comes every 43 ms. */
 const SMOOTH = 7;
@@ -98,27 +92,16 @@ export function Tuner(props: { input: AudioInput; onBack: () => void }) {
     return t().soundsLike(noteName(Math.round((target()?.midi ?? 0) + now / 100)));
   };
   const name = (i: number) => {
-    const { letter = "", accidental = "" } = strings[i] ?? {};
-    return writeName(letter + accidental, settings.notation);
+    const open = strings[i];
+    return open ? openName(open) : "";
   };
   const place = () => 50 + (50 * Math.max(-SCALE, Math.min(SCALE, cents() ?? 0))) / SCALE;
 
   return (
     <main class="stage" classList={{ right: good() }}>
       <header>
-        <div class="toggles">
-          <For each={strings.map((_, i) => i).toReversed()}>
-            {(i) => (
-              <button type="button" aria-pressed={i === string()} onClick={() => go(i)}>
-                {stringNumber(tuning(), i)} · {noteName(pitchClassOf(strings[i]?.midi ?? 0))}
-                {tuned().includes(i) ? " ✓" : ""}
-              </button>
-            )}
-          </For>
-        </div>
-        <button type="button" onClick={() => props.onBack()}>
-          {t().back}
-        </button>
+        <Icon name="fork" />
+        <IconButton icon="close" label={t().back} onClick={props.onBack} />
       </header>
       <section class="prompt" aria-live="polite">
         <p class="string-name">
@@ -134,6 +117,26 @@ export function Tuner(props: { input: AudioInput; onBack: () => void }) {
           </Show>
         </div>
         <p>{other()}</p>
+        <div class="tuning-strings">
+          <For each={strings.map((_, i) => i).toReversed()}>
+            {(i) => (
+              <button
+                type="button"
+                aria-pressed={i === string()}
+                aria-label={`${t().string(name(i), stringNumber(tuning(), i))}${tuned().includes(i) ? " ✓" : ""}`}
+                style={{ "--thick": `${thickness(i, strings.length)}px` }}
+                onClick={() => go(i)}
+              >
+                <span>{t().ordinal(stringNumber(tuning(), i))}</span>
+                <i />
+                <span>{name(i)}</span>
+                <Show when={tuned().includes(i)} fallback={<span />}>
+                  <Icon name="check" />
+                </Show>
+              </button>
+            )}
+          </For>
+        </div>
       </section>
       <footer>
         <Level input={input} gate={QUIET} />

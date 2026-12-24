@@ -1,4 +1,5 @@
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
+import { choose, go, withoutMicrophone } from "./app.ts";
 import { backup, load } from "./backup.ts";
 import { CALIBRATION, withoutCamera, writeBass } from "./bass.ts";
 
@@ -12,7 +13,7 @@ async function visit(browser: Browser, baseURL: string | undefined): Promise<Pag
   const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
   await withoutCamera(page);
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Tu progreso" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Empezar" })).toBeEnabled();
   return page;
 }
 
@@ -22,10 +23,10 @@ test("a day without a microphone counts for the streak and opens nothing", async
 }) => {
   test.setTimeout(150_000);
   const page = await visit(browser, baseURL);
-  await expect(page.getByText("Sin racha")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sin racha" })).toBeVisible();
   await expect(page.locator(".goals li")).toHaveCount(3);
   await page.getByRole("button", { name: "1 min", exact: true }).click();
-  await page.getByLabel("Practicar sin micrófono").check();
+  await withoutMicrophone(page);
   await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page.getByText("Empezamos con")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Cuerdas al aire" })).toBeVisible();
@@ -45,21 +46,22 @@ test("a day without a microphone counts for the streak and opens nothing", async
   await expect(page.getByText("Objetivos de hoy: 1 de 3 · Racha: 1 día")).toBeVisible();
   await page.getByRole("button", { name: "Listo" }).click();
   await expect(page.locator(".goals .done")).toHaveCount(1);
-  await page.getByRole("button", { name: "Tu nivel" }).click();
-  await expect(page.locator(".path > li")).toHaveCount(10);
-  await expect(page.locator(".level-bar .done")).toHaveCount(0);
+  await go(page, "Camino");
+  await expect(page.locator(".disciplines > li")).toHaveCount(10);
+  await expect(page.locator(".track .done")).toHaveCount(0);
   await page.close();
 });
 
 test("follows a series with metronome without a microphone", async ({ browser, baseURL }) => {
   const page = await visit(browser, baseURL);
-  await page.getByLabel("Practicar sin micrófono").check();
-  await page.getByRole("button", { name: "Modo libre" }).click();
+  await withoutMicrophone(page);
+  await choose(page, "Tempo y ritmo", "Pulso en una nota");
   const help = page.getByRole("button", { name: "Ayuda: Pulso en una nota" });
   await help.click();
   await expect(page.getByRole("dialog", { name: "El pulso" })).toBeVisible();
   await page.getByRole("button", { name: "Cerrar" }).click();
-  await page.getByRole("button", { name: "Pulso en una nota", exact: true }).click();
+  const start = page.getByRole("button", { name: "Practicar: Pulso en una nota" });
+  await start.click();
   await expect(page.getByRole("heading", { name: "El pulso" })).toBeVisible();
   await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page.getByText("60 bpm")).toBeVisible();
@@ -69,9 +71,9 @@ test("follows a series with metronome without a microphone", async ({ browser, b
   await page.getByRole("button", { name: "Cerrar" }).click();
   await expect(page.getByRole("button", { name: "Seguir" })).toBeVisible();
   await page.getByRole("button", { name: "Terminar" }).click();
-  await expect(page.getByRole("heading", { name: "Modo libre" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Camino" })).toBeVisible();
   // It is only explained once.
-  await page.getByRole("button", { name: "Pulso en una nota", exact: true }).click();
+  await start.click();
   await expect(page.getByText("60 bpm")).toBeVisible();
   await page.close();
 });
@@ -81,16 +83,17 @@ test("each discipline goes on by itself, and goals review what is known", async 
   baseURL,
 }) => {
   const page = await visit(browser, baseURL);
+  await go(page, "Camino");
   await expect(page.getByRole("button", { name: "Encontrar mi nivel" })).toBeVisible();
   await load(page, backup({ "open-strings": 10, "random-low": 10 }, 8));
+  await go(page, "Hoy");
   await expect(page.locator(".goals")).toContainText("Una nota por todo el mástil");
-  await expect(page.locator(".goals")).toContainText(/Cuerdas al aireMástil|Notas al azar hasta/);
-  await page.getByRole("button", { name: "Tu nivel" }).click();
-  const neck = page.locator(".path > li").first();
-  await expect(neck).toContainText("2 de 9");
-  await expect(neck).toContainText("Lo que sigue: Una nota por todo el mástil");
+  await expect(page.locator(".goals")).toContainText(/(Cuerdas al aire|hasta el traste 3)$/);
+  await go(page, "Camino");
+  await expect(page.locator(".opened .done")).toHaveCount(2);
+  await expect(page.locator(".chosen-step")).toContainText("Una nota por todo el mástil");
   // Enough to start with intervals, and not with technique: it also needs the pulse.
-  await expect(page.locator(".level-bar .open")).toHaveCount(6);
+  await expect(page.locator(".track .open")).toHaveCount(6);
   await page.close();
 });
 
@@ -165,7 +168,7 @@ test("finds the level of who keeps the pulse and not the rests", async ({ baseUR
     baseURL,
     notes,
     async (page) => {
-      await page.getByRole("button", { name: "Tu nivel" }).click();
+      await choose(page, "Tempo y ritmo", "Pulso en una nota");
       await page.getByRole("button", { name: "Evaluar: Tempo y ritmo" }).click();
       const heading = (name: string) => page.getByRole("heading", { name, exact: true });
       await expect(heading("Negras y silencios")).toBeVisible({ timeout: 20_000 });
@@ -175,16 +178,15 @@ test("finds the level of who keeps the pulse and not the rests", async ({ baseUR
       });
       await expect(heading("Pulso en una nota")).toBeVisible({ timeout: 90_000 });
       await expect(heading("Tu nivel")).toBeVisible({ timeout: 90_000 });
-      await expect(page.locator(".level-bar")).toContainText("1 de 7");
-      await expect(page.locator(".level-bar")).toContainText("Cuerdas al aire a tempo");
+      await expect(page.locator(".level-bar .done")).toHaveCount(1);
       await page.getByRole("button", { name: "Listo" }).click();
-      await expect(page.getByRole("button", { name: "Seguir buscando mi nivel" })).toBeVisible();
       await expect(page.locator(".goals")).toContainText("Cuerdas al aire a tempo");
       await expect(page.locator(".goals .done")).toHaveCount(0);
       // It is saved.
       await page.reload();
-      await page.getByRole("button", { name: "Tu nivel" }).click();
+      await choose(page, "Tempo y ritmo", "Pulso en una nota");
       await expect(page.getByRole("button", { name: "Evaluar de nuevo: Tempo" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Seguir buscando mi nivel" })).toBeVisible();
     },
     230,
   );
@@ -195,7 +197,7 @@ test("an evaluation never shows the answer, and waits when nobody plays", async 
 }, info) => {
   test.setTimeout(120_000);
   await withBass(info.outputPath("silence.wav"), baseURL, [], async (page) => {
-    await page.getByRole("button", { name: "Tu nivel" }).click();
+    await choose(page, "Teoría", "¿Cuál es la quinta?");
     await page.getByRole("button", { name: "Evaluar: Teoría" }).click();
     await expect(page.getByRole("heading", { name: "¿Qué nota es?" })).toBeVisible({
       timeout: 30_000,

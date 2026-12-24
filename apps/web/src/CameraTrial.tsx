@@ -21,6 +21,7 @@ import modelUrl from "@bassup/vision/hand.task?url&no-inline";
 import loaderUrl from "@mediapipe/tasks-vision/vision_wasm_internal.js?url&no-inline";
 import wasmUrl from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url&no-inline";
 import { createSignal, For, onCleanup, Show } from "solid-js";
+import { IconButton } from "./icons.tsx";
 import { onToggle } from "./keys.ts";
 import type { Listening } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
@@ -550,15 +551,15 @@ export function CameraTrial(props: {
     <main class="stage" classList={{ mistake: wrong() !== null, resting: phase() === "paused" }}>
       <header>
         <span>{isStarted() ? t().step(index() + 1, targets.length) : ""}</span>
-        <div class="toggles">
+        <div class="buttons">
           <Show when={isStarted()}>
-            <button type="button" onClick={toggle}>
-              {phase() === "paused" ? t().resume : t().pause}
-            </button>
+            <IconButton
+              icon={phase() === "paused" ? "start" : "pause"}
+              label={phase() === "paused" ? t().resume : t().pause}
+              onClick={toggle}
+            />
           </Show>
-          <button type="button" onClick={() => finish(false)}>
-            {t().stop}
-          </button>
+          <IconButton icon="close" label={t().stop} onClick={() => finish(false)} />
         </div>
       </header>
       <section class="prompt camera-trial" aria-live="polite">

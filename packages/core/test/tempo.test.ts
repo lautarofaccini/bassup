@@ -40,26 +40,31 @@ test("the same note over and over is also followed", () => {
   const beats = Array.from({ length: 8 }, (_, i) => ({ at: i, pitchClass: 4 }));
   const played = beats.map(({ at }) => ({ midi: 28, attack: at + 0.15 }));
   expect(judgeTempo(beats, played, 1)).toMatchObject({ right: 8, extra: 0, clean: true });
-  expect(judgeTempo(beats, played.slice(1), 1)).toMatchObject({ right: 7, clean: false });
+  expect(judgeTempo(beats, played.slice(1), 1)).toMatchObject({ right: 7, clean: true });
+  const ringing = [...played, { midi: 28, attack: 3.5 }];
+  expect(judgeTempo(beats, ringing, 1)).toMatchObject({ extra: 0, perfect: true });
 });
 
-test("one late, one missing, one wrong or one extra note is not clean", () => {
+test("a mistake or two are fine, and more are not", () => {
   const late = judgeTempo(
     asked,
     play((i) => (i === 3 ? 0.25 : 0.1)),
     SPACING,
   );
-  expect(late.clean).toBe(false);
+  expect(late).toMatchObject({ clean: true, perfect: false });
   expect(late.notes[3]?.lateMs).toBeCloseTo(150, -1);
   const steady = play(() => 0.1);
   expect(judgeTempo(asked, steady.toSpliced(3, 1), SPACING)).toMatchObject({
     right: 7,
-    clean: false,
+    clean: true,
+    perfect: false,
   });
   const wrong = steady.with(2, { midi: 39, attack: 11.1 });
-  expect(judgeTempo(asked, wrong, SPACING)).toMatchObject({ right: 7, extra: 1, clean: false });
+  expect(judgeTempo(asked, wrong, SPACING)).toMatchObject({ right: 7, extra: 1, clean: true });
   const extra = [...steady, { midi: 50, attack: 11.3 }];
-  expect(judgeTempo(asked, extra, SPACING)).toMatchObject({ right: 8, extra: 1, clean: false });
+  expect(judgeTempo(asked, extra, SPACING)).toMatchObject({ right: 8, extra: 1, clean: true });
+  const three = play((i) => (i % 3 === 0 ? 0.28 : 0.1));
+  expect(judgeTempo(asked, three, SPACING).clean).toBe(false);
   expect(judgeTempo(asked, [], SPACING)).toMatchObject({ right: 0, extra: 0, clean: false });
 });
 
@@ -80,13 +85,14 @@ test("tells who rushes from who drags", () => {
   ).toBeGreaterThan(50);
 });
 
-test("three in a row change the tempo, within limits", () => {
+test("three clean runs speed it up, and five failed ones in a row slow it down", () => {
   const after = (start: TempoLevel, ...runs: boolean[]) => runs.reduce(nextTempo, start);
   const start = { bpm: 60, streak: 0 };
   expect(after(start, true, true, true)).toEqual({ bpm: 65, streak: 0 });
-  expect(after(start, true, true, false, true, true)).toEqual({ bpm: 60, streak: 2 });
-  expect(after(start, false, false, false)).toEqual({ bpm: 55, streak: 0 });
-  expect(after({ bpm: 40, streak: 0 }, false, false, false).bpm).toBe(40);
+  expect(after(start, true, true, false, true, true)).toEqual({ bpm: 65, streak: 0 });
+  expect(after(start, false, false, false, false)).toEqual({ bpm: 60, streak: -4 });
+  expect(after(start, false, false, false, false, false)).toEqual({ bpm: 55, streak: 0 });
+  expect(after({ bpm: 40, streak: 0 }, false, false, false, false, false).bpm).toBe(40);
   expect(after({ bpm: 200, streak: 0 }, true, true, true).bpm).toBe(200);
 });
 
@@ -155,15 +161,15 @@ test("a figure keeps its rests, also at the end of the bar", () => {
   expect(gridOf(pulse, 4)).toEqual([0, 1, 2, 3, 4]);
 });
 
-test("a note during a rest is not clean, and neither is the figure of another", () => {
+test("a note during a rest counts, and the figure of another is not clean", () => {
   const slots = [0, 3, 6, 8, 11, 14];
   const figure = slots.map((slot) => ({ at: slot * SPACING, pitchClass: 4 }));
   const at = (list: number[]) => list.map((slot) => ({ midi: 28, attack: slot * SPACING + 0.1 }));
-  expect(judgeTempo(figure, at(slots), SPACING).clean).toBe(true);
+  expect(judgeTempo(figure, at(slots), SPACING).perfect).toBe(true);
   expect(judgeTempo(figure, at([0, 3, 4, 6, 8, 11, 14]), SPACING)).toMatchObject({
     right: 6,
     extra: 1,
-    clean: false,
+    perfect: false,
   });
   expect(judgeTempo(figure, at([0, 2, 4, 6, 8, 10, 12, 14]), SPACING).clean).toBe(false);
 });
