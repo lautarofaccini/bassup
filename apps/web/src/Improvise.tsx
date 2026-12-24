@@ -1,7 +1,7 @@
 import { type Progression, patternName, progressionLibrary } from "@bassup/content";
 import { FASTEST_BPM, SLOWEST_BPM } from "@bassup/core";
 import { createResource, createSignal, For, Show } from "solid-js";
-import { type Clip, clipsOf, deleteClip } from "./clips.ts";
+import { type Clip, clips } from "./clips.ts";
 import { JAM_SECONDS, jamScale, jamScales, progressionName, RANDOM } from "./jam.ts";
 import { noteName } from "./names.ts";
 import { Check } from "./Setup.tsx";
@@ -17,8 +17,8 @@ export function Improvise(props: {
   onBack: () => void;
 }) {
   const jam = () => settings.jam;
-  const [clips, { refetch }] = createResource(() =>
-    clipsOf(settings.profileId).catch((error) => {
+  const [saved, { refetch }] = createResource(() =>
+    clips.of(settings.profileId).catch((error) => {
       console.warn(error);
       return [];
     }),
@@ -110,11 +110,11 @@ export function Improvise(props: {
       <button type="button" class="primary" onClick={() => props.onStart()}>
         {t().start}
       </button>
-      <Show when={clips()?.length}>
+      <Show when={saved()?.length}>
         <section class="today">
           <h2>{t().savedTakes}</h2>
           <ul class="list">
-            <For each={clips()}>
+            <For each={saved()}>
               {(clip) => (
                 <li class="choice">
                   <button type="button" onClick={() => props.onOpen(clip)}>
@@ -129,7 +129,7 @@ export function Improvise(props: {
                     aria-label={`${t().deleteTake}: ${clip.name}`}
                     onClick={() => {
                       if (deleting() !== clip.id) return setDeleting(clip.id);
-                      void deleteClip(clip.id).then(refetch);
+                      void clips.remove(clip.id).then(refetch);
                     }}
                   >
                     {deleting() === clip.id ? t().deleteTake : "✕"}

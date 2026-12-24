@@ -1,4 +1,4 @@
-import { midiToHz } from "@bassup/core";
+import { midiToHz, type TabNote } from "@bassup/core";
 import { pluckString, type Touch } from "./pluck.ts";
 
 /**
@@ -57,6 +57,22 @@ export interface Sounding {
   readonly volume?: number;
 }
 
+const TOUCHES: Partial<Record<NonNullable<TabNote["how"]>, Touch>> = {
+  hammer: "legato",
+  pull: "legato",
+  tap: "legato",
+};
+/** How a note of a tablature sounds. */
+export const soundOf = ({ fret, how }: Pick<TabNote, "fret" | "how">) =>
+  ({
+    bends: how === "bend",
+    touch: fret === null ? "muted" : ((how && TOUCHES[how]) ?? "pluck"),
+  }) satisfies Partial<Sounding>;
+
+/** What sounds is prepared this long before, in seconds. */
+const AHEAD = 1.5;
+const EVERY_MS = 200;
+
 export type Cue = keyof typeof CUES;
 
 export function createCues() {
@@ -83,8 +99,67 @@ export function createCues() {
     sounding.clear();
   }
 
+  /** Plays an example in so many seconds, like a bass would. */
+  function strum(notes: readonly Sounding[], a4Hz: number, wait: number) {
+    let end = 0;
+    for (const { at, length, midi, to, bends, touch = "pluck", ...note } of notes) {
+      const start = context.currentTime + wait + at;
+      const { sampleRate } = context;
+      const samples = pluckString(midiToHz(midi, a4Hz), length + 0.15, sampleRate, touch);
+      const buffer = new AudioBuffer({ length: samples.length, sampleRate });
+      buffer.copyToChannel(samples, 0);
+      const source = new AudioBufferSourceNode(context, { buffer });
+      // Faster is higher: this is how it bends and slides.
+      const rate = (note: number) => 2 ** ((note - midi) / 12);
+      if (to !== undefined) {
+        source.playbackRate.setValueAtTime(rate(midi), start + 0.35 * length);
+        source.playbackRate.exponentialRampToValueAtTime(rate(to), start + 0.5 * length);
+      }
+      if (bends) {
+        source.playbackRate.setValueAtTime(rate(midi), start + 0.2 * length);
+        source.playbackRate.exponentialRampToValueAtTime(rate(midi + BEND), start + 0.45 * length);
+        source.playbackRate.setValueAtTime(rate(midi + BEND), start + 0.6 * length);
+        source.playbackRate.exponentialRampToValueAtTime(rate(midi), start + 0.85 * length);
+      }
+      const gain = new GainNode(context, { gain: 0 });
+      const volume = note.volume ?? (touch === "legato" ? LEGATO_VOLUME : STRING_VOLUME);
+      gain.gain.setValueAtTime(volume, start);
+      gain.gain.setTargetAtTime(0, start + length, DAMP);
+      source.connect(gain).connect(context.destination);
+      source.onended = () => sounding.delete(source);
+      sounding.add(source);
+      source.start(start);
+      source.stop(start + length + 0.15);
+      end = Math.max(end, at + length);
+    }
+    willSound(wait + end + TAIL);
+  }
+
   return {
     silence,
+    strum,
+    /**
+     * Plays many notes from a moment of its clock. They are prepared little by little:
+     * each one is a sound to write. Returns how to stop.
+     */
+    stream(notes: readonly Sounding[], a4Hz: number, start: number): () => void {
+      let ready = 0;
+      const prepare = () => {
+        const passed = context.currentTime - start;
+        const near: Sounding[] = [];
+        for (let note = notes[ready]; note && note.at < passed + AHEAD; note = notes[ready]) {
+          near.push(note);
+          ready++;
+        }
+        if (near.length > 0) strum(near, a4Hz, start - context.currentTime);
+      };
+      const timer = setInterval(prepare, EVERY_MS);
+      prepare();
+      return () => {
+        clearInterval(timer);
+        silence();
+      };
+    },
     /** Seconds, on the clock of the clicks. */
     now: () => context.currentTime,
     /** A click in so many seconds. */
@@ -106,44 +181,6 @@ export function createCues() {
         clearTimeout(timer);
         silence();
       };
-    },
-    /** Plays an example in so many seconds, like a bass would. */
-    strum(notes: readonly Sounding[], a4Hz: number, wait: number) {
-      let end = 0;
-      for (const { at, length, midi, to, bends, touch = "pluck", ...note } of notes) {
-        const start = context.currentTime + wait + at;
-        const { sampleRate } = context;
-        const samples = pluckString(midiToHz(midi, a4Hz), length + 0.15, sampleRate, touch);
-        const buffer = new AudioBuffer({ length: samples.length, sampleRate });
-        buffer.copyToChannel(samples, 0);
-        const source = new AudioBufferSourceNode(context, { buffer });
-        // Faster is higher: this is how it bends and slides.
-        const rate = (note: number) => 2 ** ((note - midi) / 12);
-        if (to !== undefined) {
-          source.playbackRate.setValueAtTime(rate(midi), start + 0.35 * length);
-          source.playbackRate.exponentialRampToValueAtTime(rate(to), start + 0.5 * length);
-        }
-        if (bends) {
-          source.playbackRate.setValueAtTime(rate(midi), start + 0.2 * length);
-          source.playbackRate.exponentialRampToValueAtTime(
-            rate(midi + BEND),
-            start + 0.45 * length,
-          );
-          source.playbackRate.setValueAtTime(rate(midi + BEND), start + 0.6 * length);
-          source.playbackRate.exponentialRampToValueAtTime(rate(midi), start + 0.85 * length);
-        }
-        const gain = new GainNode(context, { gain: 0 });
-        const volume = note.volume ?? (touch === "legato" ? LEGATO_VOLUME : STRING_VOLUME);
-        gain.gain.setValueAtTime(volume, start);
-        gain.gain.setTargetAtTime(0, start + length, DAMP);
-        source.connect(gain).connect(context.destination);
-        source.onended = () => sounding.delete(source);
-        sounding.add(source);
-        source.start(start);
-        source.stop(start + length + 0.15);
-        end = Math.max(end, at + length);
-      }
-      willSound(wait + end + TAIL);
     },
     /** Seconds until what is played comes out of the speakers. */
     latency: () => context.outputLatency || context.baseLatency || 0,

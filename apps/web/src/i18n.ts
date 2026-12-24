@@ -3,6 +3,33 @@ import type { Answer, Gesture, Level, Notation, StepState } from "@bassup/core";
 import type { UpdateState } from "./update.ts";
 
 const es = {
+  songs: "Tablaturas",
+  songsHint:
+    "Practicá por partes, más lento y en bucle, con una tablatura de Guitar Pro, MusicXML o texto.",
+  openSong: "Abrir una tablatura",
+  readingSong: "Leyendo…",
+  emptySong: "No encontré una tablatura en ese archivo.",
+  songFailed: "No se pudo abrir ese archivo.",
+  whichPart: "¿Qué instrumento querés practicar?",
+  lostNotes: (notes: number) =>
+    notes === 1
+      ? "1 nota no existe en tu bajo con esta afinación."
+      : `${notes} notas no existen en tu bajo con esta afinación.`,
+  wholeSong: "Entera",
+  practiseBars: (bars: number) =>
+    bars === 1 ? "Practicar 1 compás" : `Practicar ${bars} compases`,
+  practiseTake: "Practicarla",
+  barRange: (from: number, to: number) => `Compases ${from} a ${to}`,
+  nextSection: "Siguiente parte",
+  songTroubles: {
+    wrong: (notes: number) => (notes === 1 ? "1 equivocada" : `${notes} equivocadas`),
+    missed: (notes: number) => (notes === 1 ? "1 no sonó" : `${notes} no sonaron`),
+    early: (notes: number) => (notes === 1 ? "1 adelantada" : `${notes} adelantadas`),
+    late: (notes: number) => (notes === 1 ? "1 atrasada" : `${notes} atrasadas`),
+    short: (notes: number) => (notes === 1 ? "1 más corta" : `${notes} más cortas`),
+    long: (notes: number) =>
+      notes === 1 ? "1 siguió sonando en el silencio" : `${notes} siguieron sonando en el silencio`,
+  },
   improvise: "Improvisar",
   improviseHint: (minutes: number) =>
     `Tocá lo que quieras, hasta ${minutes} minutos. Después lo escuchás con su tablatura y elegís qué guardar.`,
@@ -373,6 +400,31 @@ const es = {
 };
 
 const en: typeof es = {
+  songs: "Tablatures",
+  songsHint:
+    "Practise in parts, slower and looped, with a tablature from Guitar Pro, MusicXML or text.",
+  openSong: "Open a tablature",
+  readingSong: "Reading…",
+  emptySong: "There is no tablature in that file.",
+  songFailed: "That file could not be opened.",
+  whichPart: "Which instrument do you want to practise?",
+  lostNotes: (notes) =>
+    notes === 1
+      ? "1 note does not exist on your bass with this tuning."
+      : `${notes} notes do not exist on your bass with this tuning.`,
+  wholeSong: "All of it",
+  practiseBars: (bars) => (bars === 1 ? "Practise 1 bar" : `Practise ${bars} bars`),
+  practiseTake: "Practise it",
+  barRange: (from, to) => `Bars ${from} to ${to}`,
+  nextSection: "Next part",
+  songTroubles: {
+    wrong: (notes) => `${notes} wrong`,
+    missed: (notes) => `${notes} missed`,
+    early: (notes) => `${notes} early`,
+    late: (notes) => `${notes} late`,
+    short: (notes) => `${notes} too short`,
+    long: (notes) => `${notes} rang into the rest`,
+  },
   improvise: "Improvise",
   improviseHint: (minutes: number) =>
     `Play whatever you want, up to ${minutes} minutes. Then listen to it with its tablature and choose what to keep.`,

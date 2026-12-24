@@ -1,6 +1,7 @@
 import type { AudioInput } from "@bassup/audio";
 import type { DisciplineInfo, Exercise, Lesson, Trial } from "@bassup/content";
-import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
+import { songOfTab } from "@bassup/core";
+import { createSignal, lazy, Match, onCleanup, Show, Switch } from "solid-js";
 import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.tsx";
 import { createBack, leaving } from "./back.ts";
 import { Calibration } from "./Calibration.tsx";
@@ -22,11 +23,17 @@ import { Session, type SessionPlan, SessionSummary, type SessionSummaryData } fr
 import { Setup } from "./Setup.tsx";
 import { SightView } from "./SightView.tsx";
 import { saveSettings, settings, t } from "./settings.ts";
+import { type KeptSong, newSong, type SongPlace, songs } from "./songs.ts";
 import { TakeScreen } from "./TakeScreen.tsx";
 import { Tempo, TempoSummary, type TempoSummaryData } from "./Tempo.tsx";
 import { TRIAL_SECONDS, type TrialReport, TrialRun, TrialSummary, Trials } from "./Trials.tsx";
 import { Tuner } from "./Tuner.tsx";
 import type { Take } from "./take.ts";
+
+const songScreens = () => import("./songScreens.ts");
+const Songs = lazy(async () => ({ default: (await songScreens()).Songs }));
+const SongScreen = lazy(async () => ({ default: (await songScreens()).SongScreen }));
+const SongRun = lazy(async () => ({ default: (await songScreens()).SongRun }));
 
 /** What the player asked for. */
 type Request =
@@ -34,7 +41,8 @@ type Request =
   | { kind: "session"; plan: SessionPlan }
   | { kind: "trial"; trial: Trial }
   | { kind: "ampTest" }
-  | { kind: "jam"; plan: JamPlan };
+  | { kind: "jam"; plan: JamPlan }
+  | { kind: "song"; song: KeptSong };
 
 /** How much sound to keep for a report. */
 const SECONDS = {
@@ -43,6 +51,7 @@ const SECONDS = {
   ampTest: TEST_SECONDS,
   trial: TRIAL_SECONDS,
   jam: JAM_SECONDS,
+  song: 0,
 };
 
 type Screen =
@@ -57,10 +66,13 @@ type Screen =
         | "free"
         | "settings"
         | "trials"
-        | "improvise";
+        | "improvise"
+        | "songs";
     }
   | { at: "jam"; plan: JamPlan; listening: Listening }
   | { at: "take"; source: { take: Take } | { clip: Clip } }
+  | { at: "song"; song: KeptSong }
+  | { at: "songRun"; song: KeptSong; listening: Listening }
   | { at: "trial"; trial: Trial; listening: Listening }
   | { at: "trialSummary"; report: TrialReport }
   | { at: "playing"; heard: number; input: AudioInput; gate: number; request: Request }
@@ -77,7 +89,7 @@ type Screen =
   | { at: "testSummary"; result: TestResult };
 
 /** Where "back" goes. What is not here goes home. */
-const PARENT: Partial<Record<Screen["at"], "free" | "trials" | "improvise">> = {
+const PARENT: Partial<Record<Screen["at"], "free" | "trials" | "improvise" | "songs">> = {
   lesson: "free",
   follow: "free",
   practice: "free",
@@ -90,6 +102,8 @@ const PARENT: Partial<Record<Screen["at"], "free" | "trials" | "improvise">> = {
   testSummary: "trials",
   jam: "improvise",
   take: "improvise",
+  song: "songs",
+  songRun: "songs",
 };
 /** An exercise only needs what the camera saw a moment ago. */
 const CAMERA_SECONDS = 20;
@@ -105,6 +119,7 @@ const PLAYING = new Set<Screen["at"]>([
   "testSummary",
   "jam",
   "take",
+  "songRun",
 ]);
 
 export function App() {
@@ -196,6 +211,7 @@ export function App() {
         closeCamera = useCamera(() => listening.input.now(), JAM_SECONDS, 2);
         return go({ at: "jam", plan: request.plan, listening });
       }
+      if (request.kind === "song") return go({ at: "songRun", song: request.song, listening });
       if (request.kind === "ampTest") return go({ at: "test", listening });
       if (request.kind === "trial") return go({ at: "trial", trial: request.trial, listening });
       if (request.kind === "session") return go({ at: "session", plan: request.plan, listening });
@@ -242,6 +258,22 @@ export function App() {
     const lesson = request.kind === "free" ? newLesson(request.exercise) : undefined;
     if (lesson) show({ at: "lesson", lesson, request });
     else void start(request);
+  }
+  const practiseClip = ({ id, profileId, at, name, notes, tuning, bars, bpm }: Clip) =>
+    show({
+      at: "song",
+      song: newSong(name, songOfTab(name, notes, { bars, bpm, tuning }), { id, profileId, at }),
+    });
+  /** Improvisations are kept in their own place, without a section. */
+  function keepPlace(song: KeptSong, place: SongPlace): KeptSong {
+    const changed = { ...song, ...place };
+    songs
+      .of(song.profileId)
+      .then((all) => {
+        if (all.some(({ id }) => id === song.id)) return songs.save(changed);
+      })
+      .catch(console.warn);
+    return changed;
   }
   const daily = (): Request => ({
     kind: "session",
@@ -319,7 +351,38 @@ export function App() {
           )}
         </Match>
         <Match when={when("take")} keyed>
-          {({ source }) => <TakeScreen source={source} onDone={() => show({ at: "improvise" })} />}
+          {({ source }) => (
+            <TakeScreen
+              source={source}
+              onPractice={practiseClip}
+              onDone={() => show({ at: "improvise" })}
+            />
+          )}
+        </Match>
+        <Match when={screen().at === "songs"}>
+          <Songs
+            onOpen={(song) => show({ at: "song", song })}
+            onOpenClip={practiseClip}
+            onBack={() => home()}
+          />
+        </Match>
+        <Match when={when("song")} keyed>
+          {({ song }) => (
+            <SongScreen
+              song={song}
+              onStart={(place) => start({ kind: "song", song: keepPlace(song, place) })}
+              onBack={goBack}
+            />
+          )}
+        </Match>
+        <Match when={when("songRun")} keyed>
+          {({ song, listening }) => (
+            <SongRun
+              song={song}
+              listening={listening}
+              onFinish={(place) => show({ at: "song", song: keepPlace(song, place) })}
+            />
+          )}
         </Match>
         <Match when={screen().at === "settings"}>
           <Setup onBack={() => home()} />
