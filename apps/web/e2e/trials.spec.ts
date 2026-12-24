@@ -41,7 +41,10 @@ async function run(
     await page.getByLabel("¿Qué notaste?").fill("todo bien");
     const report = JSON.parse((await page.locator("pre").textContent()) ?? "");
     expect(report).toMatchObject({ platform: "web", complete: false, comment: "todo bien" });
-    const download = page.waitForEvent("download");
+    // The browser can announce the files in any order.
+    const download = page.waitForEvent("download", (each) =>
+      each.suggestedFilename().endsWith(".txt"),
+    );
     await page.getByRole("button", { name: "Guardar todo" }).click();
     expect((await download).suggestedFilename()).toMatch(
       new RegExp(`^bassup-${report.test}-web-bass-4-e-[\\d-]+\\.txt$`),
