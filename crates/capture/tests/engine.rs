@@ -24,7 +24,12 @@ fn notes_levels_and_recording() {
     engine.delayed(90.0);
     engine.lost_sound();
     let mut events = Vec::new();
-    for &sample in &sound {
+    // A pause leaves these out of the recording, not out of the detector.
+    shared.set_recording(false);
+    for (i, &sample) in sound.iter().enumerate() {
+        if i == 100 {
+            shared.set_recording(true);
+        }
         engine.push(sample, |event| events.push(event));
     }
     let mut heard = Vec::new();
@@ -59,7 +64,7 @@ fn notes_levels_and_recording() {
     assert_eq!(played.len(), heard.len());
     assert!(sounding > 20);
     // It keeps what fits.
-    assert_eq!(shared.recording(), &sound[..1000]);
+    assert_eq!(shared.recording(), &sound[100..1100]);
 }
 
 #[test]

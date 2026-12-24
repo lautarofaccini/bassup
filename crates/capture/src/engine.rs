@@ -1,7 +1,7 @@
 //! What happens to each sample, without any operating system in between.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::*};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::*};
 
 use bassup_dsp::{BLOCK, Settings, Stream};
 use serde::Serialize;
@@ -45,6 +45,7 @@ pub struct Shared {
     gate: AtomicU32,
     samples: Box<[AtomicU32]>,
     recorded: AtomicUsize,
+    is_recording: AtomicBool,
 }
 
 impl Shared {
@@ -54,11 +55,17 @@ impl Shared {
             gate: AtomicU32::new(Settings::default().gate.to_bits()),
             samples: (0..record_samples).map(|_| AtomicU32::new(0)).collect(),
             recorded: AtomicUsize::new(0),
+            is_recording: AtomicBool::new(true),
         }
     }
 
     pub fn set_gate(&self, gate: f32) {
         self.gate.store(gate.to_bits(), Relaxed);
+    }
+
+    /// While it is off, the recording skips the sound.
+    pub fn set_recording(&self, on: bool) {
+        self.is_recording.store(on, Relaxed);
     }
 
     pub fn recording(&self) -> Vec<f32> {
@@ -68,6 +75,9 @@ impl Shared {
     }
 
     fn record(&self, sample: f32) {
+        if !self.is_recording.load(Relaxed) {
+            return;
+        }
         let at = self.recorded.load(Relaxed);
         if let Some(place) = self.samples.get(at) {
             place.store(sample.to_bits(), Relaxed);

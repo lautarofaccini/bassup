@@ -50,6 +50,15 @@ fn audio_gate(gate: f32, input: State<Input>) {
     });
 }
 
+#[command]
+fn audio_record(on: bool, input: State<Input>) {
+    input.with(|input| {
+        if let Some(input) = input {
+            input.set_recording(on);
+        }
+    });
+}
+
 /// Raw 32 bit samples: as JSON it would take seconds.
 #[command(async)]
 fn audio_recording(input: State<Input>) -> Response {
@@ -99,6 +108,7 @@ fn main() {
             audio_devices,
             audio_open,
             audio_gate,
+            audio_record,
             audio_recording,
             audio_close,
             update_check,

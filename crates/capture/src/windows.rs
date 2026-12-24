@@ -92,6 +92,11 @@ impl Capture {
         self.shared.set_gate(gate);
     }
 
+    /// While it is off, the recording skips the sound.
+    pub fn set_recording(&self, on: bool) {
+        self.shared.set_recording(on);
+    }
+
     pub fn recording(&self) -> Vec<f32> {
         self.shared.recording()
     }
