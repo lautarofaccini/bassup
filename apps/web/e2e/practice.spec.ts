@@ -216,7 +216,7 @@ test("says the question and then listens", async ({ baseURL }, info) => {
 });
 
 test("follows a series with metronome", async ({ baseURL }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const wav = info.outputPath("tempo.wav");
   // One C per second: the count and the series fall over some of them.
   const notes = Array.from({ length: 16 }, (_, i) => ({ at: 9.1 + i, midi: 36, length: 0.6 }));
@@ -236,6 +236,11 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
     await page.getByRole("button", { name: "Volver" }).click();
     await page.getByRole("button", { name: "Tu progreso" }).click();
     await expect(page.getByText("Pulso en una nota: 60 bpm")).toBeVisible();
+    // What was played before does not stop it from starting again.
+    await page.getByRole("button", { name: "Volver" }).click();
+    await page.getByRole("button", { name: "Modo libre" }).click();
+    await page.getByRole("button", { name: /^Pulso en una nota \d/ }).click();
+    await expect(page.getByText("60 bpm")).toBeVisible({ timeout: 15_000 });
   });
 });
 

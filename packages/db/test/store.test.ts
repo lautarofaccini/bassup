@@ -145,6 +145,7 @@ test("a run with metronome counts as one attempt", () => {
   store.append(createEvent("run.recorded", profile, "s1", { ...payload, clean: false }));
   expect(store.history(profile)).toMatchObject([{ exerciseId: "tempo-pulse", asked: 2, right: 1 }]);
   expect(store.tempos(profile).map(({ bpm }) => bpm)).toEqual([60, 60]);
+  expect(store.lastStep(profile, "tempo-pulse")).toBeNull();
   const before = dump();
   store.rebuild();
   expect(dump()).toEqual(before);
