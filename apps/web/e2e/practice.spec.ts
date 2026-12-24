@@ -116,21 +116,28 @@ test("practice accepts the right note and corrects the wrong ones", async ({ bas
   });
 });
 
-test("the route waits until the string is muted", async ({ baseURL }, info) => {
+test("the route goes on without muting, and a ringing string does not answer", async ({
+  baseURL,
+}, info) => {
   test.setTimeout(60_000);
   const wav = info.outputPath("route.wav");
   // C on the E string, ringing for 4 s. It is also on the A string, asked next.
-  writeBass(wav, [...CALIBRATION, { at: 9, midi: 36, length: 4 }], 60);
+  const fast = [36, 48, 48].map((midi, i) => ({ at: 14 + 0.6 * i, midi, length: 0.6 }));
+  writeBass(wav, [...CALIBRATION, { at: 9, midi: 36, length: 4 }, ...fast], 60);
   await open(wav, baseURL, async (page) => {
+    const { all, shows } = await watchTexts(page);
     await practise(page, "Una nota por todo el mástil");
     await expect(page.getByText("Mirá dónde está y tocala")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("img", { name: "Traste 8" })).toBeVisible();
-    await expect(page.getByText("¡Bien! Apagá la cuerda.")).toBeVisible({ timeout: 10_000 });
-    await page.waitForTimeout(1000); // still ringing
-    await expect(page.getByText("4ª cuerda: E (Mi)")).toBeVisible();
-    await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible({ timeout: 5000 });
-    await page.waitForTimeout(1500);
+    await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(1500); // still ringing
     await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible();
+    expect(await all()).not.toContain("2ª cuerda");
+    // One after another, without waiting for the screen.
+    await shows("2ª cuerda: D (Re)");
+    await shows("1ª cuerda: G (Sol)");
+    // The last one was accepted too: the route turns around.
+    await expect(page.getByText("2ª cuerda: D (Re)")).toBeVisible({ timeout: 5000 });
   });
 });
 

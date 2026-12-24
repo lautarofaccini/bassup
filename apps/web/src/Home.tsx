@@ -118,6 +118,16 @@ export function Home(props: {
           checked={!settings.listens}
           onChange={(on) => setSettings("listens", !on)}
         />
+        <Show when={settings.listens}>
+          <Check
+            label={t().withCamera}
+            checked={settings.camera}
+            onChange={(on) => setSettings("camera", on)}
+          />
+          <Show when={settings.camera}>
+            <small>{t().withCameraHint}</small>
+          </Show>
+        </Show>
       </section>
       <Show when={status() === "ready" && pendingDisciplines(training()).length > 0}>
         <div class="actions">

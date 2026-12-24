@@ -4,6 +4,7 @@ import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.tsx";
 import { createBack, leaving } from "./back.ts";
 import { Calibration } from "./Calibration.tsx";
+import { sight, useCamera } from "./camera.ts";
 import { Follow } from "./Follow.tsx";
 import { LessonScreen, newLesson } from "./Help.tsx";
 import { Free, Home } from "./Home.tsx";
@@ -15,6 +16,7 @@ import { keepProgress, loadPast, type Past, saveProfileSettings } from "./progre
 import type { Progress } from "./questions.ts";
 import { Session, type SessionPlan, SessionSummary, type SessionSummaryData } from "./Session.tsx";
 import { Setup } from "./Setup.tsx";
+import { SightView } from "./SightView.tsx";
 import { saveSettings, settings, t } from "./settings.ts";
 import { Tempo, TempoSummary, type TempoSummaryData } from "./Tempo.tsx";
 import { TRIAL_SECONDS, type TrialReport, TrialRun, TrialSummary, Trials } from "./Trials.tsx";
@@ -62,6 +64,8 @@ const PARENT: Partial<Record<Screen["at"], "free" | "trials">> = {
   test: "trials",
   testSummary: "trials",
 };
+/** An exercise only needs what the camera saw a moment ago. */
+const CAMERA_SECONDS = 20;
 /** Leaving these by mistake would lose what was played. */
 const PLAYING = new Set<Screen["at"]>([
   "session",
@@ -125,6 +129,7 @@ export function App() {
     const sleep = keepAwake();
     /** The player went on without the microphone. */
     let left = false;
+    let closeCamera = () => {};
     const go = (next: Screen) => {
       if (!left) change(next);
     };
@@ -140,6 +145,7 @@ export function App() {
             stop = () => {
               left = true;
               sleep();
+              closeCamera();
               void input.close();
             };
             input.onLost(() => home(t().errors.lost, request));
@@ -151,6 +157,10 @@ export function App() {
           },
         },
       );
+      if (left) return;
+      if (request.kind === "free" || request.kind === "session") {
+        closeCamera = useCamera(() => listening.input.now(), CAMERA_SECONDS);
+      }
       if (request.kind === "ampTest") return go({ at: "test", listening });
       if (request.kind === "trial") return go({ at: "trial", trial: request.trial, listening });
       if (request.kind === "session") return go({ at: "session", plan: request.plan, listening });
@@ -219,6 +229,9 @@ export function App() {
         <p class="toast" role="status">
           {t().backAgain}
         </p>
+      </Show>
+      <Show when={sight()} keyed>
+        {(now) => <SightView sight={now} />}
       </Show>
       <Switch>
         <Match when={when("home")}>

@@ -41,10 +41,10 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/desktop\//],
         globPatterns: ["**/*.{js,css,html,wasm,svg,png}"],
         // The camera weighs more than the rest of the app: kept from its first use.
-        globIgnores: ["**/{vision_,CameraTrial}*"],
+        globIgnores: ["**/{vision_,CameraTrial,sight}*"],
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/(vision_|CameraTrial|hand_landmarker)/,
+            urlPattern: /\/assets\/(vision_|CameraTrial|sight|hand_landmarker)/,
             handler: "CacheFirst",
             options: { cacheName: "camera" },
           },

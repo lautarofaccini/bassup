@@ -8,6 +8,8 @@ import { pluckString, type Touch } from "./pluck.ts";
  */
 const CUES = {
   right: [1568, 2093],
+  /** The same, short: the next note may come at once. */
+  next: [2093],
   wrong: [1319, 1109],
   pause: [1319, 1319],
 } as const;

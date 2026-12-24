@@ -10,6 +10,15 @@ const es = {
   start: "Empezar",
   withoutMicrophone: "Practicar sin micrófono",
   notListening: "Sin micrófono: suma a tu racha, pero no sube tu nivel.",
+  withCamera: "Usar la cámara",
+  withCameraHint:
+    "Comprueba en qué cuerda y traste tocás. Tiene que ver el mástil, desde la cejuela hasta el traste 12.",
+  lookingNeck: "Buscando el mástil",
+  seesNeck: "Veo el mástil",
+  otherPlace: (string: number, fret: number, asked: number) =>
+    `La nota está bien, pero la vi en la ${string}ª cuerda, ${fret === 0 ? "al aire" : `traste ${fret}`}. Va en la ${asked}ª.`,
+  otherStrings: (notes: number) =>
+    notes === 1 ? "1 nota en otra cuerda" : `${notes} notas en otra cuerda`,
   findLevel: "Encontrar mi nivel",
   keepFinding: "Seguir buscando mi nivel",
   findLevelHint:
@@ -308,6 +317,15 @@ const en: typeof es = {
   start: "Start",
   withoutMicrophone: "Practise without a microphone",
   notListening: "Without a microphone: it adds to your streak, but does not raise your level.",
+  withCamera: "Use the camera",
+  withCameraHint:
+    "It checks the string and fret that you play. It has to see the neck, from the nut to fret 12.",
+  lookingNeck: "Looking for the neck",
+  seesNeck: "I see the neck",
+  otherPlace: (string, fret, asked) =>
+    `The note is right, but I saw it on string ${string}, ${fret === 0 ? "open" : `fret ${fret}`}. It goes on string ${asked}.`,
+  otherStrings: (notes) =>
+    notes === 1 ? "1 note on another string" : `${notes} notes on another string`,
   findLevel: "Find my level",
   keepFinding: "Go on finding my level",
   findLevelHint:

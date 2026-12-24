@@ -12,6 +12,7 @@ import {
   nextTempo,
   pitchClassName,
   pitchClassOf,
+  positionsOf,
   SLOWEST_BPM,
   type Step,
   seriesOf,
@@ -20,6 +21,7 @@ import {
   tempoAfter,
 } from "@bassup/core";
 import { createSignal, onCleanup, Show } from "solid-js";
+import { sight } from "./camera.ts";
 import { createCues } from "./cues.ts";
 import { HandsFree } from "./HandsFree.tsx";
 import { Heading } from "./Heading.tsx";
@@ -114,6 +116,8 @@ export function Tempo(props: {
   const [totals, setTotals] = createSignal({ runs: 0, clean: 0 });
   /** A note that is not of the series, and the one that goes there. */
   const [wrong, setWrong] = createSignal<string | null>(null);
+  /** Right notes that the camera saw on another string. */
+  const [other, setOther] = createSignal(0);
   /** Who never played it sees first how it goes. */
   let isShown = Boolean(props.assess) || past.passed || past.runs.length > 0;
   let played: { attack: number; midi: number }[] = [];
@@ -235,6 +239,15 @@ export function Tempo(props: {
     const finish = () => {
       const run = judgeTempo(asked, played, spacing);
       if (soundWasLost(before, input.report()) && !isEnough(run)) return prepare();
+      const strings = run.notes.map(({ right, lateMs }, i) => {
+        const place = steps[i]?.at[0];
+        const midi = steps[i] && pitchOf(steps[i]);
+        if (!right || !place || midi == null) return false;
+        const attack = (asked[i]?.at ?? 0) + run.offset + (lateMs ?? 0) / 1000;
+        const touch = sight()?.touch(attack, positionsOf(instrument(), tuned, midi));
+        return Boolean(touch) && touch?.string !== place.string;
+      });
+      setOther(strings.filter(Boolean).length);
       judge(run, bpm);
     };
     follow();
@@ -400,6 +413,7 @@ export function Tempo(props: {
     if (run.right > 2 && run.driftMs > DRIFT) parts.push(t().drags);
     if (run.right > 2 && run.driftMs < -DRIFT) parts.push(t().rushes);
     if (run.extra > 0) parts.push(t().extraNotes(run.extra));
+    if (other() > 0) parts.push(t().otherStrings(other()));
     return parts.join(" · ");
   };
 
