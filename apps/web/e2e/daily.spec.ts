@@ -1,6 +1,6 @@
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
 import { backup, load } from "./backup.ts";
-import { CALIBRATION, writeBass } from "./bass.ts";
+import { CALIBRATION, withoutCamera, writeBass } from "./bass.ts";
 
 const FAKE = [
   "--use-fake-device-for-media-stream",
@@ -10,6 +10,7 @@ const FAKE = [
 
 async function visit(browser: Browser, baseURL: string | undefined): Promise<Page> {
   const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+  await withoutCamera(page);
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Tu progreso" })).toBeEnabled();
   return page;

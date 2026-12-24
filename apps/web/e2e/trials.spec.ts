@@ -94,36 +94,22 @@ async function markNeck(page: Page) {
   }
 }
 
-const beats = (from: number, midi: number) =>
-  Array.from({ length: 40 }, (_, i) => ({ at: from + i, midi, length: 0.6 }));
-
-test("a trial listens for a while and reports every note", async ({ baseURL }, info) => {
-  test.setTimeout(90_000);
-  const wav = info.outputPath("play.wav");
-  writeBass(wav, [...CALIBRATION, ...beats(9, 28)], 60);
-  const { steps } = await run(wav, baseURL, "Hammer-on, pull-off", async (page) => {
-    await expect(page.getByText("dejala sonar")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("Así suena")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("¡Tocá ahora!")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("apagala enseguida")).toBeVisible({ timeout: 25_000 });
-  });
-  expect(steps).toHaveLength(1);
-  expect(steps[0]).toMatchObject({ step: "ring", expected: 1 });
-  expect(steps[0].heard).toBeGreaterThan(7);
-  expect(Math.round(steps[0].notes[0][1])).toBe(28);
-});
-
 test("a part can be done alone, tells a wrong note and pauses", async ({ baseURL }, info) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const wav = info.outputPath("wrong.wav");
-  // The next string: D instead of E.
-  writeBass(wav, [...CALIBRATION, ...beats(9, 38), ...beats(49, 38)], 90);
+  const neck = info.outputPath("neck.y4m");
+  const notes = Array.from({ length: 100 }, (_, i) => ({ at: 9 + i, midi: 38, length: 0.6 }));
+  writeBass(wav, [...CALIBRATION, ...notes], 110);
+  writeNeck(neck);
   const { steps, pauses } = await run(
     wav,
     baseURL,
-    "Hammer-on, pull-off",
+    "Cámara: técnicas",
     async (page) => {
-      const wrong = page.getByText("Tocaste D (Re). Va E (Mi).");
+      const wrong = page.getByText("Tocaste D (Re). Va C (Do).");
+      await expect(page.getByText("Mirá y escuchá")).toBeVisible({ timeout: 90_000 });
+      // The example does not run into the part: a note starts it.
+      await expect(page.getByText("Tu turno")).toBeVisible({ timeout: 15_000 });
       await expect(wrong).toBeVisible({ timeout: 40_000 });
       await page.locator("body").click({ position: { x: 5, y: 300 } });
       await page.keyboard.press("Space");
@@ -132,52 +118,16 @@ test("a part can be done alone, tells a wrong note and pauses", async ({ baseURL
       await expect(page.getByText("Lo que viene")).toBeVisible({ timeout: 10_000 });
       await expect(wrong).toBeVisible({ timeout: 40_000 });
     },
-    { part: "Apagar" },
+    { camera: neck, part: "Hammer-on" },
   );
-  expect(steps).toEqual([]);
-  expect(pauses).toHaveLength(1);
+  expect(steps.map(({ step }: { step: string }) => step)).toEqual(["neck"]);
+  // What is not played is not recorded.
+  expect(pauses.length).toBeGreaterThan(2);
 });
 
 /** Hammer-ons from fret 5 to 7 of the highest string. */
 const hammers = (from: number) =>
   Array.from({ length: 30 }, (_, i) => ({ at: from + 1.5 * i, midi: 48, hammer: 50, length: 1.2 }));
-
-test("a trial tells the technique that it recognized", async ({ baseURL }, info) => {
-  test.setTimeout(90_000);
-  const wav = info.outputPath("hammer.wav");
-  writeBass(wav, [...CALIBRATION, ...hammers(9)], 60);
-  const { steps } = await run(
-    wav,
-    baseURL,
-    "Hammer-on, pull-off",
-    (page) => expect(page.getByText(/Hammer-on ×\d/)).toBeVisible({ timeout: 60_000 }),
-    { part: "Hammer-on" },
-  );
-  const names = steps[0].techniques.map(([name]: string[]) => name);
-  expect(names.length).toBeGreaterThan(3);
-  // A busy computer may lose some sound, and that cut looks like something else.
-  expect(names.filter((name: string) => name !== "hammer").length).toBeLessThan(2);
-});
-
-test("the orders from the bass can be tried", async ({ baseURL }, info) => {
-  test.setTimeout(90_000);
-  const wav = info.outputPath("orders.wav");
-  // Three quick plucks of the lowest open string, again and again.
-  const orders = Array.from({ length: 90 }, (_, i) => ({
-    at: 9 + 2 * Math.floor(i / 3) + 0.25 * (i % 3),
-    midi: 28,
-    length: 0.24,
-  }));
-  writeBass(wav, [...CALIBRATION, ...orders], 70);
-  const { steps } = await run(
-    wav,
-    baseURL,
-    "Manos libres",
-    (page) => expect(page.getByText(/^Pausa ×\d/)).toBeVisible({ timeout: 60_000 }),
-    { part: "Pausa" },
-  );
-  expect(steps[0].orders.length).toBeGreaterThan(2);
-});
 
 test("a trial films the techniques", async ({ baseURL }, info) => {
   test.setTimeout(150_000);
@@ -188,7 +138,7 @@ test("a trial films the techniques", async ({ baseURL }, info) => {
   const { steps } = await run(
     wav,
     baseURL,
-    "Cámara: hammer-on",
+    "Cámara: técnicas",
     (page) => expect(page.getByText(/Hammer-on ×\d/)).toBeVisible({ timeout: 120_000 }),
     { camera: neck, part: "Hammer-on" },
   );
@@ -201,17 +151,6 @@ test("a trial films the techniques", async ({ baseURL }, info) => {
   // A busy computer may lose some sound, and the pitch is less exact.
   expect(Math.abs(from - 48)).toBeLessThan(1.1);
   expect(Math.abs(to - 50)).toBeLessThan(1.1);
-});
-
-test("a trial measures series without changing the progress", async ({ baseURL }, info) => {
-  test.setTimeout(90_000);
-  const wav = info.outputPath("series.wav");
-  writeBass(wav, [...CALIBRATION, ...beats(9.1, 36)], 60);
-  const { steps } = await run(wav, baseURL, "Silencios", async (page) => {
-    await expect(page.getByText("60 bpm")).toBeVisible({ timeout: 25_000 });
-    await expect(page.getByText("5 de 5 notas")).toBeVisible({ timeout: 25_000 });
-  });
-  expect(steps[0]).toMatchObject({ step: "muted", runs: [{ right: "5/5", extra: 2 }] });
 });
 
 test("the camera trial marks the neck and reports what it saw", async ({ baseURL }, info) => {

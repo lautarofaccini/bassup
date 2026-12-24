@@ -12,6 +12,8 @@ pub const HOP: usize = 256;
 const PLUCK_NOISE: f32 = 0.004;
 /// A pluck without a clear note by then was a knock or a muted string.
 const GIVE_UP: f32 = 0.4;
+/// With another pluck this soon, in seconds, nobody knows what the first one was.
+const TOO_SOON: f32 = 0.1;
 /// Two estimates closer than this ratio are the same note (50 cents).
 const SAME_NOTE: f32 = 1.029_302_2;
 
@@ -77,6 +79,9 @@ pub struct Stream {
     pending: Option<Pending>,
     pitch: Option<Pitch>,
     note: Option<Note>,
+    /// Where a pluck without any note started.
+    hit: Option<u64>,
+    too_soon: u64,
     /// Pitch of the last confirmed note, which may still be ringing.
     ringing: Option<f32>,
 }
@@ -97,6 +102,8 @@ impl Stream {
             pending: None,
             pitch: None,
             note: None,
+            hit: None,
+            too_soon: (sample_rate * TOO_SOON) as u64,
             ringing: None,
             detector,
         };
@@ -117,7 +124,10 @@ impl Stream {
     /// Consumes the input block. Returns true when there is a new estimate.
     pub fn push(&mut self) -> bool {
         self.note = None;
+        self.hit = None;
         if let Some(offset) = self.attacks.push(&self.input) {
+            let before = self.pending.take().map(|p| p.attack);
+            self.hit = before.filter(|attack| self.time - attack > self.too_soon);
             self.attacks.set_note(None);
             self.pending = Some(Pending {
                 attack: self.time + offset as u64,
@@ -188,11 +198,10 @@ impl Stream {
             }
             None => pending.run = 0,
         }
-        if self
-            .pending
-            .as_ref()
-            .is_some_and(|p| self.time - p.attack > self.give_up)
+        if let Some(p) = &self.pending
+            && self.time - p.attack > self.give_up
         {
+            self.hit = Some(p.attack);
             self.pending = None;
         }
     }
@@ -205,6 +214,12 @@ impl Stream {
     /// Note confirmed by the last block, if any.
     pub fn note(&self) -> Option<Note> {
         self.note
+    }
+
+    /// Sample where a pluck started that never had a note: a muted string or a
+    /// knock. It is known a moment later.
+    pub fn hit(&self) -> Option<u64> {
+        self.hit
     }
 
     /// Loudest sample of the last block, to notice when the player stops.

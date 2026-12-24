@@ -1,12 +1,6 @@
 import { encodeWav, type HeardNote } from "@bassup/audio";
-import { exerciseLibrary, type Trial, type TrialStep, trialLibrary } from "@bassup/content";
-import {
-  createGestures,
-  type Gesture,
-  hzToMidi,
-  pitchClassOf,
-  type TempoResult,
-} from "@bassup/core";
+import { type Trial, type TrialStep, trialLibrary } from "@bassup/content";
+import { hzToMidi, pitchClassOf } from "@bassup/core";
 import type { HandsFrame } from "@bassup/vision/move";
 import { createSignal, For, lazy, Match, onCleanup, Show, Switch } from "solid-js";
 import type { Film } from "./CameraTrial.tsx";
@@ -17,11 +11,9 @@ import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { noteName } from "./names.ts";
-import { isPlayable } from "./plan.ts";
 import { BUILD, platform } from "./platform.ts";
 import { SaveFiles } from "./SaveFiles.tsx";
 import { settings, t, tuning } from "./settings.ts";
-import { Tempo } from "./Tempo.tsx";
 import { addSight, recognizeSound } from "./techniques.ts";
 
 /** Only who uses the camera loads it. */
@@ -49,8 +41,8 @@ const PAUSE_DEAF = 0.5;
 const CLICK_ECHO = 0.6;
 /** What was recognized stays on the screen this long. */
 const RESULT_MS = 3000;
-/** Count and result around a series, in seconds. */
-const AROUND_SERIES = 14;
+/** The microphone hears the end of the example this late, in seconds. */
+const EXAMPLE_ECHO = 0.4;
 /** To place the camera and mark the neck, and for each note, in seconds. */
 const CAMERA_SETUP = 60;
 const CAMERA_NOTE = 6;
@@ -74,20 +66,10 @@ function markDone({ id, version }: Trial) {
   } catch {}
 }
 
-const exerciseOf = (step: TrialStep) =>
-  step.kind === "series" ? exerciseLibrary.find(({ id }) => id === step.exercise) : undefined;
-
-/** With the strings and the zone of the player, some exercises may not fit. */
-const canPlay = (step: TrialStep) => {
-  const exercise = exerciseOf(step);
-  return !exercise || isPlayable(exercise);
-};
-
 function secondsOf(step: TrialStep) {
   if (step.kind === "play") return step.seconds;
   if (step.kind === "film") return CAMERA_SETUP;
-  if (step.kind === "camera") return CAMERA_SETUP + step.positions.length * CAMERA_NOTE;
-  return step.runs * AROUND_SERIES;
+  return CAMERA_SETUP + step.positions.length * CAMERA_NOTE;
 }
 
 const minutesOf = ({ steps }: Trial) =>
@@ -123,11 +105,11 @@ export function Trials(props: {
               {t().minutes(minutesOf(trial))}
               {isDone(trial) ? ` · ${t().done}` : ""}
             </small>
-            <Show when={trial.steps.filter(canPlay).length > 1}>
+            <Show when={trial.steps.length > 1}>
               <details>
                 <summary>{t().choosePart}</summary>
                 <div class="toggles">
-                  <For each={trial.steps.filter((step) => canPlay(step) && step.kind !== "film")}>
+                  <For each={trial.steps.filter(({ kind }) => kind !== "film")}>
                     {(step) => (
                       <button type="button" onClick={() => props.onStart(only(trial, step))}>
                         {step.name[settings.language]}
@@ -160,7 +142,7 @@ export interface TrialReport {
   readonly video: Blob | null;
 }
 
-type RunPhase = "read" | "example" | "still" | "count" | "on" | "result" | "paused";
+type RunPhase = "read" | "example" | "yours" | "still" | "count" | "on" | "result" | "paused";
 
 /** One step after another, without touching the screen. */
 export function TrialRun(props: {
@@ -170,8 +152,8 @@ export function TrialRun(props: {
 }) {
   const { trial, listening } = props;
   const { input, noise, loudness } = listening;
-  const steps = trial.steps.filter(canPlay);
-  const asked = trialLibrary.find(({ id }) => id === trial.id)?.steps.filter(canPlay) ?? steps;
+  const { steps } = trial;
+  const asked = trialLibrary.find(({ id }) => id === trial.id)?.steps ?? steps;
   /** By step: the latest time that it was played. */
   const results = new Map<string, Record<string, unknown>>();
   const [index, setIndex] = createSignal(0);
@@ -215,8 +197,7 @@ export function TrialRun(props: {
     cancel();
     cancel = () => {};
     cues.silence();
-    hold(false);
-    runs.length = 0;
+    hold(true);
     // The camera is already there when its part is asked again.
     if (steps[at]?.kind === "film" && film()) return void goTo(at + 1);
     if (at >= steps.length) return void finish();
@@ -253,13 +234,22 @@ export function TrialRun(props: {
 
   function showExample() {
     cancel = () => {};
-    // A series plays its own.
     if (step().kind === "play") setPhase("example");
     else begin();
   }
 
+  /** The example ended: the player decides when to start. */
+  function wait() {
+    setPhase("yours");
+    const from = input.now() + EXAMPLE_ECHO;
+    cancel = input.onNote(({ attack }) => {
+      if (attack > from) getReady();
+    });
+  }
+
   /** The strings have to be still, and then it counts. */
   function getReady() {
+    cancel();
     setPhase("still");
     cancel = whenStill(listening, () => {
       setPhase("count");
@@ -285,6 +275,7 @@ export function TrialRun(props: {
 
   function begin() {
     const now = step();
+    hold(false);
     setPhase("on");
     setLeft(null);
     if (now.kind !== "play") {
@@ -298,8 +289,6 @@ export function TrialRun(props: {
     let started = 0;
     let lastSound = 0;
     const notes: number[][] = [];
-    const gestures = now.orders ? createGestures(tuning()) : null;
-    const orders: Gesture[] = [];
     const frames: HandsFrame[] = [];
     const stopFilm = film()?.watch((frame) => frames.push({ ...frame, at: frame.at - from }));
     const stopNotes = input.onNote((note: HeardNote) => {
@@ -313,8 +302,6 @@ export function TrialRun(props: {
       ]);
       setHeard(notes.length);
       const midi = Math.round(pitch);
-      const order = gestures?.(midi, note.attack);
-      if (order) orders.push(order);
       const isRight =
         !range ||
         (midi >= range[0] && midi <= range[1]) ||
@@ -343,10 +330,8 @@ export function TrialRun(props: {
         expected: now.expected,
         heard: notes.length,
         notes,
-        ...(gestures && { orders }),
       });
-      if (gestures) showFound(orders.map((order) => t().gestureNames[order]));
-      else if (now.example.some(({ how }) => how !== "pluck")) void showResult(from, notes, frames);
+      if (now.example.some(({ how }) => how !== "pluck")) void showResult(from, notes, frames);
       else goTo(index() + 1);
     }, 200);
     cancel = () => {
@@ -360,6 +345,7 @@ export function TrialRun(props: {
   /** Time to read what it recognized, and on to the next part. */
   function showFound(names: readonly string[]) {
     cancel();
+    hold(true);
     setLeft(null);
     setWrong(null);
     setFound(names);
@@ -413,40 +399,17 @@ export function TrialRun(props: {
       if (attack > from) goTo(index());
     });
   }
-  /** Series and camera have a pause of their own. */
+  /** The camera has a pause of their own. */
   const isOwn = () => phase() === "on" && step().kind !== "play";
   const toggle = () => (phase() === "paused" ? goTo(index()) : pause());
   onToggle(() => {
     if (!isOwn()) toggle();
   });
 
-  const runs: Record<string, unknown>[] = [];
-  function onRun(run: TempoResult, bpm: number) {
-    runs.push({
-      until: round(input.now(), 2),
-      bpm,
-      right: `${run.right}/${run.notes.length}`,
-      extra: run.extra,
-      spreadMs: run.spreadMs,
-      driftMs: run.driftMs,
-      offsetMs: Math.round(1000 * run.offset),
-      clean: run.clean,
-      late: run.notes.map(({ lateMs }) => lateMs),
-    });
-  }
-  function endSeries() {
-    keep({ runs: runs.splice(0) });
-    goTo(index() + 1);
-  }
-
   async function finish() {
     if (finished) return;
     finished = true;
     cancel();
-    if (runs.length > 0) {
-      stopped = true;
-      keep({ runs: runs.splice(0) });
-    }
     const filmed = film();
     if (filmed) {
       const { data, film: recorded } = await filmed.finish();
@@ -484,10 +447,6 @@ export function TrialRun(props: {
     const now = step();
     return phase() === "on" && (now.kind === "camera" || now.kind === "film") ? now : undefined;
   };
-  const series = () => {
-    const now = step();
-    return phase() === "on" && now.kind === "series" ? now : undefined;
-  };
   const example = () => {
     const now = step();
     return now.kind === "play" ? now.example : undefined;
@@ -497,6 +456,7 @@ export function TrialRun(props: {
     const texts = {
       read: t().read,
       example: t().example,
+      yours: t().yourTurn,
       still: t().getReady,
       on: t().now,
       result: t().recognized,
@@ -506,6 +466,7 @@ export function TrialRun(props: {
   };
   const feedback = () => {
     if (phase() === "paused") return missed() ? t().notHeardPart : t().pausedHint;
+    if (phase() === "yours") return t().yourTurnHint;
     if (phase() === "still") return t().mute;
     if (phase() === "result") {
       const all = found();
@@ -533,6 +494,11 @@ export function TrialRun(props: {
   );
   const partButtons = () => (
     <>
+      <Show when={phase() === "yours"}>
+        <button type="button" class="primary" onClick={getReady}>
+          {t().start}
+        </button>
+      </Show>
       <button type="button" onClick={() => goTo(index())}>
         {t().repeatPart}
       </button>
@@ -583,7 +549,7 @@ export function TrialRun(props: {
                     </>
                   }
                 >
-                  <Example notes={notes()} onDone={getReady} />
+                  <Example notes={notes()} onDone={wait} />
                 </Show>
               )}
             </Show>
@@ -617,29 +583,6 @@ export function TrialRun(props: {
               void finish();
             }}
           />
-        )}
-      </Match>
-      <Match when={series()} keyed>
-        {(now) => (
-          <Show when={exerciseOf(now)} keyed>
-            {(exercise) => (
-              <Tempo
-                exercise={exercise}
-                listening={listening}
-                past={{ passed: false, skills: new Map(), lastStep: null, runs: [] }}
-                limit={{ ms: Number.POSITIVE_INFINITY, answers: now.runs, early: false }}
-                onLimit={endSeries}
-                onFinish={finish}
-                trial={{
-                  say: now.say[settings.language],
-                  rings: now.rings,
-                  onRun,
-                  onPause: hold,
-                  buttons: partButtons,
-                }}
-              />
-            )}
-          </Show>
         )}
       </Match>
     </Switch>

@@ -94,3 +94,35 @@ fn audio_thread_does_not_allocate() {
     assert_eq!(ALLOCATIONS.get(), before);
     assert!(stream.pitch().is_some());
 }
+
+#[test]
+fn a_muted_string_is_a_hit_and_a_note_is_not() {
+    let mut hiss = noise(3);
+    let hit = (0..(0.05 * RATE) as usize)
+        .map(|i| 0.2 * (-(i as f32) / (0.008 * RATE)).exp() * hiss())
+        .collect::<Vec<_>>();
+    let note = pluck(
+        Pluck {
+            hz: 55.0,
+            source: Source::Direct,
+            position: 0.15,
+            snr_db: 40.0,
+        },
+        1.0,
+    );
+    let mut sound = vec![0.0; RATE as usize / 2];
+    sound.extend(&hit);
+    sound.resize(RATE as usize, 0.0);
+    sound.extend(&note);
+    let mut stream = Stream::new(RATE, 38.0, 400.0);
+    let (mut hits, mut notes) = (vec![], vec![]);
+    for block in sound.as_chunks::<BLOCK>().0 {
+        stream.input().copy_from_slice(block);
+        stream.push();
+        hits.extend(stream.hit());
+        notes.extend(stream.note().map(|note| note.attack));
+    }
+    let near = |at: u64, seconds: f32| (at as f32 / RATE - seconds).abs() < 0.01;
+    assert!(hits.len() == 1 && near(hits[0], 0.5), "{hits:?}");
+    assert!(notes.len() == 1 && near(notes[0], 1.0), "{notes:?}");
+}

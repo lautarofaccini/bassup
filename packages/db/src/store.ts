@@ -702,6 +702,8 @@ export function openStore(db: Database) {
           .select("events.payload")
           .where("attempts.profile_id", "=", canonical(profileId))
           .where("attempts.exercise_id", "=", exerciseId)
+          // A series counts as an attempt too, but it has no place in the exercise.
+          .where("events.type", "=", "attempt.recorded")
           .orderBy("attempts.occurred_at", "desc")
           .orderBy("events.device_seq", "desc")
           .limit(1),

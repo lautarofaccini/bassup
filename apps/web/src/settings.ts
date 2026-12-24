@@ -1,10 +1,12 @@
 import { type Exercise, tuningLibrary, tuningStrings } from "@bassup/content";
 import {
+  FASTEST_BPM,
   formatNote,
   type Instrument,
   type NeckOptions,
   NOTATIONS,
   type Note,
+  SLOWEST_BPM,
   type Tuning,
 } from "@bassup/core";
 import { createEffect } from "solid-js";
@@ -26,7 +28,7 @@ const languages = Object.keys(LANGUAGES) as Language[];
 
 /** Each field falls back alone, so an old or broken value never blocks the app. */
 const schema = v.object({
-  /** These three and `listens` stay on this device. The rest belongs to the profile. */
+  /** These three, `listens` and `camera` stay on this device. The rest belongs to the profile. */
   profileId: v.fallback(v.string(), ""),
   deviceId: v.fallback(v.string(), ""),
   cameraId: v.fallback(v.string(), ""),
@@ -55,10 +57,25 @@ const schema = v.object({
   bassControl: v.fallback(v.boolean(), true),
   /** Without it, the app shows and the player follows. */
   listens: v.fallback(v.boolean(), true),
+  /** The camera checks where each note is played. */
+  camera: v.fallback(v.boolean(), true),
   /** Minutes of the daily practice. Null has no end. */
   minutes: v.fallback(v.nullable(v.picklist(MINUTES)), 5),
   /** Seconds for each question when the app does not listen. */
   pace: v.fallback(v.picklist(PACES), 5),
+  /** How to improvise. */
+  jam: v.fallback(
+    v.object({
+      bpm: v.pipe(v.number(), v.integer(), v.minValue(SLOWEST_BPM), v.maxValue(FASTEST_BPM)),
+      click: v.boolean(),
+      /** A progression, "random" or "none". */
+      backing: v.string(),
+      tonic: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(11)),
+      scale: v.string(),
+      guide: v.picklist(["none", "tonic", "scale"]),
+    }),
+    { bpm: 80, click: true, backing: "none", tonic: 9, scale: "minor-pentatonic", guide: "none" },
+  ),
   /** Lessons already read. */
   seen: v.fallback(v.array(v.string()), []),
   notation: v.fallback(v.picklist(NOTATIONS), "both"),
@@ -78,14 +95,21 @@ export const [settings, setSettings] = createStore(load());
 
 /** What goes with the profile to other devices. */
 export function profileSettings(): Record<string, unknown> {
-  const { profileId: _, deviceId: __, cameraId: ___, listens: ____, ...shared } = settings;
+  const {
+    profileId: _,
+    deviceId: __,
+    cameraId: ___,
+    listens: ____,
+    camera: _____,
+    ...shared
+  } = settings;
   return JSON.parse(JSON.stringify(shared));
 }
 
 /** Without settings of its own, the profile takes the current ones. */
 export function useProfile(profileId: string, saved: Readonly<Record<string, unknown>> | null) {
-  const { deviceId, cameraId, listens } = settings;
-  const here = { profileId, deviceId, cameraId, listens };
+  const { deviceId, cameraId, listens, camera } = settings;
+  const here = { profileId, deviceId, cameraId, listens, camera };
   setSettings(saved ? v.parse(schema, { ...saved, ...here }) : { profileId });
 }
 

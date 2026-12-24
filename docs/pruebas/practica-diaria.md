@@ -34,6 +34,26 @@ Usarla tres días seguidos. Anotar si los objetivos cambian de un día a otro y 
 
 Anotar si la segunda sesión empezó sin pedir las tres notas, cuánto tardó en oírte después de cada cambio y si marcó errores que no eran tuyos.
 
-## 7. Ritmo y técnica
+## 7. Demostraciones
 
-En **Modo testeo**, hacer las dos pruebas de la lista y pasar el resultado y la grabación.
+1. En **Modo libre**, abrir **Negras y silencios** y **Cambios de posición**, y tocar **Ver ejemplo**.
+
+Anotar si se oye bien, si la velocidad alcanza para ver la mano y si queda claro cuándo apagar la cuerda.
+
+## 8. Cámara
+
+1. En **Modo testeo**, hacer **Cámara: técnicas** y pasar el resultado con las grabaciones.
+
+## 9. Una nota por todo el mástil
+
+1. Con la cámara viendo el mástil, tocar el recorrido a tu velocidad, sin apagar las cuerdas a propósito.
+2. Tocar a propósito una nota en la cuerda equivocada.
+
+Anotar si en algún momento la app y vos quedaron en posiciones distintas, y si avisó la cuerda equivocada.
+
+## 10. Improvisar
+
+1. En **Improvisar**, elegir una progresión, ponerse auriculares y tocar un minuto con algunos golpes muteados.
+2. Escuchar lo tocado y la tablatura, corregir una nota y guardar una parte.
+
+Anotar cuántas notas quedaron mal, si los golpes muteados aparecen como **x** donde iban y si todo quedó corrido respecto del pulso.

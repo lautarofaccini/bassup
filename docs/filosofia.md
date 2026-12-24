@@ -50,6 +50,13 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - El mástil se dibuja con sus puntos, como en el bajo. Los números de traste acompañan.
 - Los textos de la app dicen solo lo que hace falta para usarla.
 - Un bajista tiene un nivel distinto en cada disciplina: velocidad, teoría, escalas y las demás. La app lo averigua haciéndolo tocar, sin mostrar la solución, y con eso propone ejercicios que sean un reto. No le pide que elija qué no sabe.
+- Ver una demostración y tocar son dos momentos distintos. La demostración va sin apuro, se tiene que oír en cualquier parlante y muestra cuánto dura cada nota y dónde se apaga. Después, quien toca decide cuándo empezar.
+- Los ejercicios de siempre son lo que hay que pulir. Las pruebas son pasajeras: la que ya contestó su pregunta se saca.
+- Las grabaciones de las pruebas ocupan lo menos posible.
+- El golpe muteado, sin nota, también es tocar: agrega ritmo y la app lo tiene que entender. El slap queda para más adelante.
+- Los ejercicios comunes usan la cámara si está disponible. En «Una nota por todo el mástil» es imprescindible.
+- Quien toca pasa rápido de una nota a la siguiente. La app lo tiene que seguir, y mostrar con claridad qué aceptó y qué posición espera.
+- Un modo para improvisar: tempo configurable, metrónomo, acompañamiento de acordes de guitarra opcional, al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir. Se elige qué parte guardar, y lo demás no ocupa lugar.
 - La interfaz necesita un rediseño más adelante, con identidad propia. Otras aplicaciones, como Fretboard o Duolingo, sirven de referencia y no se copian.
 - Lo que se puede hacer desde el bajo se tiene que ver mientras se toca.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.

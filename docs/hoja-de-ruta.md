@@ -19,6 +19,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Modo testeo: pide lo que hace falta medir y arma el reporte.
 - [ ] Las pruebas de [pruebas/manos-libres.md](pruebas/manos-libres.md) y [pruebas/practica-diaria.md](pruebas/practica-diaria.md), en PC, escritorio y celular.
 - [ ] Grabaciones etiquetadas en C, C drop y de 5 cuerdas en la medición de precisión.
+- [ ] Manos libres: la pausa se reconoció 1 de 3 veces, y el salto, 9 veces donde iban 3.
 - [ ] Interfaz de audio USB, cuando haya una.
 
 ## 3. Más para aprender
@@ -27,6 +28,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Técnica: permutaciones de dedos y cambios de posición.
 - [ ] Volumen parejo entre notas.
 - [ ] Bajar escalas e intervalos, y grados sueltos en una cuerda pedida.
+- [x] Demostración antes de un ejercicio con metrónomo nuevo, y a pedido.
+- [ ] Demostraciones en los demás ejercicios.
 - [x] Líneas de bajo sobre una progresión y temas cortos.
 - [ ] Más temas y estilos, y acompañamiento para auriculares o interfaz.
 - [ ] Elegir metas propias: por ejemplo, aprender una afinación.
@@ -37,8 +40,10 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Prueba de cámara en el **Modo testeo**.
 - [x] Encontrar el mástil solo, por sus puntos, trastes y cuerdas.
 - [x] Medir en vivo con webcam: cuerda y traste, 48 de 48; dedo, 40 de 48.
-- [ ] Medir en vivo con celular.
+- [x] Seguir el mástil de un cuadro al otro.
+- [ ] Medir el seguimiento en vivo, y con celular.
 - [ ] Distinguir mejor el dedo, sobre todo el medio.
+- [x] Los ejercicios comprueban la cuerda ([ADR 0030](adr/0030-seguir-sin-apagar.md)).
 - [ ] Ejercicios de técnica que comprueban el dedo.
 - [ ] Ejercicios con cuerda libre y revisión de la digitación.
 
@@ -47,26 +52,40 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones etiquetadas antes de pasar al siguiente.
 
 - [ ] Grabaciones de cada técnica, desde el **Modo testeo**. Hay una; falta otra con un micrófono sin supresión de ruido ([resultados](pruebas/tecnicas.md)).
+- [x] Aceptar notas seguidas sin apagar la cuerda ([ADR 0030](adr/0030-seguir-sin-apagar.md)).
 - [ ] No contar dos veces una nota que sigue sonando.
 - [ ] Duración: cuándo se apaga cada nota. Separa un silencio de una cuerda que quedó sonando.
 - [x] Ligados, bends y vibrato por la curva de altura, en el modo testeo ([ADR 0025](adr/0025-tecnicas.md)).
 - [ ] Slides con el celular.
 - [ ] Ejercicios de hammer-on, pull-off, slide y bend.
+- [ ] Tapping: el sonido solo no lo reconoce.
+- [x] Golpe muteado, sin nota.
+- [ ] Medirlo con grabaciones reales.
+- [ ] Slap.
 - [ ] Dos o más notas a la vez.
 - [ ] Medir cuánto suma la cámara para cada técnica. Ya se combinan en la prueba.
 
-## 6. Tablaturas
+## 6. Improvisar
+
+- [x] Tomas con tempo, metrónomo y acompañamiento de acordes opcionales ([ADR 0029](adr/0029-improvisar.md)).
+- [x] Guía opcional: tónica y dibujo de la escala.
+- [x] Tablatura de lo tocado, que se puede corregir.
+- [x] Escuchar la toma, elegir qué parte guardar y descartar lo demás.
+- [ ] Medirlo con el bajo y con el celular.
+- [ ] Más estilos de acompañamiento.
+
+## 7. Tablaturas
 
 - [ ] Cargar una tablatura (Guitar Pro, MusicXML o texto).
 - [ ] Practicarla entera o por secciones, más lento y en bucle.
 - [ ] Evaluar notas, tiempos, silencios, duraciones y técnicas.
 - [ ] Reproducir lo tocado con los errores marcados.
 
-## 7. Interfaz
+## 8. Interfaz
 
 - [ ] Rediseño con identidad propia.
 
-## 8. Publicación
+## 9. Publicación
 
 - [ ] Cuentas opcionales, sincronización y copia en la nube.
 - [x] Botón para actualizar la app de escritorio.

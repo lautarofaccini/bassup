@@ -1,4 +1,5 @@
 export * from "./assess.ts";
+export * from "./backing.ts";
 export * from "./discipline.ts";
 export * from "./exercise.ts";
 export * from "./gesture.ts";
@@ -11,6 +12,7 @@ export * from "./note.ts";
 export { hzToMidi, midiToHz } from "./pitch.ts";
 export * from "./plan.ts";
 export * from "./skill.ts";
+export * from "./tab.ts";
 export * from "./technique.ts";
 export * from "./tempo.ts";
 export * from "./tuner.ts";

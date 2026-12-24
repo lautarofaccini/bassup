@@ -13,10 +13,14 @@ import {
   isStuck,
   judgeRung,
   judgeStep,
+  type Position,
+  positionsOf,
   recordAnswer,
   type Step,
+  stringNumber,
 } from "@bassup/core";
 import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { sight } from "./camera.ts";
 import { type Cue, createCues, speak } from "./cues.ts";
 import { HandsFree } from "./HandsFree.tsx";
 import { Heading } from "./Heading.tsx";
@@ -58,6 +62,17 @@ const PAUSE_AFTER = 3;
 
 /** Before an ear exercise plays its notes again, in milliseconds. */
 const REPLAY = 1200;
+/** A string plucked again before this is still the same answer, in seconds. */
+const SAME_PLUCK = 0.25;
+/** Quieter than this next to the right note, it is the hand leaving the string. */
+const LEAVING = 0.3;
+/** How long the hand takes to go to the next place, in seconds. */
+const MOVING = 1.5;
+
+/** The camera needs this long to see where a note was played, in milliseconds. */
+const LOOK = 300;
+/** Times that the camera may say no to the same question: it can be wrong too. */
+const DOUBTS = 2;
 /** Until the room is quiet after the voice, in seconds. */
 const AFTER_VOICE = 0.3;
 
@@ -90,7 +105,12 @@ export function Practice(props: {
   const [question, setQuestion] = createSignal(questions.next());
   const [muting, setMuting] = createSignal(false);
   const [phase, setPhase] = createSignal<Phase>("asking");
-  const [mistake, setMistake] = createSignal<{ answer: Answer; midi: number } | null>(null);
+  const [mistake, setMistake] = createSignal<{
+    answer: Answer;
+    midi: number;
+    /** The note is right, but the camera saw it in another place. */
+    place?: Position;
+  } | null>(null);
   const [score, setScore] = createSignal({ right: 0, asked: 0 });
   let shownAt = 0;
   let reportThen = input.report();
@@ -101,6 +121,13 @@ export function Practice(props: {
   let root: number | null = null;
   /** The latest right note: it may trigger again while it rings. */
   let ringing: number | null = null;
+  /** What ended the question before, until the hand is in the next place. */
+  /** Notes accepted so far: each one is a flash. */
+  const [hits, setHits] = createSignal(0);
+  let accepted: { attack: number; level: number; midi: number } | null = null;
+  /** A right note waits for the camera. */
+  let looking: { settle: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
+  let doubts = 0;
   let recorded = false;
   let heardSomething = false;
   let silent = 0;
@@ -140,6 +167,26 @@ export function Practice(props: {
     const { confirm } = doubt;
     doubt = null;
     if (isMistake) confirm();
+  }
+
+  /** Where the camera saw the note, when it is not where it was asked. */
+  function otherPlace(asked: Step, { attack }: HeardNote, midi: number): Position | null {
+    if (asked.string === null || doubts >= DOUBTS) return null;
+    const touch = sight()?.touch(attack, positionsOf(bass, tuned, midi));
+    return touch && touch.string !== asked.string ? touch : null;
+  }
+
+  const needsLook = (asked: Step, midi: number) =>
+    sight()?.state() === "ready" &&
+    asked.string !== null &&
+    positionsOf(bass, tuned, midi).length > 1;
+
+  function settleLook() {
+    if (!looking) return;
+    clearTimeout(looking.timer);
+    const { settle } = looking;
+    looking = null;
+    settle();
   }
 
   function later(ms: number, action: () => void) {
@@ -205,6 +252,7 @@ export function Practice(props: {
     setMuting(false);
     setPhase("asking");
     recorded = next.guided;
+    doubts = 0;
     heardSomething = false;
     stopVoice();
     if (next.prompt === "ear") return playNotes(next, () => begin(next, input.now() + AFTER_VOICE));
@@ -256,7 +304,11 @@ export function Practice(props: {
       const verdict = judgeRung(outcomes, questions.size, props.exercise.kind);
       if (verdict !== null) return assess.onVerdict(verdict, result());
     } else if (isOver()) return props.onLimit?.(result());
-    askOnceMuted(questions.next());
+    const next = questions.next();
+    // What the app plays or says needs silent strings.
+    if (!accepted || next.prompt === "ear" || settings.voice) return askOnceMuted(next);
+    ringing = null;
+    ask(next, accepted.attack + SAME_PLUCK);
   }
 
   /** The question of an evaluation went wrong: on to another one. */
@@ -298,6 +350,7 @@ export function Practice(props: {
   }
 
   function pause() {
+    accepted = null;
     clearTimeout(timer);
     stopWaiting();
     stopVoice();
@@ -335,17 +388,56 @@ export function Practice(props: {
       return;
     }
     settleDoubt(true);
+    accepted = null;
     record("timeout");
     setPhase("revealed");
     later(SKIP_AFTER, askNext);
   }
 
+  function accept(asked: Step, note: HeardNote, midi: number) {
+    settleDoubt(true);
+    if (phase() === "missed") return;
+    stopVoice();
+    record("right", note);
+    if (asked.semitones !== null) root ??= midi - asked.semitones;
+    ringing = midi;
+    setHits((now) => now + 1);
+    const latest = offsets.get(asked.string) ?? [];
+    latest.push(100 * (hzToMidi(note.hz, tuned.a4Hz) - midi));
+    offsets.set(asked.string, latest.slice(-4));
+    setOutOfTune([...offsets.values()].some(isOutOfTune));
+    if (!asked.last) return ask(questions.next(), note.attack);
+    outcomes.push(true);
+    setMistake(null);
+    setPhase("right");
+    accepted = asked.prompt === "ear" || settings.voice ? null : { ...note, midi };
+    cue(accepted ? "next" : "right");
+    later(asked.prompt === "ear" ? EAR_PRAISE : PRAISE, () => {
+      askNext();
+      setMuting(phase() === "right");
+    });
+  }
+
   onCleanup(
     input.onNote((note) => {
       // The string may still be ringing from the previous answer.
-      if (note.attack <= shownAt || phase() === "right" || phase() === "missed") return;
-      if (note.attack >= deaf.from && note.attack <= deaf.to) return;
+      settleLook();
+      if (note.attack <= shownAt || phase() === "missed") return;
       const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
+      const isDeaf = note.attack >= deaf.from && note.attack <= deaf.to;
+      // The cue over a string that rings looks like the same note again, never like another.
+      if (isDeaf && (!accepted || midi === accepted.midi)) return;
+      if (accepted && note.attack < accepted.attack + MOVING) {
+        if (note.attack < accepted.attack + SAME_PLUCK) return;
+        if (note.level < LEAVING * accepted.level) return;
+      }
+      if (phase() === "right") {
+        if (!accepted) return;
+        // Whoever knows what comes next does not wait to read it.
+        askNext();
+        if (phase() !== "asking" || note.attack <= shownAt) return;
+        if (judgeStep(bass, tuned, question(), midi, root) !== "right") return;
+      }
       const gesture = phase() === "paused" ? null : gestures?.(midi, note.attack);
       if (gesture) {
         settleDoubt(false);
@@ -361,25 +453,15 @@ export function Practice(props: {
       const asked = question();
       const answer = judgeStep(bass, tuned, asked, midi, root);
       if (answer === "right") {
-        settleDoubt(true);
-        if (phase() === "missed") return;
-        stopVoice();
-        record(answer, note);
-        if (asked.semitones !== null) root ??= midi - asked.semitones;
-        ringing = midi;
-        const latest = offsets.get(asked.string) ?? [];
-        latest.push(100 * (hzToMidi(note.hz, tuned.a4Hz) - midi));
-        offsets.set(asked.string, latest.slice(-4));
-        setOutOfTune([...offsets.values()].some(isOutOfTune));
-        if (!asked.last) return ask(questions.next(), note.attack);
-        outcomes.push(true);
-        setMistake(null);
-        setPhase("right");
-        cue("right");
-        later(asked.prompt === "ear" ? EAR_PRAISE : PRAISE, () => {
-          askNext();
-          setMuting(true);
-        });
+        if (!needsLook(asked, midi)) return accept(asked, note, midi);
+        const settle = () => {
+          if (question() !== asked || phase() === "paused") return;
+          const place = otherPlace(asked, note, midi);
+          if (!place) return accept(asked, note, midi);
+          doubts++;
+          setMistake({ answer: "right", midi, place });
+        };
+        looking = { settle, timer: setTimeout(settleLook, LOOK) };
       } else {
         setMistake({ answer, midi });
         if (asked.prompt === "ear" && !props.assess) playAgain(asked);
@@ -394,6 +476,7 @@ export function Practice(props: {
     }),
   );
   onCleanup(() => {
+    clearTimeout(looking?.timer);
     settleDoubt(true);
     clearTimeout(timer);
     stopVoice();
@@ -404,7 +487,7 @@ export function Practice(props: {
   const shown = () => phase() !== "paused" && (question().guided || phase() === "revealed");
   const solved = () => phase() === "right" || phase() === "revealed";
   return (
-    <main class="stage" classList={{ [phase()]: true, mistake: mistake() !== null }}>
+    <main class="stage practice" classList={{ [phase()]: true, mistake: mistake() !== null }}>
       <header>
         <span>{props.assess?.title ?? t().score(score().right, score().asked)}</span>
         <div class="toggles">
@@ -424,10 +507,18 @@ export function Practice(props: {
           </button>
         </div>
       </header>
+      <Show when={hits()} keyed>
+        <div class="flash" aria-hidden="true" />
+      </Show>
       <section class="prompt" aria-live="polite">
-        <p class="string-name">
-          {phase() === "paused" ? "\u00a0" : stepTitle(question(), solved())}
-        </p>
+        {/* A new element for each question: it arrives again. */}
+        <Show when={question()} keyed>
+          {(asked) => (
+            <p class="string-name">
+              {phase() === "paused" ? "\u00a0" : stepTitle(asked, solved())}
+            </p>
+          )}
+        </Show>
         <Heading
           text={
             phase() === "paused"
@@ -452,9 +543,22 @@ export function Practice(props: {
             </Match>
             <Match when={mistake()}>
               {(wrong) => (
-                <>
-                  {t().answers[wrong().answer]}. {t().played(noteName(wrong().midi))}.
-                </>
+                <Show
+                  when={wrong().place}
+                  fallback={
+                    <>
+                      {t().answers[wrong().answer]}. {t().played(noteName(wrong().midi))}.
+                    </>
+                  }
+                >
+                  {(place) =>
+                    t().otherPlace(
+                      stringNumber(tuned, place().string),
+                      place().fret,
+                      stringNumber(tuned, question().string ?? 0),
+                    )
+                  }
+                </Show>
               )}
             </Match>
             <Match when={phase() === "revealed"}>{t().reveal}</Match>

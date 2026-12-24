@@ -46,7 +46,7 @@ export function Home(props: {
   onFollow: (() => void) | undefined;
   onStart: () => void;
   onAssess: () => void;
-  onGo: (screen: "levels" | "free" | "progress" | "settings" | "trials") => void;
+  onGo: (screen: "levels" | "free" | "improvise" | "progress" | "settings" | "trials") => void;
   onTune: () => void;
 }) {
   onMount(() => void refresh().catch(console.warn));
@@ -118,6 +118,16 @@ export function Home(props: {
           checked={!settings.listens}
           onChange={(on) => setSettings("listens", !on)}
         />
+        <Show when={settings.listens}>
+          <Check
+            label={t().withCamera}
+            checked={settings.camera}
+            onChange={(on) => setSettings("camera", on)}
+          />
+          <Show when={settings.camera}>
+            <small>{t().withCameraHint}</small>
+          </Show>
+        </Show>
       </section>
       <Show when={status() === "ready" && pendingDisciplines(training()).length > 0}>
         <div class="actions">
@@ -134,6 +144,9 @@ export function Home(props: {
         </button>
         <button type="button" onClick={() => props.onGo("free")}>
           {t().free}
+        </button>
+        <button type="button" onClick={() => props.onGo("improvise")}>
+          {t().improvise}
         </button>
         <button type="button" onClick={() => props.onTune()}>
           {t().tuner}
