@@ -2,7 +2,7 @@
 
 - Estado: aceptado
 - Fecha: 2026-12-22
-- Cambiado en parte por el [ADR 0026](0026-de-menos-a-mas.md)
+- Cambiado en parte por el [ADR 0026](0026-de-menos-a-mas.md). El camino de etapas lo reemplaza el [ADR 0027](0027-nivel-por-disciplina.md)
 - Aplica la [filosofía](../filosofia.md). Reemplaza la sugerencia del [ADR 0012](0012-progreso-guardado.md).
 
 ## Decisión

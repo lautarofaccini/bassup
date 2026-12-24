@@ -3,6 +3,7 @@ import type { Exercise } from "@bassup/content";
 import {
   type Answer,
   createGestures,
+  forgiven,
   GESTURE_WAIT,
   type Gesture,
   gestureOf,
@@ -10,12 +11,14 @@ import {
   type ItemProgress,
   isOutOfTune,
   isStuck,
+  judgeRung,
   judgeStep,
   recordAnswer,
   type Step,
 } from "@bassup/core";
 import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { type Cue, createCues, speak } from "./cues.ts";
+import { HandsFree } from "./HandsFree.tsx";
 import { Heading } from "./Heading.tsx";
 import { HelpButton } from "./Help.tsx";
 import { onToggle } from "./keys.ts";
@@ -39,6 +42,13 @@ const REVEAL_NEW_AFTER = 14_000;
 const SKIP_AFTER = 8000;
 /** With the neck in sight there is no hurry. */
 const GUIDED_PAUSE_AFTER = 20_000;
+/** To find something from memory in an evaluation, and to go on with the series. */
+const ASSESS_FIRST = 12_000;
+const ASSESS_NEXT = 8000;
+/** Unanswered questions that do not count because the computer lost sound. */
+const ASSESS_EXCUSED = 3;
+/** Unanswered in silence before the evaluation waits for the player. */
+const ASSESS_SILENT = 2;
 /** Time to read "right" before it asks to mute the string. */
 const PRAISE = 700;
 /** The same, and to read which interval it was. */
@@ -51,13 +61,19 @@ const REPLAY = 1200;
 /** Until the room is quiet after the voice, in seconds. */
 const AFTER_VOICE = 0.3;
 
-type Phase = "asking" | "revealed" | "right" | "paused";
+type Phase = "asking" | "revealed" | "missed" | "right" | "paused";
 
 export function Practice(props: {
   exercise: Exercise;
   listening: Listening;
   past: Past;
-  help?: "auto" | "never";
+  /** Finds out whether it is known: it never shows the answer. */
+  assess?:
+    | {
+        readonly title: string;
+        readonly onVerdict: (passed: boolean, result: Result) => void;
+      }
+    | undefined;
   /** Without a limit it never ends by itself. */
   limit?: Limit | undefined;
   onLimit?: (result: Result) => void;
@@ -66,7 +82,7 @@ export function Practice(props: {
   const { input, loudness } = props.listening;
   const bass = instrument();
   const tuned = tuning();
-  const questions = createQuestions(props.exercise, props.past, props.help ?? "auto");
+  const questions = createQuestions(props.exercise, props.past, props.assess ? "never" : "auto");
   const clock = createClock();
   const progress = new Map<string, ItemProgress>();
   const session = startSession(props.exercise, props.listening);
@@ -88,6 +104,15 @@ export function Practice(props: {
   let recorded = false;
   let heardSomething = false;
   let silent = 0;
+  /** Whole questions of an evaluation. */
+  const outcomes: boolean[] = [];
+  /** Mistakes in the current one. */
+  let strikes = 0;
+  let excused = 0;
+  /** The question before was a mistake only because of the silence. */
+  let silentMiss = false;
+  /** It already waited for someone to play. */
+  let waited = false;
   /** Unanswered in silence: they only count if the player was there. */
   let unheard: (() => void)[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -171,7 +196,10 @@ export function Practice(props: {
   function ask(next: Step, since: number) {
     clearTimeout(timer);
     clock.tick();
-    if (next.first) root = null;
+    if (next.first) {
+      root = null;
+      strikes = 0;
+    }
     setQuestion(next);
     setMistake(null);
     setMuting(false);
@@ -218,12 +246,55 @@ export function Practice(props: {
     shownAt = since;
     reportThen = input.report();
     if (next.guided) later(GUIDED_PAUSE_AFTER, pause);
+    else if (props.assess) later(next.first ? ASSESS_FIRST : ASSESS_NEXT, giveUp);
     else later(questions.isNew(next) ? REVEAL_NEW_AFTER : REVEAL_AFTER, reveal);
   }
 
   function askNext() {
-    if (isOver()) props.onLimit?.(result());
-    else askOnceMuted(questions.next());
+    const { assess } = props;
+    if (assess) {
+      const verdict = judgeRung(outcomes, questions.size, props.exercise.kind);
+      if (verdict !== null) return assess.onVerdict(verdict, result());
+    } else if (isOver()) return props.onLimit?.(result());
+    askOnceMuted(questions.next());
+  }
+
+  /** The question of an evaluation went wrong: on to another one. */
+  function miss() {
+    outcomes.push(false);
+    questions.skipSeries();
+    stopVoice();
+    setPhase("missed");
+    later(EAR_PRAISE, askNext);
+  }
+
+  function strike(asked: Step) {
+    if (!props.assess || asked.guided || soundWasLost(reportThen, input.report())) return;
+    strikes++;
+    if (strikes > forgiven(questions.size)) miss();
+  }
+
+  function giveUp() {
+    settleDoubt(true);
+    if (phase() === "missed") return;
+    silent = heardSomething ? 0 : silent + 1;
+    if (silent >= ASSESS_SILENT && !waited) {
+      // Maybe nobody is playing: neither of them counts.
+      waited = true;
+      silent = 0;
+      if (silentMiss) outcomes.pop();
+      silentMiss = false;
+      return pause();
+    }
+    record("timeout");
+    silentMiss = false;
+    if (soundWasLost(reportThen, input.report()) && excused < ASSESS_EXCUSED) {
+      excused++;
+      questions.skipSeries();
+      return askNext();
+    }
+    silentMiss = !heardSomething;
+    miss();
   }
 
   function pause() {
@@ -252,7 +323,8 @@ export function Practice(props: {
     heardSomething = true;
     record("skipped");
     cue("pause");
-    askNext();
+    if (props.assess) miss();
+    else askNext();
   }
 
   function reveal() {
@@ -271,7 +343,7 @@ export function Practice(props: {
   onCleanup(
     input.onNote((note) => {
       // The string may still be ringing from the previous answer.
-      if (note.attack <= shownAt || phase() === "right") return;
+      if (note.attack <= shownAt || phase() === "right" || phase() === "missed") return;
       if (note.attack >= deaf.from && note.attack <= deaf.to) return;
       const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
       const gesture = phase() === "paused" ? null : gestures?.(midi, note.attack);
@@ -290,6 +362,7 @@ export function Practice(props: {
       const answer = judgeStep(bass, tuned, asked, midi, root);
       if (answer === "right") {
         settleDoubt(true);
+        if (phase() === "missed") return;
         stopVoice();
         record(answer, note);
         if (asked.semitones !== null) root ??= midi - asked.semitones;
@@ -299,6 +372,7 @@ export function Practice(props: {
         offsets.set(asked.string, latest.slice(-4));
         setOutOfTune([...offsets.values()].some(isOutOfTune));
         if (!asked.last) return ask(questions.next(), note.attack);
+        outcomes.push(true);
         setMistake(null);
         setPhase("right");
         cue("right");
@@ -308,10 +382,11 @@ export function Practice(props: {
         });
       } else {
         setMistake({ answer, midi });
-        if (asked.prompt === "ear") playAgain(asked);
+        if (asked.prompt === "ear" && !props.assess) playAgain(asked);
         const confirm = () => {
           record(answer, note);
           cue("wrong");
+          strike(asked);
         };
         if (!gestures || gestureOf(tuned, midi) === null) confirm();
         else doubt ??= { confirm, timer: setTimeout(() => settleDoubt(true), 1000 * GESTURE_WAIT) };
@@ -331,9 +406,16 @@ export function Practice(props: {
   return (
     <main class="stage" classList={{ [phase()]: true, mistake: mistake() !== null }}>
       <header>
-        <span>{t().score(score().right, score().asked)}</span>
+        <span>{props.assess?.title ?? t().score(score().right, score().asked)}</span>
         <div class="toggles">
-          <HelpButton exercise={props.exercise} onOpen={pause} />
+          <Show
+            when={props.assess}
+            fallback={<HelpButton exercise={props.exercise} onOpen={pause} />}
+          >
+            <button type="button" disabled={phase() !== "asking"} onClick={() => obey("skip")}>
+              {t().dontKnow}
+            </button>
+          </Show>
           <button type="button" onClick={toggle}>
             {phase() === "paused" ? t().resume : t().pause}
           </button>
@@ -364,6 +446,7 @@ export function Practice(props: {
             }
           >
             <Match when={phase() === "paused"}>{t().pausedHint}</Match>
+            <Match when={phase() === "missed"}>{t().another}</Match>
             <Match when={phase() === "right"}>
               {t().answers.right} {muting() && t().mute}
             </Match>
@@ -384,7 +467,12 @@ export function Practice(props: {
         />
       </section>
       <footer>
-        <p class="error">{outOfTune() ? t().outOfTune : loudness().noisy ? t().loud : "\u00a0"}</p>
+        <Show
+          when={outOfTune() || loudness().noisy}
+          fallback={<HandsFree skip={props.assess ? t().dontKnow : undefined} />}
+        >
+          <p class="error">{outOfTune() ? t().outOfTune : t().loud}</p>
+        </Show>
         <Level input={input} gate={loudness().gate} />
       </footer>
     </main>

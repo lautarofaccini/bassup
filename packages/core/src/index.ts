@@ -1,3 +1,5 @@
+export * from "./assess.ts";
+export * from "./discipline.ts";
 export * from "./exercise.ts";
 export * from "./gesture.ts";
 export * from "./instrument.ts";

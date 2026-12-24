@@ -30,7 +30,7 @@ function attempt(more: Partial<Payload<"attempt.recorded">> = {}, at = NOON): Ne
   return { ...event, occurredAt: at, tzOffsetMin: 0 };
 }
 const dump = () =>
-  ["profiles", "sessions", "attempts", "skills", "passed", "followed"].map((table) =>
+  ["profiles", "sessions", "attempts", "skills", "passed", "followed", "assessed"].map((table) =>
     db.selectArrays(`SELECT * FROM ${table} ORDER BY 1, 2`),
   );
 
@@ -291,6 +291,28 @@ test("an exercise is passed with eight of ten, and stays passed", () => {
   expect(store.journey(profile, 0).passed).toHaveLength(1);
 });
 
+test("an evaluation tells what was known, and is not practice", () => {
+  store.append(attempt({ exerciseId: "thirds" }, NOON));
+  const evaluated = createEvent("level.assessed", profile, null, {
+    discipline: "speed",
+    passed: ["speed-fingers@60", "random"],
+  });
+  store.append({ ...evaluated, occurredAt: NOON + 5, tzOffsetMin: 0 });
+  store.append(attempt({ exerciseId: "octaves" }, NOON + 6));
+  expect(store.journey(profile, NOON)).toEqual({
+    passed: [
+      { exerciseId: "random", at: 0 },
+      { exerciseId: "speed-fingers@60", at: 0 },
+    ],
+    assessed: ["speed"],
+    practised: [{ exerciseId: "octaves", answers: 1 }],
+    days: [20_000],
+  });
+  const before = dump();
+  store.rebuild();
+  expect(dump()).toEqual(before);
+});
+
 test("practice without a microphone counts for the day and not for the skill", () => {
   store.append(attempt({}, NOON));
   const followed = createEvent("practice.followed", profile, null, {
@@ -301,6 +323,7 @@ test("practice without a microphone counts for the day and not for the skill", (
   store.append({ ...followed, occurredAt: NOON + DAY, tzOffsetMin: 0 });
   expect(store.journey(profile, NOON + 1)).toEqual({
     passed: [],
+    assessed: [],
     practised: [{ exerciseId: "triads", answers: 12 }],
     days: [20_001, 20_000],
   });

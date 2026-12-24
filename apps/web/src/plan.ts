@@ -1,20 +1,22 @@
-import { type Exercise, exerciseLibrary, learningPath } from "@bassup/content";
+import {
+  type DisciplineInfo,
+  disciplineLibrary,
+  type Exercise,
+  exerciseLibrary,
+} from "@bassup/content";
 import {
   type Candidate,
   dailyGoals,
   type ExerciseHistory,
   goalSize,
   hasSteps,
+  stepStates,
   streak,
-  type UnitState,
-  unitStates,
 } from "@bassup/core";
 import { history, type Training } from "./progress.ts";
 import { instrument, neckOptions, tuning } from "./settings.ts";
 
 const DAY = 86_400_000;
-
-export type Unit = (typeof learningPath)[number];
 
 export const exerciseOf = (id: string): Exercise | undefined =>
   exerciseLibrary.find((each) => each.id === id);
@@ -28,31 +30,49 @@ export function recentScore({ id }: Exercise): number | undefined {
   return past && past.asked > 0 ? Math.round((100 * past.right) / past.asked) : undefined;
 }
 
-/** Everything about the path that depends on what the player did. */
-export function readPath(passed: ReadonlySet<string>) {
+/** What depends on what the player knows. */
+export function readLevels(passed: ReadonlySet<string>) {
   const playable = new Set(exerciseLibrary.filter(isPlayable).map(({ id }) => id));
-  const states = unitStates(
-    learningPath,
-    passed,
-    (id) => playable.has(id),
-    (id) => exerciseOf(id)?.tempo !== undefined,
-  );
-  const last = states.findLastIndex((state) => state !== "locked");
+  const states = stepStates(disciplineLibrary, passed, (id) => playable.has(id));
+  const statesOf = ({ id }: DisciplineInfo) => states.get(id) ?? [];
   const candidates = (past: readonly ExerciseHistory[]): Candidate[] =>
-    learningPath.flatMap(({ exercises }, unit) =>
-      exercises.flatMap((id) => {
-        const exercise = exerciseOf(id);
-        if (!exercise || !playable.has(id) || states[unit] === "locked") return [];
-        return {
+    disciplineLibrary.flatMap((discipline) => {
+      const now = statesOf(discipline);
+      const next = discipline.steps[now.indexOf("open")]?.exercise;
+      const known = discipline.steps
+        .map(({ exercise }, i) => ({ exercise, state: now[i] }))
+        .filter(({ state }) => state !== "locked");
+      return [...new Set(known.map(({ exercise }) => exercise))]
+        .filter((id) => playable.has(id))
+        .map((id) => ({
           id,
-          module: exercise.module,
-          passed: passed.has(id),
-          current: unit === last,
+          module: discipline.id,
+          passed: known.every(({ exercise, state }) => exercise !== id || state === "done"),
+          current: id === next,
           past: past.find(({ exerciseId }) => exerciseId === id),
-        };
-      }),
-    );
-  return { playable, states, candidates };
+        }));
+    });
+  /** Steps known, whatever their order. */
+  const doneOf = (discipline: DisciplineInfo) =>
+    statesOf(discipline).filter((state) => state === "done").length;
+  /** What the evaluation asks for, easiest first. */
+  const probesOf = ({ steps }: DisciplineInfo) =>
+    steps.filter(({ probe, exercise }) => probe && playable.has(exercise));
+  return { playable, statesOf, candidates, doneOf, probesOf };
+}
+
+/** Disciplines to evaluate. Without its base, the next one is not asked for. */
+export function pendingDisciplines(training: Training): DisciplineInfo[] {
+  const { assessed } = training.journey;
+  const { doneOf, probesOf } = readLevels(passedIds(training));
+  const isUnknown = (id: string) =>
+    assessed.includes(id) && disciplineLibrary.some((each) => each.id === id && doneOf(each) === 0);
+  return disciplineLibrary.filter(
+    (each) =>
+      probesOf(each).length > 0 &&
+      !assessed.includes(each.id) &&
+      !each.needs.some(({ discipline }) => isUnknown(discipline)),
+  );
 }
 
 export const passedIds = ({ journey }: Training) =>
@@ -66,18 +86,13 @@ export interface Goal {
 /** The goals come from how the day started, so they do not change during it. */
 export function goalsOf({ since, before, journey }: Training): Goal[] {
   const passed = journey.passed.filter(({ at }) => at < since).map(({ exerciseId }) => exerciseId);
-  const { candidates } = readPath(new Set(passed));
+  const { candidates } = readLevels(new Set(passed));
   return dailyGoals(candidates(before), since).flatMap(({ id }) => {
     const exercise = exerciseOf(id);
     if (!exercise) return [];
     const { answers = 0 } = journey.practised.find(({ exerciseId }) => exerciseId === id) ?? {};
     return { exercise, done: answers >= goalSize(exercise.tempo !== undefined) };
   });
-}
-
-/** Units that were locked and now are not. */
-export function openedUnits(before: readonly UnitState[], now: readonly UnitState[]): Unit[] {
-  return learningPath.filter((_, i) => before[i] === "locked" && now[i] !== "locked");
 }
 
 /** The latest seven days, today last. */

@@ -8,9 +8,12 @@ export const MODULES = [
   "fretboard",
   "intervals",
   "scales",
+  "chords",
+  "theory",
   "ear",
   "tempo",
   "technique",
+  "speed",
   "lines",
 ] as const;
 export type Module = (typeof MODULES)[number];
@@ -98,7 +101,7 @@ export const exerciseLibrarySchema = v.pipe(
       }),
       v.strictObject({
         ...base,
-        kind: v.literal("ear"),
+        kind: v.picklist(["ear", "theory"]),
         patterns: v.pipe(v.array(pattern), v.minLength(1)),
       }),
       v.strictObject({

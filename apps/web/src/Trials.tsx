@@ -1,6 +1,12 @@
 import { encodeWav, type HeardNote } from "@bassup/audio";
 import { exerciseLibrary, type Trial, type TrialStep, trialLibrary } from "@bassup/content";
-import { hzToMidi, pitchClassOf, type TempoResult } from "@bassup/core";
+import {
+  createGestures,
+  type Gesture,
+  hzToMidi,
+  pitchClassOf,
+  type TempoResult,
+} from "@bassup/core";
 import type { HandsFrame } from "@bassup/vision/move";
 import { createSignal, For, lazy, Match, onCleanup, Show, Switch } from "solid-js";
 import type { Film } from "./CameraTrial.tsx";
@@ -16,7 +22,7 @@ import { BUILD, platform } from "./platform.ts";
 import { SaveFiles } from "./SaveFiles.tsx";
 import { settings, t, tuning } from "./settings.ts";
 import { Tempo } from "./Tempo.tsx";
-import { addSight, type Recognized, recognizeSound } from "./techniques.ts";
+import { addSight, recognizeSound } from "./techniques.ts";
 
 /** Only who uses the camera loads it. */
 const CameraTrial = lazy(async () => ({
@@ -177,7 +183,7 @@ export function TrialRun(props: {
   const [missed, setMissed] = createSignal(false);
   const [film, setFilm] = createSignal<Film | null>(null);
   /** Null while it is being worked out. */
-  const [found, setFound] = createSignal<Recognized[] | null>(null);
+  const [found, setFound] = createSignal<readonly string[] | null>(null);
   const step = () => steps[index()] as TrialStep;
   const cues = createCues();
   let cancel = () => {};
@@ -292,6 +298,8 @@ export function TrialRun(props: {
     let started = 0;
     let lastSound = 0;
     const notes: number[][] = [];
+    const gestures = now.orders ? createGestures(tuning()) : null;
+    const orders: Gesture[] = [];
     const frames: HandsFrame[] = [];
     const stopFilm = film()?.watch((frame) => frames.push({ ...frame, at: frame.at - from }));
     const stopNotes = input.onNote((note: HeardNote) => {
@@ -305,6 +313,8 @@ export function TrialRun(props: {
       ]);
       setHeard(notes.length);
       const midi = Math.round(pitch);
+      const order = gestures?.(midi, note.attack);
+      if (order) orders.push(order);
       const isRight =
         !range ||
         (midi >= range[0] && midi <= range[1]) ||
@@ -328,8 +338,15 @@ export function TrialRun(props: {
       setLeft(Math.max(0, Math.ceil(rest)));
       const isOver = notes.length >= now.expected && at - lastSound > CALM_MS;
       if (rest > 0 && !isOver) return;
-      keep({ from: round(from, 2), expected: now.expected, heard: notes.length, notes });
-      if (now.example.some(({ how }) => how !== "pluck")) void showResult(from, notes, frames);
+      keep({
+        from: round(from, 2),
+        expected: now.expected,
+        heard: notes.length,
+        notes,
+        ...(gestures && { orders }),
+      });
+      if (gestures) showFound(orders.map((order) => t().gestureNames[order]));
+      else if (now.example.some(({ how }) => how !== "pluck")) void showResult(from, notes, frames);
       else goTo(index() + 1);
     }, 200);
     cancel = () => {
@@ -340,14 +357,23 @@ export function TrialRun(props: {
     };
   }
 
+  /** Time to read what it recognized, and on to the next part. */
+  function showFound(names: readonly string[]) {
+    cancel();
+    setLeft(null);
+    setWrong(null);
+    setFound(names);
+    setPhase("result");
+    const timer = setTimeout(() => goTo(index() + 1), RESULT_MS);
+    cancel = () => clearTimeout(timer);
+  }
+
   /** What it recognized in the part that just ended. */
   async function showResult(from: number, notes: number[][], frames: HandsFrame[]) {
     cancel();
-    let timer = 0;
     let isOver = false;
     cancel = () => {
       isOver = true;
-      clearTimeout(timer);
     };
     setFound(null);
     setLeft(null);
@@ -372,8 +398,7 @@ export function TrialRun(props: {
         result.withHand = `${frames.filter(({ hands }) => hands.length > 0).length}/${frames.length}`;
     }
     if (isOver) return;
-    setFound(all ?? []);
-    timer = window.setTimeout(() => goTo(index() + 1), RESULT_MS);
+    showFound((all ?? []).map(({ technique }) => t().techniques[technique]));
   }
 
   function pause() {
@@ -485,10 +510,10 @@ export function TrialRun(props: {
     if (phase() === "result") {
       const all = found();
       if (!all) return t().recognizing;
-      const counts = Map.groupBy(all, ({ technique }) => technique);
+      const counts = Map.groupBy(all, (name) => name);
       return all.length === 0
-        ? t().noTechnique
-        : [...counts].map(([name, { length }]) => `${t().techniques[name]} ×${length}`).join(" · ");
+        ? t().nothingFound
+        : [...counts].map(([name, { length }]) => `${name} ×${length}`).join(" · ");
     }
     if (phase() !== "on") return "\u00a0";
     const seconds = left();

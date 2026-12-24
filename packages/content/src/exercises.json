@@ -230,7 +230,7 @@
   },
   {
     "id": "triads",
-    "module": "scales",
+    "module": "chords",
     "name": {
       "es": "Tríadas mayores y menores",
       "en": "Major and minor triads"
@@ -334,7 +334,7 @@
   },
   {
     "id": "seventh-chords",
-    "module": "scales",
+    "module": "chords",
     "name": {
       "es": "Acordes con séptima",
       "en": "Seventh chords"
@@ -532,7 +532,7 @@
   },
   {
     "id": "tempo-triads",
-    "module": "tempo",
+    "module": "chords",
     "name": {
       "es": "Tríadas a tempo",
       "en": "Triads in time"
@@ -556,7 +556,7 @@
   },
   {
     "id": "tempo-pentatonic",
-    "module": "tempo",
+    "module": "speed",
     "name": {
       "es": "Pentatónica menor a tempo",
       "en": "Minor pentatonic in time"
@@ -576,7 +576,7 @@
   },
   {
     "id": "tempo-major-scale",
-    "module": "tempo",
+    "module": "speed",
     "name": {
       "es": "Escala mayor en corcheas",
       "en": "Major scale in eighth notes"
@@ -1032,5 +1032,127 @@
         "notes": [0, null, 7, null, 0, null, null, null]
       }
     ]
+  },
+  {
+    "id": "theory-fifths",
+    "module": "theory",
+    "name": {
+      "es": "¿Cuál es la quinta?",
+      "en": "Which is the fifth?"
+    },
+    "kind": "theory",
+    "patterns": [
+      {
+        "id": "perfect-fifth",
+        "semitones": [7]
+      },
+      {
+        "id": "perfect-fourth",
+        "semitones": [5]
+      }
+    ]
+  },
+  {
+    "id": "theory-thirds",
+    "module": "theory",
+    "name": {
+      "es": "¿Cuál es la tercera?",
+      "en": "Which is the third?"
+    },
+    "kind": "theory",
+    "patterns": [
+      {
+        "id": "major-third",
+        "semitones": [4]
+      },
+      {
+        "id": "minor-third",
+        "semitones": [3]
+      }
+    ]
+  },
+  {
+    "id": "theory-relatives",
+    "module": "theory",
+    "name": {
+      "es": "Relativas mayores y menores",
+      "en": "Relative majors and minors"
+    },
+    "kind": "theory",
+    "patterns": [
+      {
+        "id": "relative-minor",
+        "semitones": [9]
+      },
+      {
+        "id": "relative-major",
+        "semitones": [3]
+      }
+    ]
+  },
+  {
+    "id": "theory-sevenths",
+    "module": "theory",
+    "name": {
+      "es": "¿Cuál es la séptima?",
+      "en": "Which is the seventh?"
+    },
+    "kind": "theory",
+    "patterns": [
+      {
+        "id": "minor-seventh",
+        "semitones": [10]
+      },
+      {
+        "id": "major-seventh",
+        "semitones": [11]
+      }
+    ]
+  },
+  {
+    "id": "theory-all",
+    "module": "theory",
+    "name": {
+      "es": "Cualquier intervalo",
+      "en": "Any interval"
+    },
+    "kind": "theory",
+    "patterns": [
+      {
+        "id": "major-sixth",
+        "semitones": [9]
+      },
+      {
+        "id": "minor-second",
+        "semitones": [1]
+      },
+      {
+        "id": "tritone",
+        "semitones": [6]
+      },
+      {
+        "id": "minor-sixth",
+        "semitones": [8]
+      },
+      {
+        "id": "major-second",
+        "semitones": [2]
+      }
+    ]
+  },
+  {
+    "id": "speed-fingers",
+    "module": "speed",
+    "name": {
+      "es": "Los cuatro dedos, cada vez más rápido",
+      "en": "Four fingers, faster and faster"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "fingers",
+    "orders": [[1, 2, 3, 4]],
+    "fret": 5
   }
 ]

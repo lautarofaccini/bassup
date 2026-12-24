@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
+import { backup, load } from "./backup.ts";
 import { CALIBRATION, saveInDownloads, writeBass } from "./bass.ts";
 
 /** Opens the app with a recording as microphone. */
@@ -42,10 +43,10 @@ async function practise(page: Page, name: string) {
   if (await start.isVisible()) await start.click();
 }
 
-/** Asks from memory from the start. */
-async function takeTest(page: Page, unit: number) {
-  await page.getByRole("button", { name: "Ya sé tocar" }).click();
-  await page.getByRole("button", { name: "Rendir la etapa" }).nth(unit).click();
+/** What is known is asked from memory from the start. */
+async function practiseKnown(page: Page, id: string, name: string) {
+  await load(page, backup({ [id]: 10 }, 8));
+  await practise(page, `${name} 100 %`);
 }
 
 /** Every text shown from now on, even if it lasts less than a check. */
@@ -166,7 +167,7 @@ test("practice shows the answer and then waits when nobody plays", async ({ base
   const wav = info.outputPath("silence.wav");
   writeBass(wav, CALIBRATION, 90);
   await open(wav, baseURL, async (page) => {
-    await takeTest(page, 0);
+    await practiseKnown(page, "open-strings", "Cuerdas al aire");
     await expect(page.getByText("Está acá. Tocala para seguir.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("img", { name: /Traste|Al aire/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 60_000 });
@@ -178,11 +179,12 @@ test("pauses and skips from the bass", async ({ baseURL }, info) => {
   const wav = info.outputPath("gestures.wav");
   const three = (at: number, midi: number) =>
     [0, 0.25, 0.5].map((later) => ({ at: at + later, midi, length: 0.24 }));
-  writeBass(wav, [...CALIBRATION, ...three(14, 28), { at: 18, midi: 33 }, ...three(23, 43)], 60);
+  writeBass(wav, [...CALIBRATION, ...three(10, 28), { at: 14, midi: 33 }, ...three(19, 43)], 60);
   await open(wav, baseURL, async (page) => {
-    await takeTest(page, 1);
+    await practiseKnown(page, "one-note", "Una nota por todo el mástil");
     await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("0 de 0 a la primera")).toBeVisible();
+    await expect(page.getByText("4ª cuerda, Pausa · 1ª cuerda, Saltar")).toBeVisible();
     await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("2ª cuerda: D (Re)")).toBeVisible({ timeout: 8000 });
     await expect(page.getByText("0 de 1 a la primera")).toBeVisible();

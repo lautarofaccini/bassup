@@ -95,6 +95,9 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
     (each) => help === "never" || past.passed || (skillOf(each)?.box ?? 0) > 0,
     weights,
   );
+  const isEar = exercise.kind === "ear";
+  /** From memory: by ear, the guided note is the root. */
+  const from = steps.findIndex(({ first, guided }) => first && (isEar || !guided));
   const answers: boolean[] = [];
   let position = resumeAt(steps, past.lastStep);
   let skipsHelp = false;
@@ -102,7 +105,7 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
   /** Leaves out the series with help when they are not needed. */
   function skipHelp() {
     // By ear, the guided note is the root: there is no exercise without it.
-    if (exercise.kind === "ear") return;
+    if (isEar) return;
     for (let i = 0; i < steps.length; i++) {
       const step = steps[position % steps.length];
       if (!step?.guided) return;
@@ -114,6 +117,12 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
 
   return {
     answers,
+    /** Notes of each question: a scale is a single one. */
+    size: steps.length === 0 ? 1 : steps.slice(from).findIndex(({ last }) => last) + 1,
+    /** Leaves the rest of the series out. */
+    skipSeries() {
+      while (steps.length > 0 && !steps[position % steps.length]?.first) position++;
+    },
     /** Place in the exercise, or null without an order. */
     indexOf(step: Step): number | null {
       const index = steps.indexOf(step);

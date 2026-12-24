@@ -11,6 +11,8 @@
   "minor-seventh": { "es": "Séptima menor", "en": "Minor seventh" },
   "major-seventh": { "es": "Séptima mayor", "en": "Major seventh" },
   "tritone": { "es": "Tritono", "en": "Tritone" },
+  "relative-minor": { "es": "Relativa menor", "en": "Relative minor" },
+  "relative-major": { "es": "Relativa mayor", "en": "Relative major" },
   "major-triad": { "es": "Tríada mayor", "en": "Major triad" },
   "minor-triad": { "es": "Tríada menor", "en": "Minor triad" },
   "minor-pentatonic": { "es": "Pentatónica menor", "en": "Minor pentatonic" },

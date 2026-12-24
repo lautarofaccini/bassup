@@ -1,5 +1,5 @@
 import type { ExampleNote, Module } from "@bassup/content";
-import type { Answer, Level, Notation, UnitState } from "@bassup/core";
+import type { Answer, Gesture, Level, Notation, StepState } from "@bassup/core";
 import type { UpdateState } from "./update.ts";
 
 const es = {
@@ -9,24 +9,36 @@ const es = {
   noLimit: "Sin límite",
   start: "Empezar",
   withoutMicrophone: "Practicar sin micrófono",
-  notListening: "Sin micrófono: suma a tu racha, pero no abre etapas.",
-  findLevel: "Ya sé tocar: buscar mi nivel",
+  notListening: "Sin micrófono: suma a tu racha, pero no sube tu nivel.",
+  findLevel: "Encontrar mi nivel",
+  keepFinding: "Seguir buscando mi nivel",
+  findLevelHint:
+    "Tocás y la app busca hasta dónde llegás en cada disciplina. No muestra las respuestas. Son unos 10 minutos, y podés seguir otro día.",
+  assessOne: "Evaluar",
+  assessAgain: "Evaluar de nuevo",
+  dontKnow: "No la sé",
+  cannot: "No me sale",
+  another: "Vamos con otra",
+  whichNote: "¿Qué nota es?",
+  stepsKnown: (done: number, all: number) => `${done} de ${all}`,
+  allSteps: "Ver todo",
+  whatIsNext: "Lo que sigue",
+  handsFree: (low: number, high: number, skip: string) =>
+    `Desde el bajo, tres toques rápidos al aire: ${low}ª cuerda, Pausa · ${high}ª cuerda, ${skip}`,
+  gestureNames: { pause: "Pausa", skip: "Saltar" } as Record<Gesture, string>,
+  levelUp: (name: string, done: number, all: number) => `${name}: ahora ${done} de ${all}`,
   streakDays: (days: number) =>
     days === 0 ? "Sin racha" : `Racha: ${days} ${days === 1 ? "día" : "días"}`,
   practised: "practicaste",
   notPractised: "sin práctica",
   done: "Hecho",
   pending: "Pendiente",
-  path: "Camino",
+  path: "Tu nivel",
   pathHint: "Un ejercicio se aprueba con 8 aciertos en 10, o 3 series limpias en 5 con metrónomo.",
-  unitStates: { locked: "Bloqueada", open: "Abierta", done: "Completa" } as Record<
-    UnitState,
+  stepStates: { locked: "Más adelante", open: "Lo que sigue", done: "Lo sabés" } as Record<
+    StepState,
     string
   >,
-  takeTest: "Rendir la etapa",
-  testPassed: "¡Etapa aprobada!",
-  testFailed: "Todavía no",
-  opened: (unit: string) => `Se abrió una etapa: ${unit}`,
   free: "Modo libre",
   freeHint: "Cualquier ejercicio, hasta que vos lo termines.",
   settings: "Ajustes",
@@ -124,10 +136,13 @@ const es = {
   modules: {
     fretboard: "Mástil",
     intervals: "Intervalos",
-    scales: "Escalas y acordes",
+    scales: "Escalas",
+    chords: "Acordes",
+    theory: "Teoría",
     ear: "Oído",
     tempo: "Tempo y ritmo",
     technique: "Técnica",
+    speed: "Velocidad",
     lines: "Líneas y temas",
   } as Record<Module, string>,
   /** Said between the beats, by notes per beat. */
@@ -186,7 +201,7 @@ const es = {
   choosePart: "Hacer una sola parte",
   recognized: "Reconocí",
   recognizing: "Escuchando lo que tocaste…",
-  noTechnique: "Ninguna técnica",
+  nothingFound: "Nada",
   techniques: {
     hammer: "Hammer-on",
     pull: "Pull-off",
@@ -283,22 +298,34 @@ const en: typeof es = {
   noLimit: "No limit",
   start: "Start",
   withoutMicrophone: "Practise without a microphone",
-  notListening: "Without a microphone: it adds to your streak, but does not open units.",
-  findLevel: "I can already play: find my level",
+  notListening: "Without a microphone: it adds to your streak, but does not raise your level.",
+  findLevel: "Find my level",
+  keepFinding: "Go on finding my level",
+  findLevelHint:
+    "You play and the app finds how far you get in each discipline. It does not show the answers. It takes about 10 minutes, and you can go on another day.",
+  assessOne: "Evaluate",
+  assessAgain: "Evaluate again",
+  dontKnow: "I don't know it",
+  cannot: "I can't play it",
+  another: "Let's try another one",
+  whichNote: "Which note is it?",
+  stepsKnown: (done, all) => `${done} of ${all}`,
+  allSteps: "See all",
+  whatIsNext: "What comes next",
+  handsFree: (low, high, skip) =>
+    `From the bass, three quick open plucks: string ${low}, Pause · string ${high}, ${skip}`,
+  gestureNames: { pause: "Pause", skip: "Skip" },
+  levelUp: (name, done, all) => `${name}: now ${done} of ${all}`,
   streakDays: (days) =>
     days === 0 ? "No streak" : `Streak: ${days} ${days === 1 ? "day" : "days"}`,
   practised: "practised",
   notPractised: "no practice",
   done: "Done",
   pending: "Pending",
-  path: "Path",
+  path: "Your level",
   pathHint:
     "An exercise is passed with 8 right out of 10, or 3 clean series out of 5 with metronome.",
-  unitStates: { locked: "Locked", open: "Open", done: "Complete" },
-  takeTest: "Take the test",
-  testPassed: "Unit passed!",
-  testFailed: "Not yet",
-  opened: (unit) => `New unit: ${unit}`,
+  stepStates: { locked: "Later on", open: "What comes next", done: "You know it" },
   free: "Free mode",
   freeHint: "Any exercise, until you finish it.",
   settings: "Settings",
@@ -389,10 +416,13 @@ const en: typeof es = {
   modules: {
     fretboard: "Neck",
     intervals: "Intervals",
-    scales: "Scales and chords",
+    scales: "Scales",
+    chords: "Chords",
+    theory: "Theory",
     ear: "Ear",
     tempo: "Tempo and rhythm",
     technique: "Technique",
+    speed: "Speed",
     lines: "Lines and tunes",
   },
   offbeats: { 2: ["&"], 4: ["e", "&", "a"] },
@@ -450,7 +480,7 @@ const en: typeof es = {
   choosePart: "Do a single part",
   recognized: "I recognized",
   recognizing: "Listening to what you played…",
-  noTechnique: "No technique",
+  nothingFound: "Nothing",
   techniques: {
     hammer: "Hammer-on",
     pull: "Pull-off",

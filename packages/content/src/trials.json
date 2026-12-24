@@ -1,5 +1,91 @@
 [
   {
+    "id": "hands-free",
+    "version": 1,
+    "name": {
+      "es": "Manos libres: pausar y saltar",
+      "en": "Hands-free: pause and skip"
+    },
+    "steps": [
+      {
+        "kind": "play",
+        "id": "pause",
+        "seconds": 15,
+        "expected": 9,
+        "orders": true,
+        "name": {
+          "es": "Pausa",
+          "en": "Pause"
+        },
+        "say": {
+          "es": "Tres toques rápidos de la cuerda más grave al aire. Tres veces, con un silencio en el medio.",
+          "en": "Three quick plucks of the lowest open string. Three times, with a silence in between."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.24,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.25,
+            "length": 0.24,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.24,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          }
+        ]
+      },
+      {
+        "kind": "play",
+        "id": "skip",
+        "seconds": 15,
+        "expected": 9,
+        "orders": true,
+        "name": {
+          "es": "Saltar",
+          "en": "Skip"
+        },
+        "say": {
+          "es": "Lo mismo con la cuerda más aguda al aire: tres toques rápidos, tres veces.",
+          "en": "The same with the highest open string: three quick plucks, three times."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.24,
+            "string": -1,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.25,
+            "length": 0.24,
+            "string": -1,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.24,
+            "string": -1,
+            "fret": 0,
+            "how": "pluck"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "camera",
     "version": 5,
     "name": {

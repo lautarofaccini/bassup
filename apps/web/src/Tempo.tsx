@@ -7,6 +7,7 @@ import {
   FASTEST_BPM,
   gridOf,
   hzToMidi,
+  isOnTime,
   judgeTempo,
   nextTempo,
   pitchClassName,
@@ -14,11 +15,13 @@ import {
   SLOWEST_BPM,
   type Step,
   seriesOf,
+  TEMPO_TRIES,
   type TempoResult,
   tempoAfter,
 } from "@bassup/core";
 import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import { createCues } from "./cues.ts";
+import { HandsFree } from "./HandsFree.tsx";
 import { Heading } from "./Heading.tsx";
 import { HelpButton } from "./Help.tsx";
 import { onToggle } from "./keys.ts";
@@ -40,6 +43,8 @@ const LAST_NOTE = 0.8;
 const RESULT = 4000;
 /** Runs without a sound before it waits for the player. */
 const SILENT_RUNS = 2;
+/** Series that an evaluation repeats because the computer lost sound. */
+const EXCUSED = 2;
 /** Failed tries before it goes on to the next series. */
 const TRIES = 3;
 /** Faster or slower than this from start to end is worth telling, in ms. */
@@ -72,6 +77,14 @@ export function Tempo(props: {
     readonly onPause: (on: boolean) => void;
     readonly buttons: () => JSX.Element;
   };
+  /** Finds out whether it is known at this tempo. */
+  assess?:
+    | {
+        readonly title: string;
+        readonly bpm: number;
+        readonly onVerdict: (passed: boolean, result: Result) => void;
+      }
+    | undefined;
   onFinish: (summary: TempoSummaryData, result: Result) => void;
 }) {
   const { exercise, listening, past } = props;
@@ -88,7 +101,9 @@ export function Tempo(props: {
   onCleanup(cues.close);
   const gestures = settings.bassControl ? createGestures(tuned) : null;
 
-  const [level, setLevel] = createSignal(tempoAfter(firstBpm, past.runs));
+  const [level, setLevel] = createSignal(
+    props.assess ? { bpm: props.assess.bpm, streak: 0 } : tempoAfter(firstBpm, past.runs),
+  );
   const [index, setIndex] = createSignal(past.runs.length % Math.max(1, all.length));
   const series = () => all[index()] ?? [];
   const grid = () => gridOf(series(), 4 * notesPerBeat);
@@ -103,6 +118,7 @@ export function Tempo(props: {
   let played: { attack: number; midi: number }[] = [];
   let tries = 0;
   let silent = 0;
+  let excused = 0;
   /** Notes from before this do not resume a pause. */
   let deafUntil = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -200,10 +216,17 @@ export function Tempo(props: {
       else finish();
     };
     const finish = () => {
-      if (soundWasLost(before, input.report())) return prepare();
-      judge(judgeTempo(asked, played, spacing), bpm);
+      const run = judgeTempo(asked, played, spacing);
+      if (soundWasLost(before, input.report()) && !isEnough(run)) return prepare();
+      judge(run, bpm);
     };
     follow();
+  }
+
+  /** In an evaluation, a series that went well despite the lost sound is enough. */
+  function isEnough(run: TempoResult): boolean {
+    if (!props.assess) return false;
+    return isOnTime(run) || excused++ >= EXCUSED;
   }
 
   function judge(run: TempoResult, bpm: number) {
@@ -229,18 +252,23 @@ export function Tempo(props: {
     setLevel((now) => nextTempo(now, run.clean));
     setResult(run);
     setPhase("result");
-    if (settings.sounds) deafUntil = input.now() + cues.play(run.clean ? "right" : "wrong");
+    if (settings.sounds) deafUntil = input.now() + cues.play(isGood(run) ? "right" : "wrong");
     tries = run.clean ? 0 : tries + 1;
     timer = setTimeout(() => {
-      const { limit } = props;
+      const { limit, assess } = props;
       const { ms } = outcome();
-      if (limit && (ms >= limit.ms || answers.length >= limit.answers)) props.onLimit?.(outcome());
+      if (assess && (isOnTime(run) || answers.length >= TEMPO_TRIES)) {
+        assess.onVerdict(isOnTime(run), outcome());
+      } else if (assess) prepare();
+      else if (limit && (ms >= limit.ms || answers.length >= limit.answers))
+        props.onLimit?.(outcome());
       else if (!props.trial && (tries === 0 || tries >= TRIES)) skip();
       else prepare();
     }, RESULT);
   }
 
   function skip() {
+    if (props.assess) return props.assess.onVerdict(false, outcome());
     tries = 0;
     setIndex((now) => (now + 1) % Math.max(1, all.length));
     prepare();
@@ -300,6 +328,8 @@ export function Tempo(props: {
   onCleanup(halt);
   prepare();
 
+  /** An evaluation asks for the tempo, not for a perfect series. */
+  const isGood = (run: TempoResult | null) => run && (props.assess ? isOnTime(run) : run.clean);
   const isMoving = () => phase() === "run" || phase() === "example";
   /** The note that is on, or the one before a rest. */
   const now = () => {
@@ -319,7 +349,7 @@ export function Tempo(props: {
     if (phase() === "example") return t().example;
     if (phase() === "count" && current() >= 0) return String(current() + 1);
     const run = result();
-    if (run) return run.clean ? t().clean : t().notesRight(run.right, run.notes.length);
+    if (run) return isGood(run) ? t().clean : t().notesRight(run.right, run.notes.length);
     return seriesHeading(series()[now()]);
   };
   const feedback = () => {
@@ -342,25 +372,34 @@ export function Tempo(props: {
       classList={{
         go: phase() === "run",
         resting: phase() === "paused",
-        right: result()?.clean,
-        mistake: result()?.clean === false || wrong() !== null,
+        right: isGood(result()) === true,
+        mistake: isGood(result()) === false || wrong() !== null,
       }}
     >
       <header>
         <div class="toggles">
-          <button type="button" aria-label={t().slower} onClick={() => change(-5)}>
-            −
-          </button>
+          <Show when={props.assess}>{(now) => <span>{now().title}</span>}</Show>
+          <Show when={!props.assess}>
+            <button type="button" aria-label={t().slower} onClick={() => change(-5)}>
+              −
+            </button>
+          </Show>
           <span class="bpm">{t().bpm(level().bpm)}</span>
-          <button type="button" aria-label={t().faster} onClick={() => change(5)}>
-            +
-          </button>
-          <Show when={!props.trial}>
+          <Show when={!props.assess}>
+            <button type="button" aria-label={t().faster} onClick={() => change(5)}>
+              +
+            </button>
+          </Show>
+          <Show when={!props.trial && !props.assess}>
             <span>{t().streak(Math.max(0, level().streak), CLEAN_RUNS)}</span>
           </Show>
         </div>
         <div class="toggles">
-          <HelpButton exercise={exercise} onOpen={pause} />
+          <Show when={props.assess} fallback={<HelpButton exercise={exercise} onOpen={pause} />}>
+            <button type="button" onClick={skip}>
+              {t().cannot}
+            </button>
+          </Show>
           <button type="button" onClick={toggle}>
             {phase() === "paused" ? t().resume : t().pause}
           </button>
@@ -389,6 +428,9 @@ export function Tempo(props: {
         <Neck at={series()[now()]?.at ?? []} around={series()[0]?.around ?? []} />
       </section>
       <footer>
+        <Show when={!props.trial}>
+          <HandsFree skip={props.assess ? t().cannot : undefined} />
+        </Show>
         <Level input={input} gate={listening.loudness().gate} />
       </footer>
     </main>

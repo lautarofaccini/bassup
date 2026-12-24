@@ -19,6 +19,8 @@ export interface TempoResult {
     readonly lateMs: number | null;
   }[];
   readonly right: number;
+  /** Notes close enough to the pulse. */
+  readonly steady: number;
   /** Notes nobody asked for. */
   readonly extra: number;
   /** Usual distance to the player's own pulse. */
@@ -95,6 +97,7 @@ export function judgeTempo(
       lateMs: each === null ? null : Math.round(1000 * each),
     })),
     right: heard.length,
+    steady: late.filter((each) => each !== null && Math.abs(each) <= tolerance).length,
     extra,
     spreadMs: Math.round(1000 * median(heard.map(Math.abs))),
     driftMs: Math.round(1000 * (median(heard.slice(-third)) - median(heard.slice(0, third)))),

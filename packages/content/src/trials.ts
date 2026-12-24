@@ -64,6 +64,8 @@ const step = v.variant("kind", [
     name: localized,
     say: localized,
     example,
+    /** Listens for the orders given from the bass. */
+    orders: v.optional(v.boolean(), false),
   }),
 ]);
 

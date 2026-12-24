@@ -45,6 +45,7 @@ export function headingOf(
   sounding: boolean,
 ): string {
   if (solved || prompt === "note") return pitchClassName(pitchClass, settings.notation);
+  if (prompt === "theory") return t().whichNote;
   if (prompt === "ear") return sounding ? t().listen : t().repeatIt;
   return prompt === "degree" ? degreeName(semitones ?? 0) : t().next;
 }
