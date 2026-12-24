@@ -27,6 +27,24 @@ Una primera regla (subir 0,25 semitonos sin cortes) encontró los 4 bends. Tambi
 
 Una nota que sigue sonando se detecta a veces de nuevo, sin otro pulsado. Aparecen notas de más y la serie nunca sale limpia.
 
+## Con el celular (2026-12-23)
+
+La misma prueba en Android, con el micrófono del teléfono. No corta el sonido. Hay un ruido de fondo constante de 96 Hz, que está desde antes de tocar.
+
+El detector de notas oyó los pulsados, pero no la segunda nota de ningún pull-off. Al arrancar cada parte, tomó el último clic de la app como una nota.
+
+Con la altura medida cada 10 o 20 ms:
+
+| Técnica   | Celular                                                | Micrófono con supresión      |
+| --------- | ------------------------------------------------------ | ---------------------------- |
+| Bend      | 4 de 4, sube 0,4 a 0,6 semitonos                       | 4 de 4, sube 0,4 a 0,65      |
+| Hammer-on | 4 de 4, cambia en 40 a 70 ms                           | 4 de 4, en 60 a 80 ms        |
+| Pull-off  | 4 de 4, en 40 ms                                       | 4 de 4, en 50 a 80 ms        |
+| Slide     | 0 de 4 con esta regla: la altura se pierde al deslizar | 4 de 4, en 100 a 130 ms      |
+| Tapping   | Se oye la nota, pero no se distingue de un pulsado     | Se oye, pero no se distingue |
+
+Cada parte se analizó sabiendo qué técnica se pedía, y con pocas repeticiones. En las partes sin bends, la regla de bends marcó de más: 3 en la nota sostenida, 1 en hammer-on y 2 en tapping del celular.
+
 ## Qué repetir
 
 Con un micrófono sin supresión de ruido, en **Modo testeo**, **Hacer una sola parte**: Dejar sonar, Apagar, Bend y Acorde. Hace falta el resultado copiado y la grabación.

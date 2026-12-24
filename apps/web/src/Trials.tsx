@@ -34,6 +34,8 @@ const NOBODY_MS = 15_000;
 const CALM_MS = 3000;
 /** Plucks from before a pause do not end it, in seconds. */
 const PAUSE_DEAF = 0.5;
+/** The microphone hears the last click of the count this late, in seconds. */
+const CLICK_ECHO = 0.6;
 /** Count and result around a series, in seconds. */
 const AROUND_SERIES = 14;
 /** To place the camera and mark the neck, and for each note, in seconds. */
@@ -273,6 +275,7 @@ export function TrialRun(props: {
     let lastSound = 0;
     const notes: number[][] = [];
     const stopNotes = input.onNote((note: HeardNote) => {
+      if (note.attack - from < CLICK_ECHO && note.level < loudness().gate) return;
       const pitch = hzToMidi(note.hz, tuning().a4Hz);
       notes.push([
         round(note.attack - from, 2),
@@ -289,7 +292,7 @@ export function TrialRun(props: {
       setWrong(isRight ? null : t().playedInstead(noteName(midi), noteName(range[0])));
     });
     const stopLevels = input.onLevel((level) => {
-      if (level < loudness().gate) return;
+      if (level < loudness().gate || (!started && input.now() - from < CLICK_ECHO)) return;
       lastSound = performance.now();
       started ||= lastSound;
     });
