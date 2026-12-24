@@ -56,6 +56,7 @@ export async function openNativeInput(options: InputOptions): Promise<AudioInput
     hardware: info.deviceId,
     now: () => (ahead === Number.POSITIVE_INFINITY ? 0 : clock() - ahead),
     setGate: (gate) => void invoke("audio_gate", { gate }),
+    record: (on) => void invoke("audio_record", { on }),
     onNote: notes.add,
     onLevel: levels.add,
     onReading: readings.add,

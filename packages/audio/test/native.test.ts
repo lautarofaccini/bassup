@@ -70,11 +70,13 @@ test("delivers notes and levels, and keeps the time of the input", async () => {
     sampleRate: 48_000,
   });
   input.setGate(0.2);
+  input.record(false);
   await input.close();
   expect(calls.map(([command]) => command)).toEqual([
     "audio_open",
     "audio_recording",
     "audio_gate",
+    "audio_record",
     "audio_close",
   ]);
 });

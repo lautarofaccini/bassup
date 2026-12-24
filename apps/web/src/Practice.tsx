@@ -16,7 +16,9 @@ import {
 } from "@bassup/core";
 import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { type Cue, createCues, speak } from "./cues.ts";
+import { Heading } from "./Heading.tsx";
 import { HelpButton } from "./Help.tsx";
+import { onSpace } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
@@ -223,10 +225,18 @@ export function Practice(props: {
 
   function pause() {
     clearTimeout(timer);
+    stopWaiting();
     stopVoice();
     unheard = [];
     setPhase("paused");
   }
+
+  function toggle() {
+    if (phase() === "paused") return askOnceMuted(question());
+    pause();
+    shownAt = input.now() + 0.5;
+  }
+  onSpace(toggle);
 
   function obey(gesture: Gesture) {
     if (gesture === "pause") {
@@ -321,16 +331,25 @@ export function Practice(props: {
         <span>{t().score(score().right, score().asked)}</span>
         <div class="toggles">
           <HelpButton exercise={props.exercise} onOpen={pause} />
+          <button type="button" onClick={toggle}>
+            {phase() === "paused" ? t().resume : t().pause}
+          </button>
           <button type="button" onClick={() => props.onFinish(result())}>
             {t().stop}
           </button>
         </div>
       </header>
       <section class="prompt" aria-live="polite">
-        <Show when={phase() !== "paused"} fallback={<h1>{t().paused}</h1>}>
-          <p class="string-name">{stepTitle(question(), solved())}</p>
-          <h1>{headingOf(question(), solved() || shown(), sounding())}</h1>
-        </Show>
+        <p class="string-name">
+          {phase() === "paused" ? "\u00a0" : stepTitle(question(), solved())}
+        </p>
+        <Heading
+          text={
+            phase() === "paused"
+              ? t().paused
+              : headingOf(question(), solved() || shown(), sounding())
+          }
+        />
         <p class="feedback">
           <Switch
             fallback={
@@ -355,17 +374,14 @@ export function Practice(props: {
             <Match when={phase() === "revealed"}>{t().reveal}</Match>
           </Switch>
         </p>
-        <Show when={shown()}>
-          <Neck at={question().at} around={question().guided ? question().around : []} />
-        </Show>
+        <Neck
+          hidden={!shown()}
+          at={question().at}
+          around={question().guided ? question().around : []}
+        />
       </section>
       <footer>
-        <Show when={outOfTune()}>
-          <p class="error">{t().outOfTune}</p>
-        </Show>
-        <Show when={loudness().noisy}>
-          <p class="error">{t().loud}</p>
-        </Show>
+        <p class="error">{outOfTune() ? t().outOfTune : loudness().noisy ? t().loud : "\u00a0"}</p>
         <Level input={input} gate={loudness().gate} />
       </footer>
     </main>

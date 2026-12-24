@@ -1,6 +1,8 @@
 import { encodeWav, type HeardNote } from "@bassup/audio";
 import { formatNote, hzToMidi } from "@bassup/core";
 import { createSignal, For, onCleanup, Show } from "solid-js";
+import { Heading } from "./Heading.tsx";
+import { onSpace } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
@@ -15,6 +17,8 @@ const REMIND = 10_000;
 const GIVE_UP = 30_000;
 /** The note rings first, so the recording has all of it. */
 const RING = 1500;
+/** Plucks from before a pause do not end it, in seconds. */
+const PAUSE_DEAF = 0.5;
 
 interface Heard {
   midi: number;
@@ -31,6 +35,8 @@ interface Step {
   expected: number;
   /** Seconds from the start of the recording. */
   askedAt: number;
+  /** Seconds of pauses before it, which are not in the recording. */
+  skipped: number;
   heard: Heard | null;
   /** Notes detected while the strings should be still or ringing. */
   extra: Heard[];
@@ -58,23 +64,44 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
       fret,
       expected: open.midi + fret,
       askedAt: 0,
+      skipped: 0,
       heard: null,
       extra: [],
     })),
   );
   const [index, setIndex] = createSignal(0);
-  const [phase, setPhase] = createSignal<"play" | "remind" | "ring" | "mute">("play");
+  const [phase, setPhase] = createSignal<"play" | "remind" | "ring" | "mute" | "paused">("play");
   const resting = () => phase() === "ring" || phase() === "mute";
   const step = () => steps[index()] as Step;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopWaiting = () => {};
   let finished = false;
+  /** Seconds of the pauses, which the recording leaves out. */
+  let skipped = 0;
+  let pausedAt = 0;
+
+  function toggle() {
+    if (phase() === "paused") {
+      input.record(true);
+      skipped += input.now() - pausedAt;
+      return ask(index());
+    }
+    clearTimeout(timer);
+    stopWaiting();
+    // The note was already heard: it goes on with the next one.
+    if (resting() && index() + 1 < steps.length) setIndex(index() + 1);
+    pausedAt = input.now();
+    input.record(false);
+    setPhase("paused");
+  }
+  onSpace(toggle);
 
   function ask(at: number) {
     if (at >= steps.length) return finish(steps.length);
     setIndex(at);
     setPhase("play");
     step().askedAt = round(input.now(), 3);
+    step().skipped = skipped;
     timer = setTimeout(() => {
       setPhase("remind");
       timer = setTimeout(mute, GIVE_UP - REMIND);
@@ -138,10 +165,10 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
           frets: instrument().frets,
           gate: loudness.gate,
           // Without the moment of a note that was not heard: it has to be added by hand.
-          notes: asked.map(({ string, fret, askedAt, heard }) => ({
+          notes: asked.map(({ string, fret, askedAt, skipped, heard }) => ({
             string,
             fret,
-            ...(heard && { attack: round(askedAt + heard.attack, 2) }),
+            ...(heard && { attack: round(askedAt - skipped + heard.attack, 2) }),
           })),
         },
         null,
@@ -155,7 +182,9 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
 
   onCleanup(
     input.onNote((note) => {
-      if (resting() || note.attack < step().askedAt) step().extra.push(describe(note));
+      if (phase() === "paused") {
+        if (note.attack > pausedAt + PAUSE_DEAF) toggle();
+      } else if (resting() || note.attack < step().askedAt) step().extra.push(describe(note));
       else {
         step().heard = describe(note);
         ring();
@@ -167,25 +196,32 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
     stopWaiting();
   });
   ask(0);
+  const hint = () => {
+    const now = phase();
+    return now === "paused" ? t().pausedHint : t().testSteps[now];
+  };
 
   return (
-    <main class="stage" classList={{ resting: resting() }}>
+    <main class="stage" classList={{ resting: resting() || phase() === "paused" }}>
       <header>
         <span>{t().step(index() + 1, steps.length)}</span>
-        <button type="button" onClick={() => finish(index() + (step().heard ? 1 : 0))}>
-          {t().stop}
-        </button>
+        <div class="toggles">
+          <button type="button" onClick={toggle}>
+            {phase() === "paused" ? t().resume : t().pause}
+          </button>
+          <button type="button" onClick={() => finish(index() + (step().heard ? 1 : 0))}>
+            {t().stop}
+          </button>
+        </div>
       </header>
       <section class="prompt" aria-live="polite">
         <p class="string-name">{stringName(step().string)}</p>
-        <h1>{t().fret(step().fret)}</h1>
-        <p class="feedback">{t().testSteps[phase()]}</p>
+        <Heading text={t().fret(step().fret)} />
+        <p class="feedback">{hint()}</p>
         <Neck at={[step()]} />
       </section>
       <footer>
-        <Show when={loudness.noisy}>
-          <p class="error">{t().loud}</p>
-        </Show>
+        <p class="error">{loudness.noisy ? t().loud : "\u00a0"}</p>
         <Level input={input} gate={loudness.gate} />
       </footer>
     </main>

@@ -113,10 +113,12 @@ pre {
 
 /* Read from a distance, with the bass in hand. */
 .stage {
-  min-height: 100dvh;
+  /* Nothing to scroll: the hands are on the bass. The neck takes what is left. */
+  height: 100dvh;
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  padding: 1rem 1.2rem;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: clamp(0.5rem, 2vh, 1rem) 1.2rem;
 }
 .stage header {
   display: flex;
@@ -125,26 +127,97 @@ pre {
   color: var(--muted);
 }
 .prompt {
-  align-self: center;
-  display: grid;
-  gap: 0.8rem;
-  justify-items: center;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: clamp(0.2rem, 2vh, 0.8rem);
+  overflow: auto;
   text-align: center;
 }
-.string-name {
-  font-size: clamp(1.6rem, 6vw, 3.4rem);
+.prompt > * {
+  flex: none;
+  max-width: 100%;
+}
+.words {
+  display: contents;
+}
+/* On a wide screen the series goes next to the words, and the neck gets the room. */
+@media (min-aspect-ratio: 4 / 3) {
+  .prompt.beside {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+    place-items: center;
+    column-gap: 2rem;
+  }
+  .beside .words {
+    display: grid;
+    gap: clamp(0.2rem, 1.5vh, 0.8rem);
+    width: 100%;
+  }
+  .prompt.beside h1 {
+    font-size: clamp(1.4rem, min(18cqh, 70cqw / var(--letters, 1)), 7rem);
+  }
+  .beside .feedback {
+    font-size: clamp(0.95rem, min(2.4cqw, 5cqh), 1.7rem);
+  }
+  .prompt.beside .neck {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 100%;
+    max-width: 70rem;
+  }
+}
+.string-name,
+.status {
+  font-size: clamp(1rem, min(6cqw, 8cqh), 3.4rem);
+  line-height: 1.2;
   color: var(--accent);
 }
 .prompt h1 {
-  font-size: clamp(3rem, 13vw, 9rem);
+  font-size: clamp(1.4rem, min(13cqw, 20cqh, 150cqw / var(--letters, 1)), 9rem);
   line-height: 1.05;
 }
 .prompt h1.small {
-  font-size: clamp(1.8rem, 6vw, 3.4rem);
+  font-size: clamp(1.1rem, min(6cqw, 8cqh), 3rem);
 }
+/* Always the same room, so the rest does not move when the text changes. */
 .feedback {
-  font-size: clamp(1.2rem, 4vw, 2.2rem);
-  min-height: 2.6em;
+  display: grid;
+  place-items: center;
+  font-size: clamp(0.95rem, min(4cqw, 5.5cqh), 2rem);
+  line-height: 1.25;
+  min-height: 2.5em;
+}
+.move {
+  font-size: clamp(1rem, min(5cqw, 6cqh), 2.2rem);
+  font-weight: 700;
+}
+.stage footer .error {
+  min-height: 1.4em;
+}
+
+/* It is the turn of the player. */
+.go {
+  box-shadow: inset 0 0 0 0.4rem var(--right);
+}
+.go .status {
+  color: var(--right);
+  font-weight: 700;
+}
+.trial.go {
+  animation: go 0.7s ease-out;
+}
+@keyframes go {
+  from {
+    background: #5fd68b80;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trial.go {
+    animation: none;
+  }
 }
 .right h1,
 .right .feedback {
@@ -154,8 +227,19 @@ pre {
   color: var(--wrong);
 }
 
-.neck {
-  width: min(100%, 56rem);
+.prompt .neck {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: min(100%, 70rem);
+}
+.neck.hidden {
+  visibility: hidden;
+}
+.neck .board {
+  fill: #2c2420;
+}
+.neck .inlay {
+  fill: #d8d3c8;
 }
 .neck line {
   stroke: #7d8590;
@@ -184,7 +268,7 @@ pre {
 }
 .neck .number {
   fill: var(--muted);
-  font-size: 16px;
+  font-size: 15px;
   text-anchor: middle;
 }
 
@@ -217,32 +301,6 @@ pre {
   background: var(--text);
 }
 
-/* A phone lying on its side: everything has to fit without scrolling. */
-@media (max-height: 34rem) {
-  .stage {
-    padding: 0.5rem 1rem;
-  }
-  .prompt {
-    gap: 0.2rem;
-  }
-  .string-name {
-    font-size: 9vh;
-  }
-  .prompt h1 {
-    font-size: 17vh;
-  }
-  .prompt h1.small {
-    font-size: 12vh;
-  }
-  .feedback {
-    font-size: 6.5vh;
-    min-height: 1.4em;
-  }
-  .neck {
-    max-height: 36vh;
-  }
-}
-
 .toggles {
   display: flex;
   flex-wrap: wrap;
@@ -251,6 +309,9 @@ pre {
   padding: 0;
   border: 0;
   color: var(--muted);
+}
+header .toggles {
+  align-items: center;
 }
 .toggles legend {
   padding: 0;
@@ -377,7 +438,9 @@ input[type="text"] {
 .series li {
   display: grid;
   min-width: var(--cell, 3.4rem);
-  padding: 0.4rem var(--side, 0.5rem);
+  padding: clamp(0.05rem, 1cqh, 0.4rem) var(--side, 0.5rem);
+  font-size: clamp(0.75rem, 5cqh, 1.1rem);
+  line-height: 1.2;
   border-radius: 0.5rem;
   background: var(--surface);
   border: 2px solid transparent;
@@ -406,6 +469,7 @@ input[type="text"] {
   border-color: var(--wrong);
 }
 .bpm {
+  white-space: nowrap;
   align-self: center;
   color: var(--text);
   font-weight: 700;
@@ -547,9 +611,11 @@ dialog::backdrop {
 }
 
 @media (max-width: 30rem) {
-  .stage header,
+  .stage header {
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
   .stage header .toggles {
-    flex-wrap: nowrap;
     gap: 0.35rem;
   }
   .stage header button {
@@ -558,20 +624,24 @@ dialog::backdrop {
   }
 }
 
-.camera-trial {
-  gap: 0.6rem;
-  justify-items: center;
-}
 .view {
   position: relative;
   /* As big as it fits: the marks need precision. */
-  width: min(100%, (100dvh - 18rem) * 1.78);
+  --height: max(6rem, 100cqh - 16rem);
+  width: min(100cqw, var(--height) * var(--ratio, 1.78));
+  aspect-ratio: var(--ratio, 1.78);
 }
 .camera-trial h1.small {
-  font-size: clamp(1.2rem, 3.4vmin, 2.2rem);
+  font-size: clamp(1.1rem, 5cqmin, 2.2rem);
+}
+.view.photo {
+  --height: max(6rem, 100cqh - 11rem);
 }
 .view.little {
-  width: min(60%, 18rem);
+  --height: 22cqh;
+}
+.camera-trial h1.asked {
+  font-size: clamp(1.4rem, min(8cqw, 12cqh), 6rem);
 }
 .view .camera,
 .view svg {

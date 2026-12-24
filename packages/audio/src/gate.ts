@@ -60,18 +60,34 @@ const ENOUGH_NOTES = 4;
 /** Smaller changes are the touch of the player, not another volume. */
 const CHANGED = 1.4;
 
+/**
+ * After a few very loud notes, like tapping, a pluck of this share of the usual
+ * one before still has to be heard: from it comes the way back.
+ */
+const STILL_HEARD = 0.5;
+/** This many loud notes in a row are another volume, not a technique. */
+const LOUDER_NOTES = 24;
+
 /** Follows how loud the player sounds. Returns the new loudness when it changes. */
 export function followLoudness(noise: Noise, start: Loudness): (level: number) => Loudness | null {
   let current = start;
   let latest: number[] = [];
+  let loud = 0;
   return (level) => {
+    loud++;
     latest = [...latest, level].slice(-LATEST_NOTES);
     if (realPlucks(latest).length < ENOUGH_NOTES) return null;
     const now = measurePlaying(noise, latest);
     const change = now.playing / current.playing;
-    if (change < CHANGED && change > 1 / CHANGED) return null;
-    current = now;
-    return now;
+    if (change < CHANGED && change > 1 / CHANGED) {
+      if (loud < LOUDER_NOTES || current.gate >= now.gate) return null;
+      current = now;
+      return now;
+    }
+    loud = 0;
+    const gate = Math.min(now.gate, Math.max(noise.gate, STILL_HEARD * current.playing));
+    current = { ...now, gate, still: Math.max(gate / 2, 2 * noise.noise) };
+    return current;
   };
 }
 

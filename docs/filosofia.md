@@ -16,7 +16,8 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 6. **Modo libre.** Cualquier ejercicio, sin parar y sin candados.
 7. **Se adapta a lo que puede oír o ver.** Sin cámara, o con un micrófono malo, se practica igual. Lo que la app no puede comprobar no hace avanzar el progreso.
 8. **Enseña lo que dice enseñar.** Un ejercicio entra si sirve para aprender algo concreto y se puede saber si se aprendió.
-9. **Sin tocar la pantalla mientras se toca.**
+9. **Sin tocar la pantalla mientras se toca.** Todo entra en la pantalla: nunca hay que desplazarla.
+10. **Siempre se sabe qué está pasando.** Cuándo mirar, cuándo tocar y si lo que sonó estaba mal.
 
 ## Decisiones de producto
 
@@ -34,6 +35,13 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - Se tiene que poder cargar una tablatura, practicarla entera o por secciones, y saber si se tocó bien.
 - La app de escritorio se actualiza con un botón.
 - Cada concepto se explica la primera vez que aparece, y también a pedido con un botón de ayuda.
+- Mientras se toca, nada aparece empujando a lo demás. Cada cosa tiene su lugar reservado y se aprovecha toda la pantalla.
+- Todo se puede pausar en cualquier momento.
+- Antes de cada prueba, la app muestra y hace sonar un ejemplo de lo que hay que tocar.
+- El momento de empezar a tocar se anuncia con una cuenta y un cambio visible.
+- Una nota equivocada se muestra en el momento, con la que iba.
+- Cada parte de una prueba se puede repetir sin hacer las otras.
+- El mástil se dibuja con sus puntos, como en el bajo. Los números de traste acompañan.
 - Los textos de la app dicen solo lo que hace falta para usarla.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
 

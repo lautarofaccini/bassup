@@ -64,6 +64,8 @@ export interface AudioInput {
   now(): number;
   /** Quieter sounds are ignored from now on. */
   setGate(gate: number): void;
+  /** While it is off, the recording skips the sound. The clock goes on. */
+  record(on: boolean): void;
   onNote(listener: (note: HeardNote) => void): () => void;
   onLevel(listener: (level: number) => void): () => void;
   /** As often as the level. */
@@ -151,6 +153,7 @@ async function connect(
     hardware: `${settings.deviceId}/${track?.label}`,
     now: () => context.currentTime,
     setGate: (gate) => node.port.postMessage({ gate, minClarity: MIN_CLARITY, stable: STABLE }),
+    record: (on) => node.port.postMessage({ record: on }),
     onNote: notes.add,
     onLevel: levels.add,
     onReading: readings.add,

@@ -1,10 +1,13 @@
 import { encodeWav, type HeardNote } from "@bassup/audio";
 import { exerciseLibrary, type Trial, type TrialStep, trialLibrary } from "@bassup/content";
-import { hzToMidi, type TempoResult } from "@bassup/core";
+import { hzToMidi, pitchClassOf, type TempoResult } from "@bassup/core";
 import { createSignal, For, lazy, Match, onCleanup, Show, Switch } from "solid-js";
-import { speak } from "./cues.ts";
+import { createCues, speak } from "./cues.ts";
+import { Example, ExamplePlaces, rangeOf } from "./Example.tsx";
+import { onSpace } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
+import { noteName } from "./names.ts";
 import { isPlayable } from "./plan.ts";
 import { BUILD, platform } from "./platform.ts";
 import { settings, t, tuning } from "./settings.ts";
@@ -16,9 +19,21 @@ const CameraTrial = lazy(async () => ({
 }));
 
 /** Longest recording, in seconds. A trial has to fit. */
-export const TRIAL_SECONDS = 420;
-/** Time to read what to do. */
-const INTRO = 6000;
+export const TRIAL_SECONDS = 600;
+/** Letters that are read in a second. */
+const READING = 15;
+const SHORTEST_READING = 2500;
+/** Explanation, example and count of a part, in seconds. */
+const INTRO = 13;
+/** Beats and seconds before a part starts. */
+const COUNT = 3;
+const COUNT_BEAT = 0.8;
+/** Without a sound for this long, the player is not there or is not heard. */
+const NOBODY_MS = 15_000;
+/** Once the notes were heard, this long in silence ends the part. */
+const CALM_MS = 3000;
+/** Plucks from before a pause do not end it, in seconds. */
+const PAUSE_DEAF = 0.5;
 /** Count and result around a series, in seconds. */
 const AROUND_SERIES = 14;
 /** To place the camera and mark the neck, and for each note, in seconds. */
@@ -60,7 +75,7 @@ function secondsOf(step: TrialStep) {
 }
 
 const minutesOf = ({ steps }: Trial) =>
-  Math.ceil(steps.reduce((sum, step) => sum + INTRO / 1000 + secondsOf(step), 0) / 60);
+  Math.ceil(steps.reduce((sum, step) => sum + INTRO + secondsOf(step), 0) / 60);
 
 /** What the app needs to measure now. */
 export function Trials(props: {
@@ -86,6 +101,23 @@ export function Trials(props: {
               {t().minutes(minutesOf(trial))}
               {isDone(trial) ? ` · ${t().done}` : ""}
             </small>
+            <Show when={trial.steps.filter(canPlay).length > 1}>
+              <details>
+                <summary>{t().choosePart}</summary>
+                <div class="toggles">
+                  <For each={trial.steps.filter(canPlay)}>
+                    {(step) => (
+                      <button
+                        type="button"
+                        onClick={() => props.onStart({ ...trial, steps: [step] })}
+                      >
+                        {step.name[settings.language]}
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </details>
+            </Show>
           </div>
         )}
       </For>
@@ -109,6 +141,8 @@ export interface TrialReport {
   readonly video: Blob | null;
 }
 
+type RunPhase = "read" | "example" | "still" | "count" | "on" | "paused";
+
 /** One step after another, without touching the screen. */
 export function TrialRun(props: {
   trial: Trial;
@@ -118,74 +152,187 @@ export function TrialRun(props: {
   const { trial, listening } = props;
   const { input, noise, loudness } = listening;
   const steps = trial.steps.filter(canPlay);
-  const results: Record<string, unknown>[] = [];
+  const asked = trialLibrary.find(({ id }) => id === trial.id)?.steps.filter(canPlay) ?? steps;
+  /** By step: the latest time that it was played. */
+  const results = new Map<string, Record<string, unknown>>();
   const [index, setIndex] = createSignal(0);
-  const [phase, setPhase] = createSignal<"intro" | "on">("intro");
-  const [left, setLeft] = createSignal(0);
+  const [phase, setPhase] = createSignal<RunPhase>("read");
+  const [left, setLeft] = createSignal<number | null>(null);
+  const [heard, setHeard] = createSignal(0);
+  const [wrong, setWrong] = createSignal<string | null>(null);
+  /** It stopped by itself because nothing sounded. */
+  const [missed, setMissed] = createSignal(false);
   const step = () => steps[index()] as TrialStep;
+  const cues = createCues();
   let cancel = () => {};
   let video: Blob | null = null;
   /** Ended in the middle of a step. */
   let stopped = false;
   let finished = false;
-  onCleanup(() => cancel());
-
-  function intro(at: number) {
+  /** Moment and length of each pause: the recording leaves them out. */
+  const pauses: number[][] = [];
+  let pausedAt: number | null = null;
+  onCleanup(() => {
     cancel();
+    cues.close();
+  });
+
+  /** Nobody is recorded during a pause. */
+  function hold(on: boolean) {
+    if (on === (pausedAt !== null)) return;
+    input.record(!on);
+    if (pausedAt !== null) {
+      pauses.push([round(pausedAt, 2), round(input.now() - pausedAt, 2)]);
+    }
+    pausedAt = on ? input.now() : null;
+  }
+
+  function goTo(at: number) {
+    cancel();
+    cancel = () => {};
+    cues.silence();
+    hold(false);
+    runs.length = 0;
     if (at >= steps.length) return void finish();
     setIndex(at);
-    setPhase("intro");
-    let stopVoice = () => {};
-    if (settings.voice) {
-      stopVoice = speak(step().say[settings.language], settings.language, () => {});
-    }
-    let stopWaiting = () => {};
-    const timer = setTimeout(() => {
-      stopWaiting = whenStill(listening, begin);
-    }, INTRO);
+    setHeard(0);
+    setWrong(null);
+    setLeft(null);
+    setMissed(false);
+    setPhase("read");
+    let voiced = !settings.voice;
+    let read = false;
+    const next = () => {
+      if (voiced && read) showExample();
+    };
+    const text = step().say[settings.language];
+    const stopVoice = settings.voice
+      ? speak(text, settings.language, () => {
+          voiced = true;
+          next();
+        })
+      : () => {};
+    const timer = setTimeout(
+      () => {
+        read = true;
+        next();
+      },
+      Math.max(SHORTEST_READING, (1000 * text.length) / READING),
+    );
     cancel = () => {
       clearTimeout(timer);
       stopVoice();
-      stopWaiting();
     };
   }
 
-  /** What was measured in a step. The recording shares its clock. */
+  function showExample() {
+    cancel = () => {};
+    // A series plays its own.
+    if (step().kind === "play") setPhase("example");
+    else begin();
+  }
+
+  /** The strings have to be still, and then it counts. */
+  function getReady() {
+    setPhase("still");
+    cancel = whenStill(listening, () => {
+      setPhase("count");
+      setLeft(COUNT);
+      for (let beat = 0; beat < COUNT; beat++) cues.click(0.05 + beat * COUNT_BEAT, "count");
+      cues.click(0.05 + COUNT * COUNT_BEAT, "accent");
+      const timer = setInterval(() => {
+        const rest = (left() ?? 0) - 1;
+        setLeft(rest);
+        if (rest > 0) return;
+        cancel();
+        begin();
+      }, 1000 * COUNT_BEAT);
+      cancel = () => clearInterval(timer);
+    });
+  }
+
+  /** What was measured in a step. The recording shares its clock, without the pauses. */
   function keep(more: Record<string, unknown>) {
-    results.push({ step: step().id, gate: round(loudness().gate, 4), ...more });
+    const { id } = step();
+    results.set(id, { step: id, gate: round(loudness().gate, 4), ...more });
   }
 
   function begin() {
     const now = step();
     setPhase("on");
+    setLeft(null);
     if (now.kind !== "play") {
       cancel = () => {};
       return;
     }
+    const range = rangeOf(now.example);
     const from = input.now();
+    const waiting = performance.now();
+    /** The time counts from the first sound: nobody has to hurry. */
+    let started = 0;
+    let lastSound = 0;
     const notes: number[][] = [];
     const stopNotes = input.onNote((note: HeardNote) => {
+      const pitch = hzToMidi(note.hz, tuning().a4Hz);
       notes.push([
         round(note.attack - from, 2),
-        round(hzToMidi(note.hz, tuning().a4Hz), 2),
+        round(pitch, 2),
         round(note.level, 3),
         round(note.clarity, 2),
       ]);
+      setHeard(notes.length);
+      const midi = Math.round(pitch);
+      const isRight =
+        !range ||
+        (midi >= range[0] && midi <= range[1]) ||
+        pitchClassOf(midi) === pitchClassOf(range[0]);
+      setWrong(isRight ? null : t().playedInstead(noteName(midi), noteName(range[0])));
     });
-    setLeft(now.seconds);
+    const stopLevels = input.onLevel((level) => {
+      if (level < loudness().gate) return;
+      lastSound = performance.now();
+      started ||= lastSound;
+    });
     const timer = setInterval(() => {
-      const rest = now.seconds - (input.now() - from);
+      const at = performance.now();
+      if (!started) {
+        if (at - waiting < NOBODY_MS) return;
+        pause();
+        setMissed(true);
+        return;
+      }
+      const rest = now.seconds - (at - started) / 1000;
       setLeft(Math.max(0, Math.ceil(rest)));
-      if (rest > 0) return;
-      cancel();
+      const isOver = notes.length >= now.expected && at - lastSound > CALM_MS;
+      if (rest > 0 && !isOver) return;
       keep({ from: round(from, 2), expected: now.expected, heard: notes.length, notes });
-      intro(index() + 1);
+      goTo(index() + 1);
     }, 200);
     cancel = () => {
       clearInterval(timer);
       stopNotes();
+      stopLevels();
     };
   }
+
+  function pause() {
+    cancel();
+    cues.silence();
+    hold(true);
+    setWrong(null);
+    setLeft(null);
+    setPhase("paused");
+    const from = input.now() + PAUSE_DEAF;
+    cancel = input.onNote(({ attack }) => {
+      if (attack > from) goTo(index());
+    });
+  }
+  /** Series and camera have a pause of their own. */
+  const isOwn = () => phase() === "on" && step().kind !== "play";
+  const toggle = () => (phase() === "paused" ? goTo(index()) : pause());
+  onSpace(() => {
+    if (!isOwn()) toggle();
+  });
 
   const runs: Record<string, unknown>[] = [];
   function onRun(run: TempoResult, bpm: number) {
@@ -203,14 +350,17 @@ export function TrialRun(props: {
   }
   function endSeries() {
     keep({ runs: runs.splice(0) });
-    intro(index() + 1);
+    goTo(index() + 1);
   }
 
   async function finish() {
     if (finished) return;
     finished = true;
     cancel();
-    if (runs.length > 0) keep({ runs: runs.splice(0) });
+    if (runs.length > 0) {
+      stopped = true;
+      keep({ runs: runs.splice(0) });
+    }
     const report = input.report();
     const recording = await input.recording();
     props.onFinish({
@@ -220,14 +370,15 @@ export function TrialRun(props: {
         version: trial.version,
         platform: platform(),
         build: BUILD,
-        complete: results.length === steps.length && !stopped,
+        complete: asked.every(({ id }) => results.has(id)) && !stopped,
         tuning: settings.tuningId,
         strings: tuning().strings.length,
         noise: round(noise.noise, 5),
         playing: round(loudness().playing, 3),
         ...report,
         userAgent: navigator.userAgent,
-        steps: results,
+        ...(pauses.length > 0 && { pauses }),
+        steps: [...results.values()],
       },
       video,
       wav: recording
@@ -244,22 +395,87 @@ export function TrialRun(props: {
     const now = step();
     return phase() === "on" && now.kind === "series" ? now : undefined;
   };
-  intro(0);
+  const example = () => {
+    const now = step();
+    return now.kind === "play" ? now.example : undefined;
+  };
+  const status = () => {
+    if (phase() === "count") return String(left() ?? "");
+    const texts = {
+      read: t().read,
+      example: t().example,
+      still: t().getReady,
+      on: t().now,
+      paused: t().paused,
+    };
+    return texts[phase() as keyof typeof texts];
+  };
+  const feedback = () => {
+    if (phase() === "paused") return missed() ? t().notHeardPart : t().pausedHint;
+    if (phase() === "still") return t().mute;
+    if (phase() !== "on") return "\u00a0";
+    const seconds = left();
+    return (
+      wrong() ??
+      (seconds === null ? "\u00a0" : `${t().heardNotes(heard())} · ${t().seconds(seconds)}`)
+    );
+  };
+  const partButtons = () => (
+    <>
+      <button type="button" onClick={() => goTo(index())}>
+        {t().repeatPart}
+      </button>
+      <Show when={steps.length > 1}>
+        <button type="button" onClick={() => goTo(index() + 1)}>
+          {t().skipPart}
+        </button>
+      </Show>
+    </>
+  );
+  goTo(0);
 
   return (
     <Switch
       fallback={
-        <main class="stage">
+        <main
+          class="stage trial"
+          classList={{
+            go: phase() === "on",
+            resting: phase() === "paused",
+            mistake: wrong() !== null,
+          }}
+        >
           <header>
             <span>{t().step(index() + 1, steps.length)}</span>
-            <button type="button" onClick={finish}>
-              {t().stop}
-            </button>
+            <div class="toggles">
+              <button type="button" onClick={toggle}>
+                {phase() === "paused" ? t().resume : t().pause}
+              </button>
+              {partButtons()}
+              <button type="button" onClick={finish}>
+                {t().stop}
+              </button>
+            </div>
           </header>
           <section class="prompt" aria-live="polite">
-            <p class="string-name">{phase() === "intro" ? t().getReady : t().now}</p>
+            <p class="status">{status()}</p>
             <h1 class="small">{step().say[settings.language]}</h1>
-            <p class="feedback">{phase() === "on" ? t().seconds(left()) : "\u00a0"}</p>
+            <p class="feedback">{feedback()}</p>
+            <Show when={example()}>
+              {(notes) => (
+                <Show
+                  when={phase() === "example"}
+                  fallback={
+                    <>
+                      <p class="move">{"\u00a0"}</p>
+                      <ExamplePlaces notes={notes()} />
+                    </>
+                  }
+                >
+                  <Example notes={notes()} onDone={getReady} />
+                </Show>
+              )}
+            </Show>
           </section>
           <footer>
             <Level input={input} gate={loudness().gate} />
@@ -272,10 +488,11 @@ export function TrialRun(props: {
           <CameraTrial
             step={now}
             listening={listening}
+            onPause={hold}
             onFinish={(data, film) => {
               video = film;
               keep(data);
-              intro(index() + 1);
+              goTo(index() + 1);
             }}
             onStop={(data, film) => {
               video = film;
@@ -297,7 +514,13 @@ export function TrialRun(props: {
                 limit={{ ms: Number.POSITIVE_INFINITY, answers: now.runs }}
                 onLimit={endSeries}
                 onFinish={finish}
-                trial={{ say: now.say[settings.language], onRun }}
+                trial={{
+                  say: now.say[settings.language],
+                  rings: now.rings,
+                  onRun,
+                  onPause: hold,
+                  buttons: partButtons,
+                }}
               />
             )}
           </Show>
@@ -337,7 +560,7 @@ export function TrialSummary(props: { report: TrialReport; onBack: () => void })
           class="primary"
           onClick={async () => {
             await navigator.clipboard.writeText(text());
-            markDone(trial);
+            if (data.complete) markDone(trial);
             setCopied(true);
           }}
         >

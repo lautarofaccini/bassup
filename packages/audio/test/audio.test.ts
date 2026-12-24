@@ -72,8 +72,10 @@ test("the gate follows the volume, not a few soft notes or finger noise", () => 
   expect(play([0.6, 0.5, 0.7, 0.3, 0.02, 0.6, 0.55, 0.3])).toEqual([]);
   const lower = play(Array.from({ length: 8 }, () => 0.15));
   expect(lower.at(-1)?.gate).toBeCloseTo(0.03);
+  // A plucked string is still heard after a few taps.
   const louder = play(Array.from({ length: 8 }, () => 0.9));
-  expect(louder.at(-1)?.gate).toBeCloseTo(0.18);
+  expect(louder.at(-1)?.gate).toBeLessThan(0.1);
+  expect(play(Array.from({ length: 24 }, () => 0.9)).at(-1)?.gate).toBeCloseTo(0.18);
 });
 
 test("notices a player who is not heard", () => {

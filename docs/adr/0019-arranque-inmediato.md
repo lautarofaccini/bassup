@@ -26,6 +26,10 @@ Desde tocar el ejercicio hasta la primera pregunta, en Chromium con sonido sint�
 
 La primera vez incluye las tres notas de la grabación. La práctica del día suma 3 segundos para leer qué ejercicio viene.
 
+## Medición con un bajo real
+
+Después de un tapping fuerte, el mínimo subió a 0,134 y la app no oyó el acorde que siguió. Desde entonces una subida queda limitada, para seguir oyendo las notas de antes, hasta que muchas notas seguidas confirman que el volumen cambió.
+
 ## Límites conocidos
 
 - Si el volumen baja más de cinco veces después de la primera nota, la app deja de oír el bajo y termina en pausa. Al empezar otra vez, vuelve a calibrar.

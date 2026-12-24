@@ -34,6 +34,24 @@ const willSound = (seconds: number) => {
   soundsUntil = Math.max(soundsUntil, performance.now() + 1000 * seconds);
 };
 
+/** A bass string, for the examples. Its harmonics are heard on small speakers. */
+const STRING = [0, 0.7, 1, 0.8, 0.5, 0.35, 0.2, 0.12, 0.06];
+const STRING_VOLUME = 0.35;
+/** Without the right hand, a note starts softer. */
+const LEGATO_VOLUME = 0.2;
+const BEND = 1;
+
+/** A note of an example. */
+export interface Sounding {
+  /** Seconds from the start. */
+  readonly at: number;
+  readonly length: number;
+  readonly midi: number;
+  readonly to?: number | undefined;
+  readonly bends?: boolean;
+  readonly legato?: boolean;
+}
+
 export type Cue = keyof typeof CUES;
 
 export function createCues() {
@@ -83,6 +101,42 @@ export function createCues() {
         clearTimeout(timer);
         silence();
       };
+    },
+    /** Plays an example in so many seconds, like a bass would. */
+    strum(notes: readonly Sounding[], a4Hz: number, wait: number) {
+      const wave = new PeriodicWave(context, {
+        real: new Float32Array(STRING.length),
+        imag: new Float32Array(STRING),
+      });
+      let end = 0;
+      for (const { at, length, midi, to, bends, legato } of notes) {
+        const start = context.currentTime + wait + at;
+        const hz = (note: number) => midiToHz(note, a4Hz);
+        const source = new OscillatorNode(context, { frequency: hz(midi), periodicWave: wave });
+        if (to !== undefined) {
+          source.frequency.setValueAtTime(hz(midi), start + 0.35 * length);
+          source.frequency.exponentialRampToValueAtTime(hz(to), start + 0.5 * length);
+        }
+        if (bends) {
+          source.frequency.setValueAtTime(hz(midi), start + 0.2 * length);
+          source.frequency.exponentialRampToValueAtTime(hz(midi + BEND), start + 0.45 * length);
+          source.frequency.setValueAtTime(hz(midi + BEND), start + 0.6 * length);
+          source.frequency.exponentialRampToValueAtTime(hz(midi), start + 0.85 * length);
+        }
+        const gain = new GainNode(context, { gain: 0 });
+        const volume = legato ? LEGATO_VOLUME : STRING_VOLUME;
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(volume, start + 0.006);
+        gain.gain.setTargetAtTime(volume / 5, start + 0.006, 0.9);
+        gain.gain.setTargetAtTime(0, start + length, 0.02);
+        source.connect(gain).connect(context.destination);
+        source.onended = () => sounding.delete(source);
+        sounding.add(source);
+        source.start(start);
+        source.stop(start + length + 0.15);
+        end = Math.max(end, at + length);
+      }
+      willSound(wait + end + TAIL);
     },
     /** Returns for how many seconds to ignore the microphone. */
     play(cue: Cue): number {

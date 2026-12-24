@@ -12,12 +12,18 @@ class BassupProcessor extends AudioWorkletProcessor {
     this.input = new Float32Array(exports.memory.buffer, exports.bassup_input(this.stream), BLOCK);
     this.recording = recording ? new Float32Array(recording.samples) : null;
     this.recorded = recording ? new Int32Array(recording.length) : null;
+    this.isRecording = true;
+    this.at = 0;
     this.blocks = 0;
     this.level = 0;
     this.previousLevel = 0;
     this.nextFrame = currentFrame;
     this.gaps = 0;
     this.port.onmessage = ({ data }) => {
+      if ("record" in data) {
+        this.isRecording = data.record;
+        return;
+      }
       exports.bassup_configure(this.stream, data.gate, data.minClarity, data.stable);
     };
   }
@@ -27,12 +33,10 @@ class BassupProcessor extends AudioWorkletProcessor {
     this.nextFrame = currentFrame + BLOCK;
     if (input[0]) this.input.set(input[0]);
     else this.input.fill(0);
-    if (this.recording) {
-      const at = this.blocks * BLOCK;
-      if (at + BLOCK <= this.recording.length) {
-        this.recording.set(this.input, at);
-        Atomics.store(this.recorded, 0, at + BLOCK);
-      }
+    if (this.recording && this.isRecording && this.at + BLOCK <= this.recording.length) {
+      this.recording.set(this.input, this.at);
+      this.at += BLOCK;
+      Atomics.store(this.recorded, 0, this.at);
     }
     this.blocks++;
     const found = this.dsp.bassup_push(this.stream);

@@ -18,3 +18,14 @@ test("works without internet after the first visit", async ({ page, context }) =
   await expect(page.getByText(/^(No practice this week|Todavía no practicaste)/)).toBeVisible();
   expect(await page.evaluate(() => window.crossOriginIsolated)).toBe(true);
 });
+
+test("the installer is downloaded also after the first visit", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  // The saved app must not answer in place of the server. Only the published site has the file.
+  const asked = page.waitForResponse(/\/desktop\/Bassup-setup\.exe$/);
+  await page.goto("/desktop/Bassup-setup.exe").catch(() => null);
+  expect((await asked).fromServiceWorker()).toBe(false);
+});

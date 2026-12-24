@@ -9,18 +9,23 @@ import {
   hzToMidi,
   judgeTempo,
   nextTempo,
+  pitchClassName,
+  pitchClassOf,
   SLOWEST_BPM,
+  type Step,
   seriesOf,
   type TempoResult,
   tempoAfter,
 } from "@bassup/core";
-import { createSignal, onCleanup, Show } from "solid-js";
+import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import { createCues } from "./cues.ts";
+import { Heading } from "./Heading.tsx";
 import { HelpButton } from "./Help.tsx";
+import { onSpace } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
-import { stepTitle } from "./names.ts";
+import { noteName, stepTitle } from "./names.ts";
 import { type Past, startSession } from "./progress.ts";
 import { createClock, type Limit, type Result } from "./questions.ts";
 import { Series, seriesHeading, seriesHint } from "./Series.tsx";
@@ -40,7 +45,10 @@ const TRIES = 3;
 /** Faster or slower than this from start to end is worth telling, in ms. */
 const DRIFT = 40;
 
-type Phase = "ready" | "count" | "run" | "result" | "paused";
+/** Of each note of the example, when they do not ring on. */
+const EXAMPLE_LENGTH = 0.6;
+
+type Phase = "example" | "ready" | "count" | "run" | "result" | "paused";
 
 export interface TempoSummaryData {
   readonly bpm: number;
@@ -56,7 +64,14 @@ export function Tempo(props: {
   limit?: Limit | undefined;
   onLimit?: (result: Result) => void;
   /** Repeats the same series to measure it, and saves nothing as progress. */
-  trial?: { readonly say: string; readonly onRun: (run: TempoResult, bpm: number) => void };
+  trial?: {
+    readonly say: string;
+    /** The notes of the example ring until the next one. */
+    readonly rings: boolean;
+    readonly onRun: (run: TempoResult, bpm: number) => void;
+    readonly onPause: (on: boolean) => void;
+    readonly buttons: () => JSX.Element;
+  };
   onFinish: (summary: TempoSummaryData, result: Result) => void;
 }) {
   const { exercise, listening, past } = props;
@@ -82,6 +97,9 @@ export function Tempo(props: {
   const [current, setCurrent] = createSignal(0);
   const [result, setResult] = createSignal<TempoResult | null>(null);
   const [totals, setTotals] = createSignal({ runs: 0, clean: 0 });
+  /** A note that is not of the series, and the one that goes there. */
+  const [wrong, setWrong] = createSignal<string | null>(null);
+  let isShown = !props.trial;
   let played: { attack: number; midi: number }[] = [];
   let tries = 0;
   let silent = 0;
@@ -103,7 +121,47 @@ export function Tempo(props: {
     clock.tick();
     setPhase("ready");
     setResult(null);
+    setWrong(null);
+    if (!isShown) return showExample();
     stopWaiting = whenStill(listening, count);
+  }
+
+  /** Plays the series once, to know how it goes. */
+  function showExample() {
+    const spacing = 60 / level().bpm / notesPerBeat;
+    const steps = series();
+    const slots = steps.map(({ slot }, i) => slot ?? i);
+    const places = grid().length;
+    setPhase("example");
+    setCurrent(-1);
+    cues.strum(
+      steps.flatMap((step, i) => {
+        const midi = pitchOf(step);
+        const at = slots[i] ?? i;
+        const until = props.trial?.rings ? (slots[i + 1] ?? places) - at : EXAMPLE_LENGTH;
+        return midi === null ? [] : [{ at: at * spacing, length: until * spacing, midi }];
+      }),
+      tuned.a4Hz,
+      LEAD,
+    );
+    for (let i = 0; i < places; i += notesPerBeat) cues.click(LEAD + i * spacing, "count");
+    const start = cues.now() + LEAD;
+    const follow = () => {
+      const at = (cues.now() - start) / spacing;
+      setCurrent(Math.min(places - 1, Math.floor(at)));
+      if (at < places) {
+        frame = requestAnimationFrame(follow);
+        return;
+      }
+      isShown = true;
+      prepare();
+    };
+    follow();
+  }
+
+  function pitchOf({ at: [place], midi }: Step): number | null {
+    const open = place && tuned.strings[place.string];
+    return midi ?? (open ? open.midi + place.fret : null);
   }
 
   function count() {
@@ -190,9 +248,30 @@ export function Tempo(props: {
 
   function pause() {
     halt();
+    setWrong(null);
+    setResult(null);
     setPhase("paused");
+    props.trial?.onPause(true);
     // More plucks of the same order do not resume.
     deafUntil = input.now() + 0.5;
+  }
+
+  function resume() {
+    props.trial?.onPause(false);
+    prepare();
+  }
+  const toggle = () => (phase() === "paused" ? resume() : pause());
+  onSpace(toggle);
+
+  /** Tells a note that is not one of those around this moment. */
+  function check(midi: number) {
+    const at = now();
+    const near = series().slice(Math.max(0, at - 1), at + 2);
+    if (near.some(({ pitchClass }) => pitchClass === pitchClassOf(midi))) return;
+    const asked = series()[at];
+    if (!asked) return;
+    const name = pitchClassName(asked.pitchClass, settings.notation);
+    setWrong(t().playedInstead(noteName(midi), name));
   }
 
   function change(by: number) {
@@ -209,9 +288,10 @@ export function Tempo(props: {
       const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
       played.push({ attack: note.attack, midi });
       if (note.attack < deafUntil) return;
-      if (phase() === "paused") return prepare();
+      if (phase() === "paused") return resume();
+      if (phase() === "example") return;
       // During a series, quick repeated notes may be the exercise.
-      if (phase() === "run") return;
+      if (phase() === "run") return check(midi);
       const gesture = gestures?.(midi, note.attack);
       if (gesture === "pause") pause();
       if (gesture === "skip") skip();
@@ -220,9 +300,10 @@ export function Tempo(props: {
   onCleanup(halt);
   prepare();
 
+  const isMoving = () => phase() === "run" || phase() === "example";
   /** The note that is on, or the one before a rest. */
   const now = () => {
-    if (phase() !== "run") return 0;
+    if (!isMoving()) return 0;
     return (
       grid()
         .slice(0, current() + 1)
@@ -235,6 +316,7 @@ export function Tempo(props: {
   };
   const heading = () => {
     if (phase() === "paused") return t().paused;
+    if (phase() === "example") return t().example;
     if (phase() === "count" && current() >= 0) return String(current() + 1);
     const run = result();
     if (run) return run.clean ? t().clean : t().notesRight(run.right, run.notes.length);
@@ -243,8 +325,10 @@ export function Tempo(props: {
   const feedback = () => {
     if (phase() === "paused") return t().pausedHint;
     const run = result();
-    if (!run) return props.trial?.say ?? seriesHint(series());
+    const mistake = wrong();
+    if (!run) return mistake ?? props.trial?.say ?? seriesHint(series());
     const parts = [];
+    if (mistake && run.right < run.notes.length) parts.push(mistake);
     if (run.right > 1) parts.push(t().spread(run.spreadMs));
     if (run.right > 2 && run.driftMs > DRIFT) parts.push(t().drags);
     if (run.right > 2 && run.driftMs < -DRIFT) parts.push(t().rushes);
@@ -253,7 +337,15 @@ export function Tempo(props: {
   };
 
   return (
-    <main class="stage" classList={{ right: result()?.clean, mistake: result()?.clean === false }}>
+    <main
+      class="stage"
+      classList={{
+        go: phase() === "run",
+        resting: phase() === "paused",
+        right: result()?.clean,
+        mistake: result()?.clean === false || wrong() !== null,
+      }}
+    >
       <header>
         <div class="toggles">
           <button type="button" aria-label={t().slower} onClick={() => change(-5)}>
@@ -263,10 +355,16 @@ export function Tempo(props: {
           <button type="button" aria-label={t().faster} onClick={() => change(5)}>
             +
           </button>
-          <span>{t().streak(Math.max(0, level().streak), CLEAN_RUNS)}</span>
+          <Show when={!props.trial}>
+            <span>{t().streak(Math.max(0, level().streak), CLEAN_RUNS)}</span>
+          </Show>
         </div>
         <div class="toggles">
           <HelpButton exercise={exercise} onOpen={pause} />
+          <button type="button" onClick={toggle}>
+            {phase() === "paused" ? t().resume : t().pause}
+          </button>
+          {props.trial?.buttons()}
           <button
             type="button"
             onClick={() => props.onFinish({ bpm: level().bpm, ...totals() }, outcome())}
@@ -275,15 +373,17 @@ export function Tempo(props: {
           </button>
         </div>
       </header>
-      <section class="prompt" aria-live="off">
-        <p class="string-name">{title()}</p>
-        <h1>{heading()}</h1>
-        <p class="feedback">{feedback()}</p>
+      <section class="prompt beside" aria-live="off">
+        <div class="words">
+          <p class="string-name">{title()}</p>
+          <Heading text={heading()} />
+          <p class="feedback">{feedback()}</p>
+        </div>
         <Series
           steps={series()}
           grid={grid()}
           notesPerBeat={notesPerBeat}
-          active={phase() === "run" ? current() : null}
+          active={isMoving() ? current() : null}
           result={result()}
         />
         <Neck at={series()[now()]?.at ?? []} around={series()[0]?.around ?? []} />

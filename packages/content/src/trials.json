@@ -1,7 +1,7 @@
 [
   {
     "id": "camera",
-    "version": 4,
+    "version": 5,
     "name": {
       "es": "Cámara: cuerda, traste y dedo",
       "en": "Camera: string, fret and finger"
@@ -10,6 +10,10 @@
       {
         "kind": "camera",
         "id": "positions",
+        "name": {
+          "es": "Posiciones",
+          "en": "Positions"
+        },
         "positions": [
           {
             "string": 0,
@@ -141,7 +145,7 @@
   },
   {
     "id": "rests-and-technique",
-    "version": 1,
+    "version": 2,
     "name": {
       "es": "Silencios, técnica y volumen",
       "en": "Rests, technique and volume"
@@ -150,6 +154,10 @@
       {
         "kind": "series",
         "id": "muted",
+        "name": {
+          "es": "Silencios apagando",
+          "en": "Muted rests"
+        },
         "exercise": "rhythm-rests",
         "runs": 3,
         "say": {
@@ -160,16 +168,25 @@
       {
         "kind": "series",
         "id": "ringing",
+        "name": {
+          "es": "Silencios sonando",
+          "en": "Ringing rests"
+        },
         "exercise": "rhythm-rests",
         "runs": 3,
         "say": {
           "es": "Dejá sonar la cuerda en los silencios.",
           "en": "Let the string ring on the rests."
-        }
+        },
+        "rings": true
       },
       {
         "kind": "series",
         "id": "syncopation",
+        "name": {
+          "es": "Síncopa",
+          "en": "Syncopation"
+        },
         "exercise": "rhythm-syncopation",
         "runs": 3,
         "say": {
@@ -180,6 +197,10 @@
       {
         "kind": "series",
         "id": "fingers",
+        "name": {
+          "es": "Un dedo por traste",
+          "en": "One finger per fret"
+        },
         "exercise": "finger-per-fret",
         "runs": 2,
         "say": {
@@ -190,6 +211,10 @@
       {
         "kind": "series",
         "id": "shifts",
+        "name": {
+          "es": "Cambios de posición",
+          "en": "Position shifts"
+        },
         "exercise": "position-shifts",
         "runs": 2,
         "say": {
@@ -200,28 +225,96 @@
       {
         "kind": "play",
         "id": "usual",
+        "name": {
+          "es": "Volumen de siempre",
+          "en": "Usual volume"
+        },
         "seconds": 10,
         "expected": 8,
         "say": {
           "es": "Tocá ocho notas en la cuerda más grave al aire.",
           "en": "Play eight notes on the lowest open string."
-        }
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.5,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.6,
+            "length": 0.5,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.2,
+            "length": 0.5,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.8,
+            "length": 0.5,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          }
+        ]
       },
       {
         "kind": "play",
         "id": "quieter",
+        "name": {
+          "es": "Volumen a la mitad",
+          "en": "Half volume"
+        },
         "seconds": 16,
         "expected": 8,
         "say": {
           "es": "Bajá el volumen del ampli a la mitad y tocá otras ocho.",
           "en": "Turn the amp down to half and play eight more."
-        }
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.5,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.6,
+            "length": 0.5,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.2,
+            "length": 0.5,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.8,
+            "length": 0.5,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          }
+        ]
       }
     ]
   },
   {
     "id": "articulations",
-    "version": 1,
+    "version": 2,
     "name": {
       "es": "Hammer-on, pull-off, bends y más",
       "en": "Hammer-ons, pull-offs, bends and more"
@@ -230,82 +323,293 @@
       {
         "kind": "play",
         "id": "ring",
+        "name": {
+          "es": "Dejar sonar",
+          "en": "Let ring"
+        },
         "seconds": 10,
         "expected": 1,
         "say": {
           "es": "Tocá la cuerda más grave al aire una vez y dejala sonar.",
           "en": "Play the lowest open string once and let it ring."
-        }
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 4,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          }
+        ]
       },
       {
         "kind": "play",
         "id": "mute",
+        "name": {
+          "es": "Apagar",
+          "en": "Mute"
+        },
         "seconds": 14,
         "expected": 8,
         "say": {
           "es": "Tocá la misma cuerda ocho veces y apagala enseguida.",
           "en": "Play the same string eight times, muting it right away."
-        }
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.2,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.6,
+            "length": 0.2,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.2,
+            "length": 0.2,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.8,
+            "length": 0.2,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          }
+        ]
       },
       {
         "kind": "play",
         "id": "hammer-on",
+        "name": {
+          "es": "Hammer-on",
+          "en": "Hammer-on"
+        },
         "seconds": 14,
         "expected": 4,
         "say": {
           "es": "Cuerda más aguda: pulsá el traste 5 y martillá el 7. Cuatro veces.",
           "en": "Highest string: pluck fret 5 and hammer on fret 7. Four times."
-        }
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.5,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.8,
+            "string": -1,
+            "fret": 7,
+            "how": "hammer"
+          },
+          {
+            "at": 2,
+            "length": 0.5,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2.5,
+            "length": 0.8,
+            "string": -1,
+            "fret": 7,
+            "how": "hammer"
+          }
+        ]
       },
       {
         "kind": "play",
         "id": "pull-off",
+        "name": {
+          "es": "Pull-off",
+          "en": "Pull-off"
+        },
         "seconds": 14,
         "expected": 4,
         "say": {
           "es": "Cuerda más aguda: pulsá el traste 7 y soltá al 5. Cuatro veces.",
           "en": "Highest string: pluck fret 7 and pull off to fret 5. Four times."
-        }
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.5,
+            "string": -1,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.8,
+            "string": -1,
+            "fret": 5,
+            "how": "pull"
+          },
+          {
+            "at": 2,
+            "length": 0.5,
+            "string": -1,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 2.5,
+            "length": 0.8,
+            "string": -1,
+            "fret": 5,
+            "how": "pull"
+          }
+        ]
       },
       {
         "kind": "play",
         "id": "slide",
+        "name": {
+          "es": "Slide",
+          "en": "Slide"
+        },
         "seconds": 14,
         "expected": 4,
         "say": {
           "es": "Cuerda más aguda: pulsá el traste 5 y deslizá hasta el 7. Cuatro veces.",
           "en": "Highest string: pluck fret 5 and slide to fret 7. Four times."
-        }
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 1.3,
+            "string": -1,
+            "fret": 5,
+            "to": 7,
+            "how": "slide"
+          },
+          {
+            "at": 2,
+            "length": 1.3,
+            "string": -1,
+            "fret": 5,
+            "to": 7,
+            "how": "slide"
+          }
+        ]
       },
       {
         "kind": "play",
         "id": "bend",
+        "name": {
+          "es": "Bend",
+          "en": "Bend"
+        },
         "seconds": 14,
         "expected": 4,
         "say": {
           "es": "Cuerda más aguda, traste 7: estirá medio tono y volvé. Cuatro veces.",
           "en": "Highest string, fret 7: bend a half step and release. Four times."
-        }
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 1.6,
+            "string": -1,
+            "fret": 7,
+            "how": "bend"
+          },
+          {
+            "at": 2.2,
+            "length": 1.6,
+            "string": -1,
+            "fret": 7,
+            "how": "bend"
+          }
+        ]
       },
       {
         "kind": "play",
         "id": "tapping",
+        "name": {
+          "es": "Tapping",
+          "en": "Tapping"
+        },
         "seconds": 14,
         "expected": 4,
         "say": {
           "es": "Cuerda más aguda: golpeá el traste 12 con la mano derecha. Cuatro veces.",
           "en": "Highest string: tap fret 12 with the right hand. Four times."
-        }
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.8,
+            "string": -1,
+            "fret": 12,
+            "how": "tap"
+          },
+          {
+            "at": 1.4,
+            "length": 0.8,
+            "string": -1,
+            "fret": 12,
+            "how": "tap"
+          }
+        ]
       },
       {
         "kind": "play",
         "id": "chord",
+        "name": {
+          "es": "Acorde",
+          "en": "Chord"
+        },
         "seconds": 14,
         "expected": 4,
         "say": {
           "es": "Las dos cuerdas más agudas juntas, en el traste 5. Cuatro veces.",
           "en": "The two highest strings together, on fret 5. Four times."
-        }
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 1.1,
+            "string": -2,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 1.1,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1.6,
+            "length": 1.1,
+            "string": -2,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1.6,
+            "length": 1.1,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          }
+        ]
       }
     ]
   }
