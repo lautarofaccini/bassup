@@ -178,6 +178,7 @@ const es = {
   updateFailed: "No se pudo actualizar. Probá de nuevo.",
   a4: "Referencia de La (A4)",
   tuner: "Afinador",
+  nextString: (number: number) => `Sigue la ${number}ª cuerda`,
   tunerSteps: {
     play: "Tocala y dejala sonar",
     low: "Subila",
@@ -571,6 +572,7 @@ const en: typeof es = {
   updateFailed: "It could not update. Try again.",
   a4: "Reference A (A4)",
   tuner: "Tuner",
+  nextString: (number) => `Next: string ${number}`,
   tunerSteps: {
     play: "Play it and let it ring",
     low: "Tune it up",

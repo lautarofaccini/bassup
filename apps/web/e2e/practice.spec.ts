@@ -294,7 +294,10 @@ test("the tuner goes from string to string", async ({ baseURL }, info) => {
     await expect(page.getByText("Tocala y dejala sonar")).toBeVisible();
     await expect(page.getByText("Bajala")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("¡Afinada!")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole("heading", { name: "A (La)" })).toBeVisible();
+    // It goes on listening to the same string until another one sounds.
+    await expect(page.getByText("Sigue la 3ª cuerda")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "E (Mi)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "A (La)" })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("Subila")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("Suena F#/Gb (Fa#/Solb)")).toBeVisible();
     await page.getByRole("button", { name: "Volver" }).click();

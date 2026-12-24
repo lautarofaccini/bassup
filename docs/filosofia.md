@@ -57,7 +57,17 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - Los ejercicios comunes usan la cámara si está disponible. En «Una nota por todo el mástil» es imprescindible.
 - Quien toca pasa rápido de una nota a la siguiente. La app lo tiene que seguir, y mostrar con claridad qué aceptó y qué posición espera.
 - Un modo para improvisar: tempo configurable, metrónomo, acompañamiento de acordes de guitarra opcional, al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir. Se elige qué parte guardar, y lo demás no ocupa lugar.
-- La interfaz necesita un rediseño más adelante, con identidad propia. Otras aplicaciones, como Fretboard o Duolingo, sirven de referencia y no se copian.
+- La app es una sola, no una suma de funciones con botones. Todo acompaña un recorrido con progreso, y cada función tiene su lugar en él (2026-12-24).
+- El estilo es el de un afiche: rojo, negro y blanco, con letras y formas grandes. Otras aplicaciones, como Fretboard o Duolingo, sirven de referencia y no se copian.
+- La calibración se hace una sola vez. Se repite a pedido, o cuando cambia el micrófono o la cámara.
+- Cada ajuste está en un solo lugar, con los de su tipo.
+- La app es visual: un ícono conocido antes que un botón con texto, y ninguna palabra de más.
+- Todo lo que se toca responde a la vista en el momento.
+- La cuerda que se pide se destaca en el dibujo, y cada una tiene su grosor. Se tiene que ubicar de lejos y sin leer. Vale para cualquier estilo.
+- La notación elegida se usa en toda la app.
+- Los dedos de la mano izquierda se nombran con números: 1 es el índice y 4 el meñique. La app enseña con cuál va cada nota.
+- La mano derecha también se enseña: dedos 1 y 2, índice y mayor, rasguido y lo que siga.
+- El afinador sigue midiendo una cuerda aunque ya esté afinada.
 - Lo que se puede hacer desde el bajo se tiene que ver mientras se toca.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
 

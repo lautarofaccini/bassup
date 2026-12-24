@@ -7,12 +7,11 @@ import {
   pitchClassName,
   pitchClassOf,
   tempoAfter,
-  writeName,
 } from "@bassup/core";
 import type { Overview } from "@bassup/db";
 import { createMemo, createResource, createSignal, For, Show } from "solid-js";
 import { saveFiles } from "./files.ts";
-import { stringName } from "./names.ts";
+import { shortName, stringName } from "./names.ts";
 import {
   createProfile,
   deleteProfile,
@@ -115,7 +114,7 @@ function NeckLevels(props: { items: ReadonlyMap<string, Item> }) {
           >
             {({ note, string }) => (
               <tr>
-                <th scope="row">{writeName(note.letter + note.accidental, "american")}</th>
+                <th scope="row">{shortName(note)}</th>
                 <For each={FRETS}>
                   {(fret) => (
                     <td class={levelAt(string, fret)} title={t().levels[levelAt(string, fret)]}>

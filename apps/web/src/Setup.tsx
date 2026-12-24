@@ -13,6 +13,7 @@ import {
 } from "@bassup/core";
 import { createResource, For, type JSX, Show } from "solid-js";
 import { LANGUAGES, type Language } from "./i18n.ts";
+import { shortName } from "./names.ts";
 import {
   A4,
   CUSTOM,
@@ -174,7 +175,7 @@ async function inputDevices(): Promise<[string, string][]> {
 export function TuningChoice() {
   const tunings = () =>
     tuningLibrary.map(({ id, name, strings }) => {
-      const notes = strings.map((note) => writeName(note.letter + note.accidental, "american"));
+      const notes = strings.map(shortName);
       return [id, `${name[settings.language]}: ${notes.join(" ")}`] as const;
     });
   return (

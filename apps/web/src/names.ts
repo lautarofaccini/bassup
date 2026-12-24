@@ -1,6 +1,7 @@
 import { patternName } from "@bassup/content";
 import {
   degreeName,
+  type Note,
   pitchClassName,
   pitchClassOf,
   type Step,
@@ -15,6 +16,10 @@ export function stringName(string: number): string {
   const name = writeName(open.letter + open.accidental, settings.notation);
   return t().string(name, stringNumber(tuning(), string));
 }
+
+/** Where two names do not fit. */
+export const shortName = ({ letter, accidental }: Pick<Note, "letter" | "accidental">) =>
+  writeName(letter + accidental, settings.notation === "latin" ? "latin" : "american");
 
 export const noteName = (midi: number) => pitchClassName(pitchClassOf(midi), settings.notation);
 
