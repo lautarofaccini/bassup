@@ -2,8 +2,8 @@ import { type HeardNote, soundWasLost } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
   type Answer,
-  createGestures,
   forgiven,
+  GESTURE_SLOWEST,
   GESTURE_WAIT,
   type Gesture,
   gestureOf,
@@ -30,6 +30,7 @@ import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { headingOf, noteName, spokenStep, stepName, stepTitle } from "./names.ts";
+import { listenOrders } from "./orders.ts";
 import { type Past, startSession } from "./progress.ts";
 import {
   createClock,
@@ -151,7 +152,7 @@ export function Practice(props: {
   const [sounding, setSounding] = createSignal(false);
   /** While the app sounds, the microphone hears it. */
   let deaf = { from: 0, to: 0 };
-  const gestures = settings.bassControl ? createGestures(tuned) : null;
+  const orderOf = listenOrders(tuned);
   /** A mistake that may be the start of a gesture. */
   let doubt: { confirm: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
 
@@ -370,7 +371,7 @@ export function Practice(props: {
       pause();
       cue("pause");
       // More plucks of the same order do not resume.
-      shownAt = input.now() + 0.5;
+      shownAt = input.now() + GESTURE_SLOWEST;
       return;
     }
     heardSomething = true;
@@ -422,7 +423,7 @@ export function Practice(props: {
     input.onNote((note) => {
       // The string may still be ringing from the previous answer.
       settleLook();
-      if (note.attack <= shownAt || phase() === "missed") return;
+      if (note.attack <= shownAt) return;
       const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
       const isDeaf = note.attack >= deaf.from && note.attack <= deaf.to;
       // The cue over a string that rings looks like the same note again, never like another.
@@ -431,17 +432,19 @@ export function Practice(props: {
         if (note.attack < accepted.attack + SAME_PLUCK) return;
         if (note.level < LEAVING * accepted.level) return;
       }
+      // Before anything else: an order may start in the middle of the praise.
+      const gesture = phase() === "paused" ? null : orderOf(midi, note.attack);
+      if (gesture) {
+        settleDoubt(false);
+        return obey(gesture);
+      }
+      if (phase() === "missed") return;
       if (phase() === "right") {
         if (!accepted) return;
         // Whoever knows what comes next does not wait to read it.
         askNext();
         if (phase() !== "asking" || note.attack <= shownAt) return;
         if (judgeStep(bass, tuned, question(), midi, root) !== "right") return;
-      }
-      const gesture = phase() === "paused" ? null : gestures?.(midi, note.attack);
-      if (gesture) {
-        settleDoubt(false);
-        return obey(gesture);
       }
       if (midi === ringing) return;
       if (doubt && gestureOf(tuned, midi) === null) settleDoubt(true);
@@ -470,7 +473,7 @@ export function Practice(props: {
           cue("wrong");
           strike(asked);
         };
-        if (!gestures || gestureOf(tuned, midi) === null) confirm();
+        if (!settings.bassControl || gestureOf(tuned, midi) === null) confirm();
         else doubt ??= { confirm, timer: setTimeout(() => settleDoubt(true), 1000 * GESTURE_WAIT) };
       }
     }),

@@ -2,9 +2,9 @@ import { type HeardNote, soundWasLost } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
   CLEAN_RUNS,
-  createGestures,
   exerciseSteps,
   FASTEST_BPM,
+  GESTURE_SLOWEST,
   gridOf,
   hzToMidi,
   isOnTime,
@@ -31,6 +31,7 @@ import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, stepTitle } from "./names.ts";
+import { listenOrders } from "./orders.ts";
 import { type Past, startSession } from "./progress.ts";
 import { createClock, type Limit, type Result } from "./questions.ts";
 import { Series, seriesHeading, seriesHint } from "./Series.tsx";
@@ -99,7 +100,7 @@ export function Tempo(props: {
   const outcome = (): Result => ({ progress: new Map(), answers, ms: clock.tick() });
   const cues = createCues();
   onCleanup(cues.close);
-  const gestures = settings.bassControl ? createGestures(tuned) : null;
+  const orderOf = listenOrders(tuned);
 
   const [level, setLevel] = createSignal(
     props.assess ? { bpm: props.assess.bpm, streak: 0 } : tempoAfter(firstBpm, past.runs),
@@ -309,7 +310,7 @@ export function Tempo(props: {
     setResult(null);
     setPhase("paused");
     // More plucks of the same order do not resume.
-    deafUntil = input.now() + 0.5;
+    deafUntil = input.now() + GESTURE_SLOWEST;
   }
 
   const toggle = () => (phase() === "paused" ? prepare() : pause());
@@ -343,10 +344,11 @@ export function Tempo(props: {
       if (phase() === "paused" || phase() === "yours") return prepare();
       if (phase() === "example") return;
       // During a series, quick repeated notes may be the exercise.
-      if (phase() === "run") return check(midi);
-      const gesture = gestures?.(midi, note.attack);
+      const isAsked = series().some(({ pitchClass }) => pitchClass === pitchClassOf(midi));
+      const gesture = phase() === "run" && isAsked ? null : orderOf(midi, note.attack);
       if (gesture === "pause") pause();
-      if (gesture === "skip") skip();
+      else if (gesture === "skip") skip();
+      else if (phase() === "run") check(midi);
     }),
   );
   onCleanup(halt);

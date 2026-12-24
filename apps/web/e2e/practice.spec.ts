@@ -161,8 +161,9 @@ test("practice shows the answer and then waits when nobody plays", async ({ base
 test("pauses and skips from the bass", async ({ baseURL }, info) => {
   test.setTimeout(60_000);
   const wav = info.outputPath("gestures.wav");
+  // As slow as in a recording.
   const three = (at: number, midi: number) =>
-    [0, 0.25, 0.5].map((later) => ({ at: at + later, midi, length: 0.24 }));
+    [0, 0.45, 0.9].map((later) => ({ at: at + later, midi, length: 0.44 }));
   writeBass(wav, [...CALIBRATION, ...three(10, 28), { at: 14, midi: 33 }, ...three(19, 43)], 60);
   await openWith(wav, baseURL, async (page) => {
     await practiseKnown(page, "one-note", "Una nota por todo el mástil");
