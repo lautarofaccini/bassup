@@ -37,7 +37,16 @@ Con un video de 24 posiciones, bajo de 4 cuerdas y webcam de 1280 × 720:
 
 Con la app andando y ese video como cámara, al doble de velocidad: 24/24 en cuerda, 24/24 en traste y 19/24 en dedo (16 de 18 cuando la cámara está segura), a 18,6 cuadros por segundo. El mástil se busca en 0,16 segundos y apareció en 431 de 464 intentos.
 
-El mástil se encontró en los 96 cuadros revisados, en 0,2 a 0,5 segundos cada uno. Son números optimistas: el método se ajustó con este mismo video, y la nota se da por conocida. Falta repetirlo con otro video, otra luz y otro bajo.
+En vivo, con el mismo bajo, otro día y otra luz, en dos corridas de 24 posiciones:
+
+| Dónde      | Cuerda | Traste | Dedo  | Dedo, cuando está segura | Mástil encontrado |
+| ---------- | ------ | ------ | ----- | ------------------------ | ----------------- |
+| Web        | 24/24  | 24/24  | 22/24 | 18 de 20                 | 123 de 147        |
+| Escritorio | 24/24  | 24/24  | 18/24 | 16 de 20                 | 48 de 97          |
+
+Cada búsqueda del mástil tardó entre 343 y 490 ms en esa computadora. Cuando dijo no estar segura, acertó 6 de 8. El margen de duda no separa los aciertos de los errores: con estos números la cámara todavía no puede corregir el dedo.
+
+El mástil se encontró en los 96 cuadros revisados, en 0,2 a 0,5 segundos cada uno. Son números optimistas: el método se ajustó con este mismo video, y la nota se da por conocida. Falta repetirlo con otro bajo.
 
 En los errores de dedo, el elegido es vecino del correcto.
 
@@ -53,12 +62,25 @@ Sobre el mismo video, evaluando cada posición con pesos calculados sin ella:
 | Tres giros de la imagen                  | De 18 a 21 de 24 en cuadros sueltos; en vivo, 18, igual que antes |
 | Descartar cuadros con la otra mano       | Sin cambio                                                        |
 
+Con el segundo video se repitió la comparación: los pesos se calculan con un video y se prueban con el otro.
+
+| Señal              | Del primero al segundo | Del segundo al primero |
+| ------------------ | ---------------------- | ---------------------- |
+| La de la app       | 18/24                  | 19/24                  |
+| Puntas, reajustada | 17/24                  | 19/24                  |
+| Con profundidad    | 18/24                  | 20/24                  |
+| Con nudillos       | 16/24                  | 21/24                  |
+| Con falanges       | 15/24                  | 19/24                  |
+| Todas juntas       | 16/24                  | 18/24                  |
+
+Tres posiciones fallan en los dos videos con todas las combinaciones, y las tres son con el dedo medio: tercera cuerda, traste 2; primera cuerda, traste 2; cuarta cuerda, traste 6.
+
 Ninguna se incluye: la diferencia es de 1 a 3 posiciones, menos de lo que se puede distinguir con 24. En varios errores el modelo ubica mal el dedo entero, con sus nudillos, así que sumar puntos del mismo esqueleto no lo corrige. En otros, la mano estaba cortada por el borde o en movimiento.
 
 ## Por medir
 
-- Las mismas señales con más videos, y una segunda cámara o un modelo entrenado con manos sobre un mástil si no alcanzan.
-- Lo mismo en vivo, con otro video y con celular.
+- Una segunda cámara o un modelo entrenado con manos sobre un mástil para el dedo.
+- Lo mismo con otro bajo y con celular.
 - Mástiles claros con puntos oscuros, y los que tienen otras figuras: hoy hay que marcarlos.
 
 El modelo es `hand_landmarker` float16 versión 1, de Google, con licencia Apache 2.0.

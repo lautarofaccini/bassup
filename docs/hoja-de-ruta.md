@@ -34,7 +34,9 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 
 - [x] Prueba de cámara en el **Modo testeo**.
 - [x] Encontrar el mástil solo, por sus puntos, trastes y cuerdas.
-- [ ] Medir en vivo, con webcam y celular, cuánto acierta en cuerda, traste y dedo.
+- [x] Medir en vivo con webcam: cuerda y traste, 48 de 48; dedo, 40 de 48.
+- [ ] Medir en vivo con celular.
+- [ ] Distinguir mejor el dedo, sobre todo el medio.
 - [ ] Ejercicios de técnica que comprueban el dedo.
 - [ ] Ejercicios con cuerda libre y revisión de la digitación.
 
@@ -42,7 +44,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 
 Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones etiquetadas antes de pasar al siguiente.
 
-- [ ] Grabaciones de cada técnica, desde el **Modo testeo**.
+- [ ] Grabaciones de cada técnica, desde el **Modo testeo**. Hay una; falta otra con un micrófono sin supresión de ruido ([resultados](pruebas/tecnicas.md)).
+- [ ] No contar dos veces una nota que sigue sonando.
 - [ ] Duración: cuándo se apaga cada nota. Separa un silencio de una cuerda que quedó sonando.
 - [ ] Ligados: hammer-on, pull-off, slide y tapping, por el cambio de altura sin un pulsado nuevo.
 - [ ] Bends y vibrato, por la curva de altura.
