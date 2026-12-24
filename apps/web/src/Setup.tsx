@@ -24,7 +24,7 @@ import {
   tuning,
   ZONES,
 } from "./settings.ts";
-import { updateState, version } from "./update.ts";
+import { VersionInfo } from "./Update.tsx";
 
 export function Choice<T extends string | number>(props: {
   label: string;
@@ -297,9 +297,7 @@ export function Setup(props: { onBack: () => void }): JSX.Element {
           onChange={(language) => setSettings("language", language)}
         />
       </form>
-      <small>
-        {t().version(version())}. {t().updateStates[updateState()]}
-      </small>
+      <VersionInfo />
       <button type="button" onClick={() => props.onBack()}>
         {t().back}
       </button>

@@ -20,12 +20,14 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY0NzM1RUM2MDVEQkQ0QjcKUldTMzFOc0Z4bDV6Wk9lNmg3TTc3eGxmY2psYzlITFlaVmM0OWVEMC95cW91d2tkWFRJVlVYQUQK",
-      "endpoints": ["https://bassup.pages.dev/desktop/latest.json"]
+      "endpoints": ["https://bassup.pages.dev/desktop/latest.json"],
+      "windows": { "installMode": "quiet" }
     }
   },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "icon": ["icons/icon.ico", "icons/icon.png"]
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "windows": { "nsis": { "installerHooks": "nsis/hooks.nsh" } }
   }
 }

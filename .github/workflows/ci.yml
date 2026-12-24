@@ -113,6 +113,30 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/nsis/*.sig
           retention-days: 30
 
+  # What the players have installed has to get to the version that was just published.
+  update:
+    if: github.event_name == 'push'
+    needs: [desktop, deploy]
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v7
+        with:
+          name: Bassup para Windows
+          path: new
+      - uses: actions/download-artifact@v7
+        with:
+          name: Bassup anterior
+          path: old
+      - run: node scripts/desktop-update-test.mjs (Get-Item old/*.exe) (Get-Item new/*.exe) "0.1.$env:GITHUB_RUN_NUMBER"
+
   deploy:
     needs: [ts, rust, web, desktop]
     # Pull requests from forks have no access to the Cloudflare secrets.
@@ -139,6 +163,15 @@ jobs:
         with:
           name: Bassup para Windows
           path: installer
+      # Before it is replaced, to try to update from it.
+      - if: github.event_name == 'push'
+        run: mkdir previous && curl -fsSL -o previous/setup.exe https://bassup.pages.dev/desktop/Bassup-setup.exe
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Bassup anterior
+          path: previous
+          retention-days: 7
       - if: github.event_name == 'push'
         run: node scripts/desktop-release.mjs installer apps/web/dist/desktop
       - id: deploy

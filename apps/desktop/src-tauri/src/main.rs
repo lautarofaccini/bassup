@@ -2,13 +2,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod files;
+mod update;
 
 use std::sync::Mutex;
 
 use bassup_capture::{Capture, Device, Event, Info, OpenError, Options, devices, open};
 use tauri::ipc::{Channel, Response};
-use tauri::{AppHandle, State, command, generate_context, generate_handler};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri::{Manager, State, WindowEvent, command, generate_context, generate_handler};
 
 /// The open input, if any. Only one at a time.
 #[derive(Default)]
@@ -79,33 +79,16 @@ fn audio_close(input: State<Input>) {
     input.with(|input| *input = None);
 }
 
-async fn latest(app: &AppHandle) -> Result<Option<Update>, String> {
-    let updater = app.updater().map_err(|error| error.to_string())?;
-    updater.check().await.map_err(|error| error.to_string())
-}
-
-/// Version that can be installed, if there is a newer one.
-#[command]
-async fn update_check(app: AppHandle) -> Result<Option<String>, String> {
-    Ok(latest(&app).await?.map(|update| update.version))
-}
-
-/// Installs the latest version and opens it. The updater only takes what was
-/// signed with the key of the project.
-#[command]
-async fn update_install(app: AppHandle) -> Result<(), String> {
-    let update = latest(&app).await?.ok_or("There is nothing to install")?;
-    update
-        .download_and_install(|_, _| {}, || {})
-        .await
-        .map_err(|error| error.to_string())?;
-    app.restart()
-}
-
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Input::default())
+        .manage(update::Ready::default())
+        .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                window.state::<update::Ready>().install_on_close();
+            }
+        })
         .invoke_handler(generate_handler![
             audio_devices,
             audio_open,
@@ -113,8 +96,9 @@ fn main() {
             audio_record,
             audio_recording,
             audio_close,
-            update_check,
-            update_install,
+            update::update_check,
+            update::update_download,
+            update::update_install,
             files::save_folder,
             files::save_folder_choose,
             files::save_file

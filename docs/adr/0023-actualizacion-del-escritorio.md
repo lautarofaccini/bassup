@@ -1,6 +1,6 @@
 # ADR 0023: Actualización del escritorio
 
-- Estado: aceptado
+- Estado: aceptado, cambiado en parte por el [ADR 0028](0028-actualizacion-en-un-clic.md)
 - Fecha: 2026-12-23
 - Cambia lo que dice el [ADR 0017](0017-sin-internet-y-versiones.md) sobre el instalador.
 
