@@ -69,7 +69,7 @@ export function Series(props: {
               }}
             >
               {label(slot(), note === null ? undefined : props.steps[note])}
-              <Show when={judged()}>
+              <Show when={judged()} fallback={<small>{"\u00a0"}</small>}>
                 {(each) => {
                   const late = () => each().lateMs;
                   return <small>{late() === null ? "–" : t().late(late() ?? 0)}</small>;

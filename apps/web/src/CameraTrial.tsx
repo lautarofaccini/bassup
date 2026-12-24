@@ -19,6 +19,7 @@ import modelUrl from "@bassup/vision/hand.task?url&no-inline";
 import loaderUrl from "@mediapipe/tasks-vision/vision_wasm_internal.js?url&no-inline";
 import wasmUrl from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url&no-inline";
 import { createSignal, For, onCleanup, Show } from "solid-js";
+import { onSpace } from "./keys.ts";
 import type { Listening } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, stringName } from "./names.ts";
@@ -26,7 +27,8 @@ import { instrument, setSettings, settings, t, tuning } from "./settings.ts";
 
 type CameraStep = Extract<TrialStep, { kind: "camera" }>;
 type Target = CameraStep["positions"][number];
-type Phase = "opening" | "looking" | "framing" | "marking" | "checking" | "playing" | "failed";
+type Phase =
+  "opening" | "looking" | "framing" | "marking" | "checking" | "playing" | "paused" | "failed";
 
 /** The camera is measured also without sound: each place has its time. */
 const HOLD_MS = 6000;
@@ -38,6 +40,8 @@ const LATE_MS = 3000;
 const PHOTO_SECONDS = 5;
 /** A look that takes longer than this is followed by a rest just as long. */
 const SLOW_MS = 60;
+/** Plucks from before a pause do not end it, in seconds. */
+const PAUSE_DEAF = 0.5;
 /** The neck stays in sight this long before the first note. */
 const STEADY_MS = 3000;
 /** A hand that goes by does not start the count again. */
@@ -65,6 +69,8 @@ export function CameraTrial(props: {
   step: CameraStep;
   listening: Listening;
   onFinish: (data: Record<string, unknown>, video: Blob | null) => void;
+  /** The recording waits too. */
+  onPause: (on: boolean) => void;
   /** Ended before the last note. */
   onStop: (data: Record<string, unknown> | null, video: Blob | null) => void;
 }) {
@@ -99,6 +105,7 @@ export function CameraTrial(props: {
   const neckCosts: number[] = [];
   let necksFound = 0;
   let isMarked = false;
+  let pausedAt = 0;
   let startTimer = () => {};
   const chunks: Blob[] = [];
   const costs: number[] = [];
@@ -249,10 +256,14 @@ export function CameraTrial(props: {
   }
 
   function play() {
-    cancel();
     record();
-    setPhase("playing");
     played = { from: performance.now(), to: 0, frames: 0 };
+    follow();
+  }
+
+  function follow() {
+    cancel();
+    setPhase("playing");
     const looking = look();
     const stopNotes = listenNotes();
     cancel = () => {
@@ -260,6 +271,29 @@ export function CameraTrial(props: {
       stopNotes();
     };
   }
+
+  /** Goes on with the same place. */
+  function toggle() {
+    if (phase() === "paused") {
+      if (recorder?.state === "paused") recorder.resume();
+      props.onPause(false);
+      played = { ...played, from: played.from + performance.now() - pausedAt };
+      return follow();
+    }
+    if (phase() !== "playing") return;
+    cancel();
+    frames = null;
+    pausedAt = performance.now();
+    if (recorder?.state === "recording") recorder.pause();
+    props.onPause(true);
+    setWrong(null);
+    setPhase("paused");
+    const from = input.now() + PAUSE_DEAF;
+    cancel = input.onNote(({ attack }) => {
+      if (attack > from) toggle();
+    });
+  }
+  onSpace(toggle);
 
   /** Looks for the hand in every frame that arrives. */
   function look() {
@@ -395,7 +429,7 @@ export function CameraTrial(props: {
     cancel();
     stopWatching();
     cancel = () => {};
-    const started = phase() === "playing";
+    const started = isStarted();
     if (recorder && recorder.state !== "inactive") {
       const stopped = new Promise((resolve) => recorder?.addEventListener("stop", resolve));
       recorder.stop();
@@ -407,11 +441,16 @@ export function CameraTrial(props: {
     else props.onStop(started ? report() : null, film);
   }
 
+  const isStarted = () => phase() === "playing" || phase() === "paused";
   const askedMark = () => t().marks[MARKS[points().length] ?? "nutLow"];
   const hint = () => {
+    if (phase() === "paused") return t().pausedHint;
     if (bad()) return t().marksWrong;
     const heard = wrong();
-    if (heard !== null) return t().played(noteName(heard));
+    if (heard !== null) {
+      const asked = midiAt(instrument(), tuning(), target()) ?? heard;
+      return t().playedInstead(noteName(heard), noteName(asked));
+    }
     const seconds = left();
     return seconds === null ? "\u00a0" : t().seconds(seconds);
   };
@@ -428,12 +467,19 @@ export function CameraTrial(props: {
   void open(settings.cameraId);
 
   return (
-    <main class="stage">
+    <main class="stage" classList={{ mistake: wrong() !== null, resting: phase() === "paused" }}>
       <header>
-        <span>{phase() === "playing" ? t().step(index() + 1, targets.length) : ""}</span>
-        <button type="button" onClick={() => finish(false)}>
-          {t().stop}
-        </button>
+        <span>{isStarted() ? t().step(index() + 1, targets.length) : ""}</span>
+        <div class="toggles">
+          <Show when={isStarted()}>
+            <button type="button" onClick={toggle}>
+              {phase() === "paused" ? t().resume : t().pause}
+            </button>
+          </Show>
+          <button type="button" onClick={() => finish(false)}>
+            {t().stop}
+          </button>
+        </div>
       </header>
       <section class="prompt camera-trial" aria-live="polite">
         <Show when={phase() === "opening"}>
@@ -471,9 +517,9 @@ export function CameraTrial(props: {
             </button>
           </div>
         </Show>
-        <Show when={phase() === "playing"}>
+        <Show when={isStarted()}>
           <p class="string-name">{stringName(target().string)}</p>
-          <h1 class="small">
+          <h1 class="asked">
             {t().fret(target().fret)} · {t().finger(target().finger)}
           </h1>
           <Neck at={[target()]} />
@@ -481,9 +527,9 @@ export function CameraTrial(props: {
         <p class="feedback">{hint()}</p>
         <div
           class="view"
-          classList={{ little: phase() === "playing" }}
+          classList={{ little: isStarted(), photo: isPhoto() }}
           hidden={phase() === "opening" || phase() === "failed"}
-          style={{ "aspect-ratio": `${size().width} / ${size().height}` }}
+          style={{ "--ratio": size().width / size().height }}
         >
           <div hidden={isPhoto()}>{video}</div>
           <div hidden={!isPhoto()}>{photo}</div>

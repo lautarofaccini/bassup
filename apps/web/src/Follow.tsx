@@ -10,7 +10,9 @@ import {
 } from "@bassup/core";
 import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import { createCues, speak } from "./cues.ts";
+import { Heading } from "./Heading.tsx";
 import { HelpButton } from "./Help.tsx";
+import { onSpace } from "./keys.ts";
 import { Neck } from "./Neck.tsx";
 import { headingOf, spokenStep, stepTitle } from "./names.ts";
 import { type Past, saveFollowed } from "./progress.ts";
@@ -67,8 +69,12 @@ function Stage(props: {
   paused: boolean;
   onPause: () => void;
   onFinish: () => void;
+  /** Next to the words, when the screen is wide. */
+  series?: JSX.Element;
+  neck: JSX.Element;
   children: JSX.Element;
 }) {
+  onSpace(() => props.onPause());
   return (
     <main class="stage" classList={{ resting: props.paused }}>
       <header>
@@ -88,8 +94,10 @@ function Stage(props: {
           </button>
         </div>
       </header>
-      <section class="prompt" aria-live="polite">
-        {props.children}
+      <section class="prompt" classList={{ beside: !!props.series }} aria-live="polite">
+        <div class="words">{props.children}</div>
+        {props.series}
+        {props.neck}
       </section>
       <footer>
         <small>{t().notListening}</small>
@@ -198,15 +206,13 @@ function FollowQuestions(props: FollowProps) {
           </button>
         </>
       }
+      neck={<Neck hidden={!shown()} at={step().at} around={step().guided ? step().around : []} />}
     >
       <p class="string-name">{stepTitle(step(), shown())}</p>
-      <h1>{headingOf(step(), shown(), sounding())}</h1>
+      <Heading text={headingOf(step(), shown(), sounding())} />
       <p class="feedback">
         {step().guided ? t().guided : shown() ? t().compare : sounding() ? "\u00a0" : t().findIt}
       </p>
-      <Show when={shown()}>
-        <Neck at={step().at} around={step().guided ? step().around : []} />
-      </Show>
     </Stage>
   );
 }
@@ -302,18 +308,20 @@ function FollowTempo(props: FollowProps) {
           </button>
         </>
       }
+      series={
+        <Series
+          steps={series()}
+          grid={grid()}
+          notesPerBeat={notesPerBeat}
+          active={current()}
+          result={null}
+        />
+      }
+      neck={<Neck at={now()?.at ?? []} around={series()[0]?.around ?? []} />}
     >
       <Show when={now()}>{(step) => <p class="string-name">{stepTitle(step())}</p>}</Show>
-      <h1>{current() < 0 ? COUNT_IN + 1 + current() : seriesHeading(now())}</h1>
+      <Heading text={current() < 0 ? COUNT_IN + 1 + current() : seriesHeading(now())} />
       <p class="feedback">{seriesHint(series())}</p>
-      <Series
-        steps={series()}
-        grid={grid()}
-        notesPerBeat={notesPerBeat}
-        active={current()}
-        result={null}
-      />
-      <Neck at={now()?.at ?? []} around={series()[0]?.around ?? []} />
     </Stage>
   );
 }
