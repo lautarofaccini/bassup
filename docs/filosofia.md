@@ -25,6 +25,7 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - Por ahora, solo bajo. La guitarra queda para más adelante.
 - El navegador alcanza para los ejercicios básicos. Los que necesitan respuesta rápida son para la app de escritorio.
 - Tiene que funcionar con micrófono y ampli, que es lo que tiene quien no compró una interfaz.
+- La cámara y el micrófono tienen que servir como están pensados, también con equipos malos. El micrófono y la cámara actuales del dueño son el caso malo de prueba.
 - El celular de referencia es el Poco X6 Pro. Después se suman otros.
 - La cámara empieza cuando termine lo que está en curso (2026-12-23). Lo primero es ver qué dedo pisa en los ejercicios de técnica.
 - La cámara ubica el mástil sola, por sus puntos, trastes y cuerdas, y sabe en todo momento dónde está cada cosa.
