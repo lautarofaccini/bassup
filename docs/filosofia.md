@@ -39,7 +39,7 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - Compartir una prueba tiene que llevar pocos pasos, también desde el celular.
 - Las grabaciones y los proyectos parecidos de otros sirven para mejorar el reconocimiento, respetando sus licencias.
 - Se tiene que poder cargar una tablatura, practicarla entera o por secciones, y saber si se tocó bien.
-- La app de escritorio se actualiza con un botón.
+- La app de escritorio se actualiza desde adentro, como Discord: avisa que hay una versión y con uno o dos clics queda. Sin navegador y sin desinstalar.
 - Cada concepto se explica la primera vez que aparece, y también a pedido con un botón de ayuda.
 - Mientras se toca, nada aparece empujando a lo demás. Cada cosa tiene su lugar reservado y se aprovecha toda la pantalla.
 - Todo se puede pausar en cualquier momento.

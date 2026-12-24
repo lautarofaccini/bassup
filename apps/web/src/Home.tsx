@@ -6,7 +6,7 @@ import { goalsOf, isPlayable, pendingDisciplines, recentScore, week } from "./pl
 import { refresh, status, training } from "./progress.ts";
 import { Check, TuningChoice } from "./Setup.tsx";
 import { MINUTES, setSettings, settings, t } from "./settings.ts";
-import { update, updateState } from "./update.ts";
+import { UpdateButton } from "./Update.tsx";
 
 function Week() {
   const now = () => week(training());
@@ -68,16 +68,7 @@ export function Home(props: {
           </button>
         </Show>
       </Show>
-      <Show when={["ready", "installing", "failed"].includes(updateState())}>
-        <button type="button" disabled={updateState() === "installing"} onClick={update}>
-          {updateState() === "installing" ? t().updating : t().update}
-        </button>
-      </Show>
-      <Show when={updateState() === "failed"}>
-        <p class="error" role="alert">
-          {t().updateFailed}
-        </p>
-      </Show>
+      <UpdateButton />
       <Show when={status() === "busy"}>
         <p class="error">{t().busy}</p>
       </Show>

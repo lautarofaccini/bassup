@@ -44,7 +44,7 @@ const RESULT = 4000;
 /** Runs without a sound before it waits for the player. */
 const SILENT_RUNS = 2;
 /** Series that an evaluation repeats because the computer lost sound. */
-const EXCUSED = 2;
+const EXCUSED = 4;
 /** Failed tries before it goes on to the next series. */
 const TRIES = 3;
 /** Faster or slower than this from start to end is worth telling, in ms. */
