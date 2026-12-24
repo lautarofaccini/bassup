@@ -72,12 +72,17 @@ const WEEK = 7;
 const NEVER_PASSED = 3;
 const LEFT_BEHIND = 1.5;
 
+/** Known for days: repeating it soon would be a formality. */
+const SOLID_DAYS = 2;
+const SOLID_MISSES = 0.1;
+
 /** How much an exercise needs practice, whatever was just played. */
 function need({ passed, current, past }: Candidate, now: number): number {
   const away = past ? Math.min(WEEK, Math.max(0, now - past.lastAt) / DAY) / WEEK : 1;
   if (!passed) return (current ? NEVER_PASSED : LEFT_BEHIND) + away;
   const misses = past && past.asked > 0 ? 1 - past.right / past.asked : 0;
-  return 0.5 + 2 * away + 2 * misses;
+  const isSolid = past !== undefined && past.days >= SOLID_DAYS && misses <= SOLID_MISSES;
+  return 0.5 + 2 * away * (isSolid ? away : 1) + 2 * misses;
 }
 
 /**
@@ -160,11 +165,12 @@ export const isStuck = (answers: readonly boolean[]): boolean =>
   answers.slice(-STUCK_AFTER).filter(Boolean).length <= STUCK_RIGHT;
 
 const ENOUGH = 5;
+const HELP_UNTIL = 0.8;
 
 /** Whether to show where the notes are before asking them from memory. */
 export function needsHelp(passed: boolean, answers: readonly boolean[]): boolean {
   const latest = answers.slice(-PASS_WINDOW);
   const right = latest.filter(Boolean).length;
   if (passed) return latest.length >= ENOUGH && right / latest.length < 0.6;
-  return latest.length < PASS_WINDOW || right < PASS_RIGHT;
+  return latest.length < ENOUGH || right / latest.length < HELP_UNTIL;
 }

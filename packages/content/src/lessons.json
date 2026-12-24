@@ -21,7 +21,7 @@
       "es": "Cada traste sube medio tono. Entre E y F, y entre B y C, hay un solo traste; entre las demás notas naturales hay dos. En el traste 12 todo vuelve a empezar, una octava más arriba.",
       "en": "Each fret goes up a half step. E to F and B to C are one fret apart; the other natural notes are two apart. At fret 12 everything starts again, an octave higher."
     },
-    "exercises": ["one-note", "chromatic", "random", "random-low", "dots"]
+    "exercises": ["one-note", "chromatic", "random", "random-low", "dots", "random-five"]
   },
   {
     "id": "sharps",

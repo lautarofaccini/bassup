@@ -21,7 +21,7 @@ import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import { createCues } from "./cues.ts";
 import { Heading } from "./Heading.tsx";
 import { HelpButton } from "./Help.tsx";
-import { onSpace } from "./keys.ts";
+import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
@@ -261,7 +261,7 @@ export function Tempo(props: {
     prepare();
   }
   const toggle = () => (phase() === "paused" ? resume() : pause());
-  onSpace(toggle);
+  onToggle(toggle);
 
   /** Tells a note that is not one of those around this moment. */
   function check(midi: number) {

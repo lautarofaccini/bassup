@@ -1,17 +1,22 @@
 import { encodeWav, type HeardNote } from "@bassup/audio";
 import { exerciseLibrary, type Trial, type TrialStep, trialLibrary } from "@bassup/content";
 import { hzToMidi, pitchClassOf, type TempoResult } from "@bassup/core";
+import type { HandsFrame } from "@bassup/vision/move";
 import { createSignal, For, lazy, Match, onCleanup, Show, Switch } from "solid-js";
+import type { Film } from "./CameraTrial.tsx";
 import { createCues, speak } from "./cues.ts";
 import { Example, ExamplePlaces, rangeOf } from "./Example.tsx";
-import { onSpace } from "./keys.ts";
+import { timestamp } from "./files.ts";
+import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { noteName } from "./names.ts";
 import { isPlayable } from "./plan.ts";
 import { BUILD, platform } from "./platform.ts";
+import { SaveFiles } from "./SaveFiles.tsx";
 import { settings, t, tuning } from "./settings.ts";
 import { Tempo } from "./Tempo.tsx";
+import { addSight, type Recognized, recognizeSound } from "./techniques.ts";
 
 /** Only who uses the camera loads it. */
 const CameraTrial = lazy(async () => ({
@@ -34,6 +39,10 @@ const NOBODY_MS = 15_000;
 const CALM_MS = 3000;
 /** Plucks from before a pause do not end it, in seconds. */
 const PAUSE_DEAF = 0.5;
+/** The microphone hears the last click of the count this late, in seconds. */
+const CLICK_ECHO = 0.6;
+/** What was recognized stays on the screen this long. */
+const RESULT_MS = 3000;
 /** Count and result around a series, in seconds. */
 const AROUND_SERIES = 14;
 /** To place the camera and mark the neck, and for each note, in seconds. */
@@ -70,12 +79,19 @@ const canPlay = (step: TrialStep) => {
 
 function secondsOf(step: TrialStep) {
   if (step.kind === "play") return step.seconds;
+  if (step.kind === "film") return CAMERA_SETUP;
   if (step.kind === "camera") return CAMERA_SETUP + step.positions.length * CAMERA_NOTE;
   return step.runs * AROUND_SERIES;
 }
 
 const minutesOf = ({ steps }: Trial) =>
   Math.ceil(steps.reduce((sum, step) => sum + INTRO + secondsOf(step), 0) / 60);
+
+/** One part alone, with the camera if the trial films. */
+const only = (trial: Trial, step: TrialStep): Trial => ({
+  ...trial,
+  steps: trial.steps.filter((each) => each === step || each.kind === "film"),
+});
 
 /** What the app needs to measure now. */
 export function Trials(props: {
@@ -105,12 +121,9 @@ export function Trials(props: {
               <details>
                 <summary>{t().choosePart}</summary>
                 <div class="toggles">
-                  <For each={trial.steps.filter(canPlay)}>
+                  <For each={trial.steps.filter((step) => canPlay(step) && step.kind !== "film")}>
                     {(step) => (
-                      <button
-                        type="button"
-                        onClick={() => props.onStart({ ...trial, steps: [step] })}
-                      >
+                      <button type="button" onClick={() => props.onStart(only(trial, step))}>
                         {step.name[settings.language]}
                       </button>
                     )}
@@ -141,7 +154,7 @@ export interface TrialReport {
   readonly video: Blob | null;
 }
 
-type RunPhase = "read" | "example" | "still" | "count" | "on" | "paused";
+type RunPhase = "read" | "example" | "still" | "count" | "on" | "result" | "paused";
 
 /** One step after another, without touching the screen. */
 export function TrialRun(props: {
@@ -162,6 +175,9 @@ export function TrialRun(props: {
   const [wrong, setWrong] = createSignal<string | null>(null);
   /** It stopped by itself because nothing sounded. */
   const [missed, setMissed] = createSignal(false);
+  const [film, setFilm] = createSignal<Film | null>(null);
+  /** Null while it is being worked out. */
+  const [found, setFound] = createSignal<Recognized[] | null>(null);
   const step = () => steps[index()] as TrialStep;
   const cues = createCues();
   let cancel = () => {};
@@ -175,12 +191,14 @@ export function TrialRun(props: {
   onCleanup(() => {
     cancel();
     cues.close();
+    film()?.close();
   });
 
   /** Nobody is recorded during a pause. */
   function hold(on: boolean) {
     if (on === (pausedAt !== null)) return;
     input.record(!on);
+    film()?.hold(on);
     if (pausedAt !== null) {
       pauses.push([round(pausedAt, 2), round(input.now() - pausedAt, 2)]);
     }
@@ -193,6 +211,8 @@ export function TrialRun(props: {
     cues.silence();
     hold(false);
     runs.length = 0;
+    // The camera is already there when its part is asked again.
+    if (steps[at]?.kind === "film" && film()) return void goTo(at + 1);
     if (at >= steps.length) return void finish();
     setIndex(at);
     setHeard(0);
@@ -272,7 +292,10 @@ export function TrialRun(props: {
     let started = 0;
     let lastSound = 0;
     const notes: number[][] = [];
+    const frames: HandsFrame[] = [];
+    const stopFilm = film()?.watch((frame) => frames.push({ ...frame, at: frame.at - from }));
     const stopNotes = input.onNote((note: HeardNote) => {
+      if (note.attack - from < CLICK_ECHO && note.level < loudness().gate) return;
       const pitch = hzToMidi(note.hz, tuning().a4Hz);
       notes.push([
         round(note.attack - from, 2),
@@ -289,7 +312,7 @@ export function TrialRun(props: {
       setWrong(isRight ? null : t().playedInstead(noteName(midi), noteName(range[0])));
     });
     const stopLevels = input.onLevel((level) => {
-      if (level < loudness().gate) return;
+      if (level < loudness().gate || (!started && input.now() - from < CLICK_ECHO)) return;
       lastSound = performance.now();
       started ||= lastSound;
     });
@@ -306,13 +329,51 @@ export function TrialRun(props: {
       const isOver = notes.length >= now.expected && at - lastSound > CALM_MS;
       if (rest > 0 && !isOver) return;
       keep({ from: round(from, 2), expected: now.expected, heard: notes.length, notes });
-      goTo(index() + 1);
+      if (now.example.some(({ how }) => how !== "pluck")) void showResult(from, notes, frames);
+      else goTo(index() + 1);
     }, 200);
     cancel = () => {
+      stopFilm?.();
       clearInterval(timer);
       stopNotes();
       stopLevels();
     };
+  }
+
+  /** What it recognized in the part that just ended. */
+  async function showResult(from: number, notes: number[][], frames: HandsFrame[]) {
+    cancel();
+    let timer = 0;
+    let isOver = false;
+    cancel = () => {
+      isOver = true;
+      clearTimeout(timer);
+    };
+    setFound(null);
+    setLeft(null);
+    setWrong(null);
+    setPhase("result");
+    const result = results.get(step().id);
+    const heard = await recognizeSound(listening, from).catch((error) => {
+      console.error(error);
+      return null;
+    });
+    const plucks = notes.map(([at = 0, pitch = 0]) => ({ at, pitch }));
+    const all = heard && addSight(heard, plucks, frames);
+    if (result && all) {
+      result.techniques = all.map(({ technique, at, from: low, to, heard: sound, seen }) => [
+        technique,
+        round(at, 2),
+        round(low, 1),
+        round(to, 1),
+        ...(film() ? [sound, seen] : []),
+      ]);
+      if (film())
+        result.withHand = `${frames.filter(({ hands }) => hands.length > 0).length}/${frames.length}`;
+    }
+    if (isOver) return;
+    setFound(all ?? []);
+    timer = window.setTimeout(() => goTo(index() + 1), RESULT_MS);
   }
 
   function pause() {
@@ -330,7 +391,7 @@ export function TrialRun(props: {
   /** Series and camera have a pause of their own. */
   const isOwn = () => phase() === "on" && step().kind !== "play";
   const toggle = () => (phase() === "paused" ? goTo(index()) : pause());
-  onSpace(() => {
+  onToggle(() => {
     if (!isOwn()) toggle();
   });
 
@@ -361,6 +422,13 @@ export function TrialRun(props: {
       stopped = true;
       keep({ runs: runs.splice(0) });
     }
+    const filmed = film();
+    if (filmed) {
+      const { data, film: recorded } = await filmed.finish();
+      video = recorded;
+      const { id } = trial.steps.find(({ kind }) => kind === "film") as TrialStep;
+      results.set(id, { step: id, ...data });
+    }
     const report = input.report();
     const recording = await input.recording();
     props.onFinish({
@@ -389,7 +457,7 @@ export function TrialRun(props: {
 
   const camera = () => {
     const now = step();
-    return phase() === "on" && now.kind === "camera" ? now : undefined;
+    return phase() === "on" && (now.kind === "camera" || now.kind === "film") ? now : undefined;
   };
   const series = () => {
     const now = step();
@@ -406,6 +474,7 @@ export function TrialRun(props: {
       example: t().example,
       still: t().getReady,
       on: t().now,
+      result: t().recognized,
       paused: t().paused,
     };
     return texts[phase() as keyof typeof texts];
@@ -413,6 +482,14 @@ export function TrialRun(props: {
   const feedback = () => {
     if (phase() === "paused") return missed() ? t().notHeardPart : t().pausedHint;
     if (phase() === "still") return t().mute;
+    if (phase() === "result") {
+      const all = found();
+      if (!all) return t().recognizing;
+      const counts = Map.groupBy(all, ({ technique }) => technique);
+      return all.length === 0
+        ? t().noTechnique
+        : [...counts].map(([name, { length }]) => `${t().techniques[name]} ×${length}`).join(" · ");
+    }
     if (phase() !== "on") return "\u00a0";
     const seconds = left();
     return (
@@ -420,6 +497,15 @@ export function TrialRun(props: {
       (seconds === null ? "\u00a0" : `${t().heardNotes(heard())} · ${t().seconds(seconds)}`)
     );
   };
+  const filmView = (
+    <Show when={step().kind !== "film" && film()}>
+      {(now) => (
+        <div class="view little" style={{ "--ratio": now().ratio }}>
+          {now().video}
+        </div>
+      )}
+    </Show>
+  );
   const partButtons = () => (
     <>
       <button type="button" onClick={() => goTo(index())}>
@@ -476,6 +562,7 @@ export function TrialRun(props: {
                 </Show>
               )}
             </Show>
+            {filmView}
           </section>
           <footer>
             <Level input={input} gate={loudness().gate} />
@@ -489,13 +576,17 @@ export function TrialRun(props: {
             step={now}
             listening={listening}
             onPause={hold}
-            onFinish={(data, film) => {
-              video = film;
+            onReady={(ready) => {
+              setFilm(ready);
+              goTo(index() + 1);
+            }}
+            onFinish={(data, recorded) => {
+              video = recorded;
               keep(data);
               goTo(index() + 1);
             }}
-            onStop={(data, film) => {
-              video = film;
+            onStop={(data, recorded) => {
+              video = recorded;
               stopped = true;
               if (data) keep(data);
               void finish();
@@ -511,7 +602,7 @@ export function TrialRun(props: {
                 exercise={exercise}
                 listening={listening}
                 past={{ passed: false, skills: new Map(), lastStep: null, runs: [] }}
-                limit={{ ms: Number.POSITIVE_INFINITY, answers: now.runs }}
+                limit={{ ms: Number.POSITIVE_INFINITY, answers: now.runs, early: false }}
                 onLimit={endSeries}
                 onFinish={finish}
                 trial={{
@@ -534,18 +625,22 @@ export function TrialSummary(props: { report: TrialReport; onBack: () => void })
   const { trial, data, wav, video } = props.report;
   const [comment, setComment] = createSignal("");
   const [copied, setCopied] = createSignal(false);
-  const url = wav && URL.createObjectURL(wav);
-  const videoUrl = video && URL.createObjectURL(video);
-  const file = `bassup-${trial.id}-${platform()}-${settings.tuningId}`;
-  onCleanup(() => {
-    if (url) URL.revokeObjectURL(url);
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
-  });
+  const file = `bassup-${trial.id}-${platform()}-${settings.tuningId}-${timestamp()}`;
+  const done = () => {
+    if (data.complete) markDone(trial);
+  };
   // One step per line: short enough to paste in a chat.
   const text = () =>
     JSON.stringify({ ...data, ...(comment().trim() && { comment: comment().trim() }) }, null, 1)
       .replace(/\n {3,}/g, " ")
       .replace(/\n {2}\}/g, " }");
+  const files = () => [
+    { name: `${file}.txt`, blob: new Blob([text()], { type: "text/plain" }) },
+    ...(wav ? [{ name: `${file}.wav`, blob: wav }] : []),
+    ...(video
+      ? [{ name: `${file}.${video.type.includes("mp4") ? "mp4" : "webm"}`, blob: video }]
+      : []),
+  ];
   return (
     <main class="setup">
       <h1>{t().testDone}</h1>
@@ -555,35 +650,17 @@ export function TrialSummary(props: { report: TrialReport; onBack: () => void })
         <textarea rows="3" value={comment()} onInput={(e) => setComment(e.currentTarget.value)} />
       </label>
       <div class="actions">
+        <SaveFiles files={files} onSaved={done} />
         <button
           type="button"
-          class="primary"
           onClick={async () => {
             await navigator.clipboard.writeText(text());
-            if (data.complete) markDone(trial);
+            done();
             setCopied(true);
           }}
         >
           {copied() ? t().copied : t().copy}
         </button>
-        <Show when={url}>
-          {(href) => (
-            <a class="button" href={href()} download={`${file}.wav`}>
-              {t().download}
-            </a>
-          )}
-        </Show>
-        <Show when={videoUrl}>
-          {(href) => (
-            <a
-              class="button"
-              href={href()}
-              download={`${file}.${video?.type.includes("mp4") ? "mp4" : "webm"}`}
-            >
-              {t().downloadVideo}
-            </a>
-          )}
-        </Show>
         <button type="button" onClick={() => props.onBack()}>
           {t().back}
         </button>

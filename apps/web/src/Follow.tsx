@@ -12,7 +12,7 @@ import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import { createCues, speak } from "./cues.ts";
 import { Heading } from "./Heading.tsx";
 import { HelpButton } from "./Help.tsx";
-import { onSpace } from "./keys.ts";
+import { onToggle } from "./keys.ts";
 import { Neck } from "./Neck.tsx";
 import { headingOf, spokenStep, stepTitle } from "./names.ts";
 import { type Past, saveFollowed } from "./progress.ts";
@@ -74,7 +74,7 @@ function Stage(props: {
   neck: JSX.Element;
   children: JSX.Element;
 }) {
-  onSpace(() => props.onPause());
+  onToggle(() => props.onPause());
   return (
     <main class="stage" classList={{ resting: props.paused }}>
       <header>
@@ -168,6 +168,7 @@ function FollowQuestions(props: FollowProps) {
 
   function advance() {
     log.count();
+    if (!step().guided) questions.follow(step());
     if (questions.atStart() && log.isOver(props.limit)) return props.onLimit?.(log.result());
     ask(questions.next());
   }

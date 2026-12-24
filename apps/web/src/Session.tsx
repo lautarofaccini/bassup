@@ -103,8 +103,12 @@ export function Session(props: {
     if (closed) return;
     const limit =
       plan.kind === "test"
-        ? { ms: Number.POSITIVE_INFINITY, answers: PASS_WINDOW }
-        : { ms: blockLength(plan.minutes, ms), answers: Number.POSITIVE_INFINITY };
+        ? { ms: Number.POSITIVE_INFINITY, answers: PASS_WINDOW, early: false }
+        : {
+            ms: blockLength(plan.minutes, ms),
+            answers: Number.POSITIVE_INFINITY,
+            early: true,
+          };
     const exercise = limit.ms < SHORTEST_BLOCK ? undefined : choose();
     if (!exercise) return finish();
     // In a test it would give the answers away.

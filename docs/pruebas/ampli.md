@@ -21,4 +21,4 @@ Sirve para saber si la app detecta bien un bajo real por micrófono. Se hace una
 
 - El resultado copiado, que ya dice de qué equipo es.
 - Si se tocó mal alguna nota, cuál.
-- Si alguna falló, la grabación: **Bajar grabación** y guardarla en `grabaciones/`, que git ignora.
+- Si alguna falló, la grabación: **Guardar todo**, en `grabaciones/`, que git ignora.

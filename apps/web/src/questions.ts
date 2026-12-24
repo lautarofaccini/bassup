@@ -1,14 +1,15 @@
 import type { Exercise } from "@bassup/content";
 import {
+  createLearning,
   exerciseSteps,
   fretsFor,
   type ItemProgress,
+  isPassed,
   itemKey,
+  type NeckQuestion,
   neckQuestions,
   needsHelp,
-  nextQuestion,
   questionKey,
-  recordAnswer,
   resumeAt,
   type Step,
   startingProgress,
@@ -22,7 +23,6 @@ const RANDOM = {
   semitones: null,
   pattern: null,
   root: null,
-  guided: false,
   prompt: "note",
   around: [],
   slot: null,
@@ -48,7 +48,12 @@ export interface Result {
 export interface Limit {
   readonly ms: number;
   readonly answers: number;
+  /** Goes on as soon as nothing is left to learn. */
+  readonly early: boolean;
 }
+
+/** An exercise that went well ends after this many answers, at least. */
+const ENOUGH = 6;
 
 /** Longer than this on a question, nobody is playing. */
 const AWAY = 30_000;
@@ -74,17 +79,24 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
   const options = neckOptions(exercise);
   const questions = neckQuestions(bass, tuned, options);
   const steps = exerciseSteps(exercise, bass, tuned, options);
+  const skillOf = (each: NeckQuestion) =>
+    past.skills.get(itemKey(exercise, tuned, { ...RANDOM, ...each }));
   /** Decides what to ask when the order is random. */
   const weights = new Map(
     questions.map((each) => {
-      const key = itemKey(exercise, tuned, { ...RANDOM, ...each });
-      return [questionKey(each), startingProgress(past.skills.get(key), Date.now())];
+      return [questionKey(each), startingProgress(skillOf(each), Date.now())];
     }),
   );
-  const keyOf = ({ string, pitchClass }: Step) => questionKey({ string: string ?? 0, pitchClass });
+  const questionOf = ({ string, pitchClass }: Step) => ({ string: string ?? 0, pitchClass });
+  const lowestFret = (each: NeckQuestion) => fretsFor(bass, tuned, each)[0] ?? 0;
+  /** A test asks for everything. */
+  const learning = createLearning(
+    questions.toSorted((a, b) => a.string - b.string || lowestFret(a) - lowestFret(b)),
+    (each) => help === "never" || past.passed || (skillOf(each)?.box ?? 0) > 0,
+    weights,
+  );
   const answers: boolean[] = [];
   let position = resumeAt(steps, past.lastStep);
-  let previous: ReturnType<typeof nextQuestion> | null = null;
   let skipsHelp = false;
 
   /** Leaves out the series with help when they are not needed. */
@@ -111,19 +123,27 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
     atStart: () => steps.length === 0 || steps[position % steps.length]?.first === true,
     answer(step: Step, right: boolean) {
       answers.push(right);
-      weights.set(keyOf(step), recordAnswer(weights.get(keyOf(step)), right));
+      learning.answer(questionOf(step), right);
+    },
+    /** It was asked without checking the answer. */
+    follow: (step: Step) => learning.answer(questionOf(step), true),
+    /** The player just met it, so it takes longer to find. */
+    isNew: (step: Step) => steps.length === 0 && learning.isNew(questionOf(step)),
+    /** Going on would only repeat what is known. */
+    isDone(): boolean {
+      if (steps.length > 0) return isPassed(answers.toReversed(), false);
+      return learning.isDone() && answers.length >= ENOUGH && answers.slice(-ENOUGH).every(Boolean);
     },
     next(): Step {
       skipHelp();
       const step = steps[position++ % steps.length];
       if (step) return step;
-      previous = nextQuestion(questions, weights, previous);
-      const { string } = previous;
-      const at = fretsFor(bass, tuned, previous, Math.max(12, options.maxFret)).map((fret) => ({
-        string,
-        fret,
-      }));
-      return { ...RANDOM, ...previous, at };
+      const { question, guided } = learning.next();
+      const { string } = question;
+      // The lesson is about the closest one. An answer may be anywhere.
+      const highest = guided ? options.maxFret : Math.max(12, options.maxFret);
+      const at = fretsFor(bass, tuned, question, highest).map((fret) => ({ string, fret }));
+      return { ...RANDOM, ...question, guided, at };
     },
   };
 }

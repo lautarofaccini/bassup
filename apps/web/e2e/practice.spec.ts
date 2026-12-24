@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
-import { CALIBRATION, writeBass } from "./bass.ts";
+import { CALIBRATION, saveInDownloads, writeBass } from "./bass.ts";
 
 /** Opens the app with a recording as microphone. */
 async function open(wav: string, baseURL: string | undefined, run: (page: Page) => Promise<void>) {
@@ -19,6 +19,7 @@ async function open(wav: string, baseURL: string | undefined, run: (page: Page) 
     await page.addInitScript(() => {
       Math.random = () => 0;
     });
+    await saveInDownloads(page);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
@@ -39,6 +40,12 @@ async function practise(page: Page, name: string) {
   // The first time, its concept is explained.
   const start = page.getByRole("button", { name: "Empezar" });
   if (await start.isVisible()) await start.click();
+}
+
+/** Asks from memory from the start. */
+async function takeTest(page: Page, unit: number) {
+  await page.getByRole("button", { name: "Ya sé tocar" }).click();
+  await page.getByRole("button", { name: "Rendir la etapa" }).nth(unit).click();
 }
 
 /** Every text shown from now on, even if it lasts less than a check. */
@@ -79,11 +86,10 @@ test("the amp test hears the first positions", async ({ baseURL }, info) => {
     const result = JSON.parse((await page.locator("pre").textContent()) ?? "");
     expect(result).toMatchObject({ right: "5/5", extra: 0, tuning: "bass-4-e" });
     for (const step of result.steps) expect(step.heard.confirmMs).toBeLessThan(120);
-    const download = page.waitForEvent("download");
-    await page.getByRole("link", { name: "Bajar grabación" }).click();
-    expect((await download).suggestedFilename()).toBe("bassup-bass-4-e.wav");
-    const saving = page.waitForEvent("download");
-    await page.getByRole("link", { name: "Bajar etiquetas" }).click();
+    const saving = page.waitForEvent("download", (each) =>
+      each.suggestedFilename().endsWith("-labels.txt"),
+    );
+    await page.getByRole("button", { name: "Guardar todo" }).click();
     const label = JSON.parse(readFileSync(await (await saving).path(), "utf8"));
     expect(label.tuning).toEqual(["E1", "A1", "D2", "G2"]);
     expect(label.notes).toHaveLength(5);
@@ -160,7 +166,7 @@ test("practice shows the answer and then waits when nobody plays", async ({ base
   const wav = info.outputPath("silence.wav");
   writeBass(wav, CALIBRATION, 90);
   await open(wav, baseURL, async (page) => {
-    await practise(page, "Notas al azar");
+    await takeTest(page, 0);
     await expect(page.getByText("Está acá. Tocala para seguir.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("img", { name: /Traste|Al aire/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 60_000 });
@@ -172,13 +178,13 @@ test("pauses and skips from the bass", async ({ baseURL }, info) => {
   const wav = info.outputPath("gestures.wav");
   const three = (at: number, midi: number) =>
     [0, 0.25, 0.5].map((later) => ({ at: at + later, midi, length: 0.24 }));
-  writeBass(wav, [...CALIBRATION, ...three(9, 28), { at: 12, midi: 33 }, ...three(16, 43)], 60);
+  writeBass(wav, [...CALIBRATION, ...three(14, 28), { at: 18, midi: 33 }, ...three(23, 43)], 60);
   await open(wav, baseURL, async (page) => {
-    await practise(page, "Notas al azar");
-    await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 20_000 });
+    await takeTest(page, 1);
+    await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("0 de 0 a la primera")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "C (Do)" })).toBeVisible({ timeout: 5000 });
-    await expect(page.getByRole("heading", { name: "D (Re)" })).toBeVisible({ timeout: 6000 });
+    await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("2ª cuerda: D (Re)")).toBeVisible({ timeout: 8000 });
     await expect(page.getByText("0 de 1 a la primera")).toBeVisible();
   });
 });
@@ -223,6 +229,8 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
     await expect(page.getByText("65 bpm")).toBeVisible();
     await page.getByRole("button", { name: "Terminar" }).click();
     await expect(page.getByText("1 de 1 series limpias")).toBeVisible();
+    await page.getByRole("button", { name: "Volver" }).click();
+    await expect(page.getByRole("heading", { name: "Modo libre" })).toBeVisible();
     await page.getByRole("button", { name: "Volver" }).click();
     await page.getByRole("button", { name: "Tu progreso" }).click();
     await expect(page.getByText("Pulso en una nota: 60 bpm")).toBeVisible();
@@ -364,10 +372,11 @@ test("remembers the microphone, and measures again when it hears nothing", async
   const wav = info.outputPath("again.wav");
   writeBass(wav, CALIBRATION, 60);
   await open(wav, baseURL, async (page) => {
-    const question = page.getByText("De memoria");
+    const question = page.getByText("Mirá dónde está y tocala");
     const calibration = page.getByRole("heading", { name: "Tocá tres notas sueltas" });
     const stop = async () => {
       await page.getByRole("button", { name: "Terminar" }).click();
+      await page.getByRole("button", { name: "Volver" }).click();
       await page.getByRole("button", { name: "Volver" }).click();
     };
     await practise(page, "Notas al azar");

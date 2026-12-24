@@ -18,6 +18,8 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 8. **Enseña lo que dice enseñar.** Un ejercicio entra si sirve para aprender algo concreto y se puede saber si se aprendió.
 9. **Sin tocar la pantalla mientras se toca.** Todo entra en la pantalla: nunca hay que desplazarla.
 10. **Siempre se sabe qué está pasando.** Cuándo mirar, cuándo tocar y si lo que sonó estaba mal.
+11. **De menos a más.** Quien nunca tocó empieza con muy poco. Primero se muestra y después se pide de memoria. Lo que ya se sabe no se repite como un trámite.
+12. **Predecible.** Responde al tacto, avisa antes de salir de algo y pregunta dónde guardar.
 
 ## Decisiones de producto
 
@@ -25,6 +27,7 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - Por ahora, solo bajo. La guitarra queda para más adelante.
 - El navegador alcanza para los ejercicios básicos. Los que necesitan respuesta rápida son para la app de escritorio.
 - Tiene que funcionar con micrófono y ampli, que es lo que tiene quien no compró una interfaz.
+- La cámara y el micrófono tienen que servir como están pensados, también con equipos malos. El micrófono y la cámara actuales del dueño son el caso malo de prueba.
 - El celular de referencia es el Poco X6 Pro. Después se suman otros.
 - La cámara empieza cuando termine lo que está en curso (2026-12-23). Lo primero es ver qué dedo pisa en los ejercicios de técnica.
 - La cámara ubica el mástil sola, por sus puntos, trastes y cuerdas, y sabe en todo momento dónde está cada cosa.
@@ -32,6 +35,9 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - Se quieren probar las dos formas de corregir: en el momento y al terminar ([ADR 0007](adr/0007-modos-de-devolucion.md)).
 - Se puede elegir qué cuerdas y qué notas practicar.
 - La app tiene que entender cómo se toca, no solo qué nota: hammer-on, pull-off, bends, tapping, acordes, cuerdas que quedan sonando o se apagan, y cuánto dura cada nota. Puede ser al terminar, no en tiempo real.
+- Las técnicas se reconocen con el sonido y con la cámara juntos: el sonido da las notas y la cámara, qué dedo o qué mano se movió, y hacia dónde.
+- Compartir una prueba tiene que llevar pocos pasos, también desde el celular.
+- Las grabaciones y los proyectos parecidos de otros sirven para mejorar el reconocimiento, respetando sus licencias.
 - Se tiene que poder cargar una tablatura, practicarla entera o por secciones, y saber si se tocó bien.
 - La app de escritorio se actualiza con un botón.
 - Cada concepto se explica la primera vez que aparece, y también a pedido con un botón de ayuda.

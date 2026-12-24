@@ -1,6 +1,8 @@
 // No console window next to the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod files;
+
 use std::sync::Mutex;
 
 use bassup_capture::{Capture, Device, Event, Info, OpenError, Options, devices, open};
@@ -112,7 +114,10 @@ fn main() {
             audio_recording,
             audio_close,
             update_check,
-            update_install
+            update_install,
+            files::save_folder,
+            files::save_folder_choose,
+            files::save_file
         ])
         .run(generate_context!())
         .expect("the window could not be opened");

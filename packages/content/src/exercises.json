@@ -6,7 +6,11 @@
       "es": "Cuerdas al aire",
       "en": "Open strings"
     },
-    "kind": "openStrings"
+    "kind": "random",
+    "neck": {
+      "maxFret": 0,
+      "accidentals": true
+    }
   },
   {
     "id": "one-note",
@@ -56,6 +60,18 @@
   },
   {
     "id": "random-low",
+    "module": "fretboard",
+    "name": {
+      "es": "Notas al azar hasta el traste 3",
+      "en": "Random notes up to fret 3"
+    },
+    "kind": "random",
+    "neck": {
+      "maxFret": 3
+    }
+  },
+  {
+    "id": "random-five",
     "module": "fretboard",
     "name": {
       "es": "Notas al azar hasta el traste 5",

@@ -156,9 +156,19 @@ export function findTouch(
   frames: readonly Tips[],
   positions: readonly Position[],
 ): Touch | null {
-  if (frames.length === 0) return null;
-  const spots = frames.map((tips) => tips.map((tip) => view.spotOf(tip)));
-  const fingers = frames[0]?.length ?? 0;
+  return touchOf(
+    frames.map((tips) => tips.map((tip) => view.spotOf(tip))),
+    positions,
+  );
+}
+
+/** The same, with the fingertips already on the neck. */
+export function touchOf(
+  spots: readonly (readonly NeckSpot[])[],
+  positions: readonly Position[],
+): Touch | null {
+  if (spots.length === 0) return null;
+  const fingers = spots[0]?.length ?? 0;
   let best: Touch | null = null;
   for (const { string, fret } of positions) {
     if (fret === 0) continue;

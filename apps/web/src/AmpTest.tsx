@@ -1,12 +1,14 @@
 import { encodeWav, type HeardNote } from "@bassup/audio";
 import { formatNote, hzToMidi } from "@bassup/core";
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, onCleanup } from "solid-js";
+import { timestamp } from "./files.ts";
 import { Heading } from "./Heading.tsx";
-import { onSpace } from "./keys.ts";
+import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, stringName } from "./names.ts";
+import { SaveFiles } from "./SaveFiles.tsx";
 import { instrument, settings, t, tuning } from "./settings.ts";
 
 /** Longest recording. A test at an easy pace takes about half. */
@@ -94,7 +96,7 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
     input.record(false);
     setPhase("paused");
   }
-  onSpace(toggle);
+  onToggle(toggle);
 
   function ask(at: number) {
     if (at >= steps.length) return finish(steps.length);
@@ -235,12 +237,17 @@ export function TestSummary(props: {
 }) {
   const [copied, setCopied] = createSignal(false);
   const failed = () => props.result.steps.filter((step) => !isRight(step));
-  const wavUrl = props.result.wav && URL.createObjectURL(props.result.wav);
-  const labelsUrl = URL.createObjectURL(new Blob([props.result.labels]));
-  onCleanup(() => {
-    if (wavUrl) URL.revokeObjectURL(wavUrl);
-    URL.revokeObjectURL(labelsUrl);
-  });
+  const file = `bassup-${settings.tuningId}-${timestamp()}`;
+  const plain = (text: string) => new Blob([text], { type: "text/plain" });
+  const files = [
+    { name: `${file}.txt`, blob: plain(props.result.json) },
+    ...(props.result.wav
+      ? [
+          { name: `${file}.wav`, blob: props.result.wav },
+          { name: `${file}-labels.txt`, blob: plain(props.result.labels) },
+        ]
+      : []),
+  ];
   return (
     <main class="setup">
       <h1>{t().testDone}</h1>
@@ -255,11 +262,11 @@ export function TestSummary(props: {
           )}
         </For>
       </ul>
-      <p>{t().testShare}</p>
+      <p>{t().trialShare}</p>
       <div class="actions">
+        <SaveFiles files={() => files} />
         <button
           type="button"
-          class="primary"
           onClick={async () => {
             await navigator.clipboard.writeText(props.result.json);
             setCopied(true);
@@ -267,18 +274,6 @@ export function TestSummary(props: {
         >
           {copied() ? t().copied : t().copy}
         </button>
-        <Show when={wavUrl}>
-          {(url) => (
-            <>
-              <a class="button" href={url()} download={`bassup-${settings.tuningId}.wav`}>
-                {t().download}
-              </a>
-              <a class="button" href={labelsUrl} download={`bassup-${settings.tuningId}.json`}>
-                {t().downloadLabels}
-              </a>
-            </>
-          )}
-        </Show>
         <button type="button" onClick={() => props.onAgain()}>
           {t().again}
         </button>

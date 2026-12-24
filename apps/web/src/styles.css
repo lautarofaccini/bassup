@@ -15,6 +15,10 @@
 * {
   box-sizing: border-box;
 }
+html {
+  /* Pulling down would load the page again in the middle of an exercise. */
+  overscroll-behavior-y: none;
+}
 body {
   margin: 0;
 }
@@ -39,10 +43,10 @@ button,
   cursor: pointer;
   text-align: center;
   text-decoration: none;
-}
-button:hover,
-.button:hover {
-  border-color: var(--accent);
+  /* Without waiting for a second tap, nor selecting the text. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 :focus-visible {
   outline: 3px solid var(--accent);
@@ -135,6 +139,12 @@ pre {
   gap: clamp(0.2rem, 2vh, 0.8rem);
   overflow: auto;
   text-align: center;
+}
+/* A tap pauses. */
+.prompt {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .prompt > * {
   flex: none;
@@ -567,6 +577,18 @@ summary {
   margin-right: 0.5rem;
 }
 
+.toast {
+  position: fixed;
+  z-index: 1;
+  inset: auto 1rem 1.5rem;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0.8rem 1.2rem;
+  border-radius: 0.6rem;
+  background: var(--text);
+  color: var(--background);
+}
+
 .comment {
   display: grid;
   gap: 0.4rem;
@@ -657,4 +679,18 @@ dialog::backdrop {
 }
 .view .marking {
   cursor: crosshair;
+}
+
+/* What is pressed shows it at once. */
+@media (hover: hover) {
+  button:hover:enabled {
+    border-color: var(--accent);
+  }
+}
+button:active:enabled {
+  transform: scale(0.97);
+  filter: brightness(1.35);
+}
+.primary:active:enabled {
+  filter: brightness(0.8);
 }

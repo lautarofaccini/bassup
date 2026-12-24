@@ -195,7 +195,7 @@ test("a test asks from memory and goes on by itself", async ({ baseURL }, info) 
     await expect(heading("Cuerdas al aire")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("De memoria")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("Mirá dónde está")).toBeHidden();
-    await expect(heading("Notas al azar hasta el traste 5")).toBeVisible({ timeout: 60_000 });
+    await expect(heading("Notas al azar hasta el traste 3")).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "Terminar" }).click();
     await expect(heading("Todavía no")).toBeVisible();
     await expect(page.locator(".list")).toContainText(/Cuerdas al aire \d+\/\d+/);

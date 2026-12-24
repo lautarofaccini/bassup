@@ -11,6 +11,7 @@ import {
 } from "@bassup/core";
 import type { Overview } from "@bassup/db";
 import { createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { saveFiles } from "./files.ts";
 import { stringName } from "./names.ts";
 import {
   createProfile,
@@ -179,14 +180,6 @@ function Tempos() {
   );
 }
 
-function download(blob: Blob, name: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-}
-
 export function ProgressScreen(props: { onBack: () => void }) {
   const [all, { refetch }] = createResource(() => settings.profileId, overview);
   const [message, setMessage] = createSignal("");
@@ -246,7 +239,9 @@ export function ProgressScreen(props: { onBack: () => void }) {
           type="button"
           onClick={async () => {
             const date = new Date().toISOString().slice(0, 10);
-            download(await exportProgress(), `bassup-${date}.json`);
+            const file = { name: `bassup-${date}.json`, blob: await exportProgress() };
+            const saved = await saveFiles([file]);
+            if (saved) setMessage(saved.folder ? t().savedIn(saved.folder) : t().saved);
           }}
         >
           {t().exportProgress}

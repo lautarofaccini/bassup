@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { chromium, expect, type Page, test } from "@playwright/test";
 import { drawNeck } from "../../../packages/vision/test/draw-neck.ts";
-import { CALIBRATION, writeBass } from "./bass.ts";
+import { CALIBRATION, saveInDownloads, writeBass } from "./bass.ts";
 
 /** Runs a trial with a recording as microphone, up to what `until` waits for. */
 async function run(
@@ -22,6 +22,7 @@ async function run(
   });
   try {
     const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+    await saveInDownloads(page);
     const outside: string[] = [];
     page.on("request", (request) => {
       const own = new URL(baseURL ?? "http://localhost:4173").origin;
@@ -41,8 +42,11 @@ async function run(
     const report = JSON.parse((await page.locator("pre").textContent()) ?? "");
     expect(report).toMatchObject({ platform: "web", complete: false, comment: "todo bien" });
     const download = page.waitForEvent("download");
-    await page.getByRole("link", { name: "Bajar grabación" }).click();
-    expect((await download).suggestedFilename()).toBe(`bassup-${report.test}-web-bass-4-e.wav`);
+    await page.getByRole("button", { name: "Guardar todo" }).click();
+    expect((await download).suggestedFilename()).toMatch(
+      new RegExp(`^bassup-${report.test}-web-bass-4-e-[\\d-]+\\.txt$`),
+    );
+    await expect(page.getByText("Guardado en las descargas")).toBeVisible();
     await page.getByRole("button", { name: "Volver" }).click();
     await page.getByRole("button", { name: "Volver" }).click();
     await page.getByRole("button", { name: "Tu progreso" }).click();
@@ -94,7 +98,7 @@ test("a trial listens for a while and reports every note", async ({ baseURL }, i
   test.setTimeout(90_000);
   const wav = info.outputPath("play.wav");
   writeBass(wav, [...CALIBRATION, ...beats(9, 28)], 60);
-  const { steps } = await run(wav, baseURL, "Hammer-on", async (page) => {
+  const { steps } = await run(wav, baseURL, "Hammer-on, pull-off", async (page) => {
     await expect(page.getByText("dejala sonar")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("Así suena")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("¡Tocá ahora!")).toBeVisible({ timeout: 20_000 });
@@ -114,7 +118,7 @@ test("a part can be done alone, tells a wrong note and pauses", async ({ baseURL
   const { steps, pauses } = await run(
     wav,
     baseURL,
-    "Hammer-on",
+    "Hammer-on, pull-off",
     async (page) => {
       const wrong = page.getByText("Tocaste D (Re). Va E (Mi).");
       await expect(wrong).toBeVisible({ timeout: 40_000 });
@@ -129,6 +133,46 @@ test("a part can be done alone, tells a wrong note and pauses", async ({ baseURL
   );
   expect(steps).toEqual([]);
   expect(pauses).toHaveLength(1);
+});
+
+/** Hammer-ons from fret 5 to 7 of the highest string. */
+const hammers = (from: number) =>
+  Array.from({ length: 30 }, (_, i) => ({ at: from + 1.5 * i, midi: 48, hammer: 50, length: 1.2 }));
+
+test("a trial tells the technique that it recognized", async ({ baseURL }, info) => {
+  test.setTimeout(90_000);
+  const wav = info.outputPath("hammer.wav");
+  writeBass(wav, [...CALIBRATION, ...hammers(9)], 60);
+  const { steps } = await run(
+    wav,
+    baseURL,
+    "Hammer-on, pull-off",
+    (page) => expect(page.getByText(/Hammer-on ×\d/)).toBeVisible({ timeout: 60_000 }),
+    { part: "Hammer-on" },
+  );
+  const names = steps[0].techniques.map(([name]: string[]) => name);
+  expect(names.length).toBeGreaterThan(3);
+  expect(new Set(names)).toEqual(new Set(["hammer"]));
+});
+
+test("a trial films the techniques", async ({ baseURL }, info) => {
+  test.setTimeout(150_000);
+  const wav = info.outputPath("filmed.wav");
+  const neck = info.outputPath("neck.y4m");
+  writeBass(wav, [...CALIBRATION, ...hammers(9)], 60);
+  writeNeck(neck);
+  const { steps } = await run(
+    wav,
+    baseURL,
+    "Cámara: hammer-on",
+    (page) => expect(page.getByText(/Hammer-on ×\d/)).toBeVisible({ timeout: 120_000 }),
+    { camera: neck, part: "Hammer-on" },
+  );
+  expect(steps.map(({ step }: { step: string }) => step)).toEqual(["hammer-on", "neck"]);
+  expect(steps[1].neck).toBe("found");
+  // Nobody plays in front of this camera: the sound decides.
+  expect(steps[0].withHand).toMatch(/^0\/[1-9]/);
+  expect(steps[0].techniques[0]).toEqual(["hammer", expect.anything(), 48, 50, "hammer", null]);
 });
 
 test("a trial measures series without changing the progress", async ({ baseURL }, info) => {
@@ -152,7 +196,7 @@ test("the camera trial marks the neck and reports what it saw", async ({ baseURL
     length: 0.6,
   }));
   writeBass(wav, [...CALIBRATION, ...notes], 95);
-  const { steps } = await run(wav, baseURL, "Cámara", async (page) => {
+  const { steps } = await run(wav, baseURL, "Cámara: cuerda", async (page) => {
     await page.getByRole("button", { name: "Marcar el mástil" }).click({ timeout: 60_000 });
     await expect(page.getByText("la cuerda más grave cruza la cejuela")).toBeVisible({
       timeout: 60_000,
@@ -177,7 +221,7 @@ test("the camera is measured also when the bass is not heard", async ({ baseURL 
   test.setTimeout(120_000);
   const wav = info.outputPath("silent.wav");
   writeBass(wav, CALIBRATION, 100);
-  const { steps } = await run(wav, baseURL, "Cámara", async (page) => {
+  const { steps } = await run(wav, baseURL, "Cámara: cuerda", async (page) => {
     await page.getByRole("button", { name: "Marcar el mástil" }).click({ timeout: 60_000 });
     await page.getByRole("button", { name: "Foto en 5 segundos" }).click();
     await expect(page.getByText("la cuerda más grave cruza la cejuela")).toBeVisible({
@@ -201,7 +245,7 @@ test("the camera finds the neck by itself and starts", async ({ baseURL }, info)
   const { steps } = await run(
     wav,
     baseURL,
-    "Cámara",
+    "Cámara: cuerda",
     (page) => expect(page.getByText("2 de 24")).toBeVisible({ timeout: 90_000 }),
     { camera: neck },
   );

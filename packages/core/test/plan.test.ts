@@ -153,3 +153,10 @@ test("help goes away with right answers and comes back with mistakes", () => {
   expect(isStuck([...times(6, false), true, true])).toBe(true);
   expect(isStuck([...times(8, false), ...times(3, true)])).toBe(false);
 });
+
+test("what is solid waits longer than what is shaky, but comes back", () => {
+  const solid = (daysAgo: number) => known("solid", "a", daysAgo);
+  const shaky = (daysAgo: number) => known("shaky", "b", daysAgo, 15);
+  expect(chooseNext([solid(3), shaky(1)], [], NOW)?.id).toBe("shaky");
+  expect(chooseNext([solid(8), shaky(1)], [], NOW)?.id).toBe("solid");
+});
