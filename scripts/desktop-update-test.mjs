@@ -2,7 +2,6 @@
 // another name) and by opening the new installer. Nobody answers anything on the way.
 // It replaces the installed app: use a copy with another name, or a computer that is thrown away.
 import { execFileSync, spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 
 const [old, latest, expected, name = "Bassup"] = process.argv.slice(2);
@@ -12,9 +11,7 @@ if (!old || !latest || !expected)
   );
 if (name === "Bassup" && !process.env.CI) throw new Error("It would replace your own Bassup");
 
-const { chromium } = createRequire(resolve("apps/web/package.json"))("@playwright/test");
 const APP = join(process.env.LOCALAPPDATA ?? "", name, "bassup.exe");
-const PORT = 9777;
 
 const powershell = (/** @type {string} */ command) =>
   execFileSync("powershell", ["-NoProfile", "-Command", `${command}; exit 0`], {
@@ -40,27 +37,33 @@ async function until(what, seconds, check) {
   throw new Error(`Timeout: ${what}`);
 }
 
+/**
+ * Finds the button that updates like a screen reader does: with the rights of an administrator,
+ * like in CI, the window cannot be debugged.
+ * @param {number} id @param {boolean} press
+ */
+const updateButton = (id, press) =>
+  powershell(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $A = [Windows.Automation.AutomationElement]
+    function Get-Is($property, $value) { New-Object Windows.Automation.PropertyCondition $property, $value }
+    $window = $A::RootElement.FindFirst('Children', (Get-Is $A::ProcessIdProperty ${id}))
+    $button = $window.FindAll('Descendants', (Get-Is $A::ControlTypeProperty ([Windows.Automation.ControlType]::Button))) |
+      Where-Object { $_.Current.Name -match '^(Actualizar|Update) ' } | Select-Object -First 1
+    if ($button) { $button.Current.Name }
+    if ($button -and ${press ? "$true" : "$false"}) {
+      $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    }`);
+
 /** Installs the old version, opens it and waits until it offers the new one. */
 async function start() {
   stop();
   execFileSync(resolve(String(old)), ["/S"]);
   if (installed().startsWith(String(expected))) throw new Error("The old version is the new one");
-  const app = spawn(APP, {
-    env: {
-      ...process.env,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
-    },
-  });
-  const browser = await until("the window", 60, () =>
-    chromium.connectOverCDP(`http://127.0.0.1:${PORT}`),
-  );
-  const page = await until("the page", 30, () => browser.contexts()[0]?.pages()[0]);
-  const button = page.getByRole("button", { name: /^(actualizar|update)/i });
-  await button.waitFor({ timeout: 60_000 }).catch(async (error) => {
-    console.log(await page.locator("body").innerText());
-    throw error;
-  });
-  return { button, id: Number(app.pid) };
+  console.log(`Installed ${installed()}`);
+  const id = Number(spawn(APP).pid);
+  await until("the button to update", 90, () => updateButton(id, false));
+  return id;
 }
 
 /** @param {string} way @param {number} from @param {number} [id] the process that has to go */
@@ -71,9 +74,9 @@ async function updated(way, from, id = 0) {
   console.log(`${way}: ${installed()} in ${((Date.now() - from) / 1000).toFixed(1)} s`);
 }
 
-const { button, id } = await start();
+const id = await start();
 let from = Date.now();
-await button.click();
+updateButton(id, true);
 await updated("button", from, id);
 
 if (name !== "Bassup") {
