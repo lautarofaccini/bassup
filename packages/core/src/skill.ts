@@ -52,6 +52,7 @@ export function itemKey(
   }: Pick<Step, "string" | "pitchClass" | "pattern" | "semitones">,
 ): string {
   if (spec.kind === "ear") return `ear:${pattern}:${semitones}`;
+  if (spec.kind === "theory") return `theory:${pattern}:${semitones}`;
   if (pattern !== null) return `pattern:${pattern}:${semitones}`;
   if (spec.kind === "cycle") return `cycle:${spec.semitones}:${pitchClass}`;
   const open = string === null ? "any" : tuning.strings[string]?.midi;

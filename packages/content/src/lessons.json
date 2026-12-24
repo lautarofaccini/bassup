@@ -262,5 +262,41 @@
       "en": "The numbers are places in the scale: 1 is the root. A dot means that the note before keeps sounding. The same tune works in any key with the same shape."
     },
     "exercises": ["song-ode-to-joy", "song-frere-jacques"]
+  },
+  {
+    "id": "theory",
+    "title": {
+      "es": "Nombrar una nota desde otra",
+      "en": "Naming a note from another"
+    },
+    "text": {
+      "es": "La quinta de C es G: está siete trastes más arriba. Contestá tocando esa nota, en la cuerda y la octava que quieras.",
+      "en": "The fifth of C is G: seven frets up. Answer by playing that note, on any string and in any octave."
+    },
+    "exercises": ["theory-fifths", "theory-thirds", "theory-sevenths", "theory-all"]
+  },
+  {
+    "id": "relatives",
+    "title": {
+      "es": "Relativas",
+      "en": "Relatives"
+    },
+    "text": {
+      "es": "Cada escala mayor tiene una menor con las mismas notas: empieza tres trastes más abajo. La relativa menor de C es A, y la relativa mayor de A es C.",
+      "en": "Each major scale has a minor one with the same notes: it starts three frets down. The relative minor of C is A, and the relative major of A is C."
+    },
+    "exercises": ["theory-relatives"]
+  },
+  {
+    "id": "speed",
+    "title": {
+      "es": "Velocidad",
+      "en": "Speed"
+    },
+    "text": {
+      "es": "La velocidad sale de tocar parejo y relajado. Dejá los dedos cerca de las cuerdas. Si la mano se tensa, bajá el tempo.",
+      "en": "Speed comes from playing evenly and relaxed. Keep the fingers close to the strings. If the hand gets tense, slow down."
+    },
+    "exercises": ["speed-fingers"]
   }
 ]

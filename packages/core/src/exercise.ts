@@ -37,6 +37,8 @@ export type ExerciseSpec =
   | { readonly kind: "shifts"; readonly frets: readonly number[] }
   /** The root is named and the rest only heard. */
   | { readonly kind: "ear"; readonly patterns: readonly Pattern[] }
+  /** Names a note by its place from another. Any string and octave is right. */
+  | { readonly kind: "theory"; readonly patterns: readonly Pattern[] }
   /** Scales, chords and intervals from a root that changes. */
   | {
       readonly kind: "pattern";
@@ -75,7 +77,7 @@ export interface Step {
   /** The neck is shown while it is asked. */
   readonly guided: boolean;
   /** What is shown from memory: the note, its degree or nothing. */
-  readonly prompt: "note" | "degree" | "next" | "ear";
+  readonly prompt: "note" | "degree" | "next" | "ear" | "theory";
   /** Where to play it. */
   readonly at: readonly Position[];
   /** The rest of the shape. */
@@ -129,6 +131,9 @@ const run = (drafts: readonly Draft[]): Step[] =>
 const EAR_REPEATS = 3;
 /** Laps around the roots before an ear exercise starts over. */
 const EAR_LAPS = 6;
+
+/** Theory questions shown before asking for them from memory. */
+const THEORY_AT_ONCE = 4;
 
 const FINGERS = 4;
 /** A longer line is learned in parts. */
@@ -323,6 +328,34 @@ export function exerciseSteps(
           }),
         );
       });
+    }
+    case "theory": {
+      const nearest = (pitchClass: PitchClass) =>
+        strings
+          .flatMap((string) =>
+            fretsFor(instrument, tuning, { string, pitchClass }).map((fret) => ({ string, fret })),
+          )
+          .toSorted((a, b) => a.fret - b.fret)
+          .slice(0, 1);
+      const all = spec.patterns.flatMap((pattern, shift) =>
+        roots.flatMap((_, i) => {
+          // Each one starts at another root, so the answers do not follow a pattern.
+          const root = roots[(i + shift * 2) % roots.length] ?? 0;
+          const [semitones = 0] = pattern.semitones;
+          const pitchClass = (root + semitones) % 12;
+          if (nearest(pitchClass).length === 0) return [];
+          const place = { at: nearest(pitchClass), around: nearest(root) };
+          return [{ pitchClass, semitones, pattern: pattern.id, root, prompt: "theory", ...place }];
+        }),
+      ) satisfies Draft[];
+      const mixed = all.toSorted(
+        (a, b) => (all.indexOf(a) % roots.length) - (all.indexOf(b) % roots.length),
+      );
+      return Array.from({ length: Math.ceil(mixed.length / THEORY_AT_ONCE) }, (_, i) =>
+        mixed.slice(i * THEORY_AT_ONCE, (i + 1) * THEORY_AT_ONCE),
+      ).flatMap((group) =>
+        [true, false].flatMap((guided) => group.map((draft) => step({ ...draft, guided }))),
+      );
     }
     case "pattern":
       return roots.flatMap((root) =>

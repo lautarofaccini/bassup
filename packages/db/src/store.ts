@@ -6,6 +6,7 @@ import {
   RECENT,
   review,
   type Skill,
+  tempoKey,
 } from "@bassup/core";
 import type { Database, SqlValue } from "@sqlite.org/sqlite-wasm";
 import {
@@ -74,6 +75,7 @@ interface Tables {
   };
   skills: { profile_id: string; item_key: string; box: number; due_at: number };
   passed: { profile_id: string; exercise_id: string; passed_at: number };
+  assessed: { profile_id: string; discipline: string; assessed_at: number };
   followed: {
     event_id: string;
     profile_id: string;
@@ -86,7 +88,7 @@ interface Tables {
 }
 
 /** Raise it when the derived tables are filled in another way. */
-const PROJECTION = "4";
+const PROJECTION = "5";
 const DERIVED = [
   "aliases",
   "profiles",
@@ -96,6 +98,7 @@ const DERIVED = [
   "runs",
   "passed",
   "followed",
+  "assessed",
 ] as const;
 const DAY = 86_400_000;
 
@@ -144,7 +147,10 @@ export interface Overview {
 
 /** What the plan of the day needs, besides the history. */
 export interface Journey {
+  /** Exercises, and tempos reached as in "speed@80". */
   readonly passed: readonly { readonly exerciseId: string; readonly at: number }[];
+  /** Disciplines that were evaluated. */
+  readonly assessed: readonly string[];
   /** Answers of each exercise since the given moment, heard or not. */
   readonly practised: readonly { readonly exerciseId: string; readonly answers: number }[];
   /** Local days with any practice, counted from 1970, latest first. */
@@ -257,12 +263,24 @@ export function openStore(db: Database) {
         );
         attempt(`tempo:${exerciseId}`, exerciseId, clean, null);
         pass(exerciseId, true);
+        if (clean) know(tempoKey(exerciseId, bpm), occurredAt);
         return;
       }
       case "attempt.recorded": {
         const { exerciseId, itemKey, outcome, responseMs } = event.payload;
         attempt(itemKey, exerciseId, outcome === "correct", responseMs);
         pass(exerciseId, false);
+        return;
+      }
+      case "level.assessed": {
+        const { discipline, passed } = event.payload;
+        run(
+          query
+            .replaceInto("assessed")
+            .values({ profile_id: profileId, discipline, assessed_at: occurredAt }),
+        );
+        // It was known from before: the goals of today already count on it.
+        for (const key of passed) know(key, 0);
         return;
       }
       case "practice.followed": {
@@ -286,6 +304,19 @@ export function openStore(db: Database) {
         return;
     }
 
+    function know(key: string, at: number) {
+      const values = { profile_id: profileId, exercise_id: key, passed_at: at };
+      const isEarlier = sql<number>`min(passed_at, excluded.passed_at)`;
+      run(
+        query
+          .insertInto("passed")
+          .values(values)
+          .onConflict((conflict) =>
+            conflict.columns(["profile_id", "exercise_id"]).doUpdateSet({ passed_at: isEarlier }),
+          ),
+      );
+    }
+
     function pass(exerciseId: string, tempo: boolean) {
       const own = { profile_id: profileId, exercise_id: exerciseId };
       const before = query.selectFrom("passed").select("passed_at");
@@ -299,9 +330,7 @@ export function openStore(db: Database) {
           .limit(PASS_WINDOW),
       );
       const right = latest.map(({ correct }) => correct === 1);
-      if (isPassed(right, tempo)) {
-        run(query.insertInto("passed").values({ ...own, passed_at: occurredAt }));
-      }
+      if (isPassed(right, tempo)) know(exerciseId, occurredAt);
     }
 
     /** A series with metronome counts as one attempt. */
@@ -611,6 +640,15 @@ export function openStore(db: Database) {
           .select(["exercise_id as exerciseId", "passed_at as at"])
           .where("profile_id", "=", id),
       );
+      const evaluations = run(
+        query
+          .selectFrom("assessed")
+          .select(["discipline", "assessed_at as at"])
+          .where("profile_id", "=", id),
+      );
+      const assessed = evaluations.map(({ discipline }) => discipline);
+      // Being evaluated is not practising what was asked.
+      const from = Math.max(since, ...evaluations.map(({ at }) => at + 1));
       const heard = query
         .selectFrom("attempts")
         .select(["exercise_id", "day", "occurred_at", sql<number>`1`.as("answers")])
@@ -627,11 +665,11 @@ export function openStore(db: Database) {
             "exercise_id as exerciseId",
             fn.sum<number>("answers").as("answers"),
           ])
-          .where("occurred_at", ">=", since)
+          .where("occurred_at", ">=", from)
           .groupBy("exercise_id"),
       );
       const days = run(query.selectFrom(all).select("day").distinct().orderBy("day", "desc"));
-      return { passed, practised, days: days.map(({ day }) => day) };
+      return { passed, assessed, practised, days: days.map(({ day }) => day) };
     },
 
     skills(profileId: string): Map<string, Skill> {

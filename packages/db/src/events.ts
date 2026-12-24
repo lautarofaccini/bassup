@@ -54,6 +54,8 @@ const payloads = {
     offsetMs: integer,
     clean: v.boolean(),
   }),
+  /** The evaluation of a discipline, and what it showed as known. */
+  "level.assessed": v.strictObject({ discipline: id, passed: v.array(id) }),
   /** Practice that the app did not listen to: it says nothing about the skill. */
   "practice.followed": v.strictObject({ exerciseId: id, questions: integer, ms: integer }),
   "attempt.recorded": v.strictObject({

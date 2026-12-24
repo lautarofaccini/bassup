@@ -509,8 +509,7 @@ summary {
   display: grid;
   gap: 0.9rem;
 }
-.today h2,
-.path h2 {
+.today h2 {
   font-size: 1.1rem;
 }
 .goals li {
@@ -548,29 +547,53 @@ summary {
   border-radius: 50%;
   text-transform: uppercase;
 }
-.path {
+.setup .path {
   display: grid;
   gap: 0.8rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.level-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.level-bar h2 {
+  font-size: 1.1rem;
+}
+.level-bar ol,
+.level-bar p {
+  grid-column: 1 / -1;
+}
+.level-bar ol {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.level-bar li {
+  flex: 1;
+  height: 0.7rem;
+  border-radius: 0.2rem;
+  background: var(--surface);
+}
+.level-bar .done {
+  background: var(--right);
+}
+.level-bar .open {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
 .path > li {
   display: grid;
   gap: 0.6rem;
   padding: 1rem;
   border: 1px solid #ffffff2e;
-  border-left: 5px solid var(--muted);
   border-radius: 0.6rem;
 }
-.path > .open {
-  border-left-color: var(--accent);
-}
-.path > .done {
-  border-left-color: var(--right);
-}
-.path > .locked .list,
-.path > .locked h2 {
+.path .list .locked {
   color: var(--muted);
 }
 .path .list span {

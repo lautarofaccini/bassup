@@ -15,45 +15,12 @@ export function isPassed(latest: readonly boolean[], tempo: boolean): boolean {
   return latest.slice(0, size).filter(Boolean).length >= needed;
 }
 
-export interface Unit {
-  readonly id: string;
-  readonly exercises: readonly string[];
-}
-
-export type UnitState = "locked" | "open" | "done";
-
-/**
- * A unit is done with one exercise left to pass, so nobody gets stuck on it.
- * What needs a metronome does not hold it back either: a test cannot ask for it.
- * Passing one opens the next, and also the ones before.
- */
-export function unitStates(
-  units: readonly Unit[],
-  passed: ReadonlySet<string>,
-  playable: (exercise: string) => boolean = () => true,
-  hasTempo: (exercise: string) => boolean = () => false,
-): UnitState[] {
-  const done = units.map(({ exercises }) => {
-    const options = exercises.filter(playable);
-    const needed = Math.max(1, options.length - 1);
-    if (options.length === 0) return false;
-    if (options.filter((id) => passed.has(id)).length >= needed) return true;
-    const free = options.filter((id) => !hasTempo(id));
-    return free.length > 0 && free.every((id) => passed.has(id));
-  });
-  // A unit that cannot be played with these settings does not block the path.
-  const playableAt = units.map(({ exercises }) => exercises.some(playable));
-  let open = done.lastIndexOf(true) + 1;
-  while (open < units.length - 1 && !playableAt[open]) open++;
-  return done.map((isDone, i) => (isDone ? "done" : i <= open ? "open" : "locked"));
-}
-
 export interface Candidate {
   readonly id: string;
-  /** Kind of skill: a session changes from one to another. */
+  /** Its discipline: a session changes from one to another. */
   readonly module: string;
   readonly passed: boolean;
-  /** Belongs to the latest open unit. */
+  /** The next one of its discipline. */
   readonly current: boolean;
   readonly past: ExerciseHistory | undefined;
 }
@@ -78,7 +45,9 @@ const SOLID_MISSES = 0.1;
 
 /** How much an exercise needs practice, whatever was just played. */
 function need({ passed, current, past }: Candidate, now: number): number {
-  const away = past ? Math.min(WEEK, Math.max(0, now - past.lastAt) / DAY) / WEEK : 1;
+  // Known from an evaluation and never practised: it was just checked.
+  const never = passed ? 0 : 1;
+  const away = past ? Math.min(WEEK, Math.max(0, now - past.lastAt) / DAY) / WEEK : never;
   if (!passed) return (current ? NEVER_PASSED : LEFT_BEHIND) + away;
   const misses = past && past.asked > 0 ? 1 - past.right / past.asked : 0;
   const isSolid = past !== undefined && past.days >= SOLID_DAYS && misses <= SOLID_MISSES;

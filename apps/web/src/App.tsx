@@ -1,16 +1,16 @@
 import type { AudioInput } from "@bassup/audio";
-import type { Exercise, Lesson, Trial } from "@bassup/content";
+import type { DisciplineInfo, Exercise, Lesson, Trial } from "@bassup/content";
 import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.tsx";
 import { createBack, leaving } from "./back.ts";
 import { Calibration } from "./Calibration.tsx";
 import { Follow } from "./Follow.tsx";
 import { LessonScreen, newLesson } from "./Help.tsx";
-import { Free, Home, Path } from "./Home.tsx";
+import { Free, Home } from "./Home.tsx";
+import { Levels } from "./Levels.tsx";
 import { keepAwake, type Listening, openTuner, startListening } from "./listen.ts";
 import { Practice, Summary } from "./Practice.tsx";
 import { ProgressScreen } from "./ProgressScreen.tsx";
-import type { Unit } from "./plan.ts";
 import { keepProgress, loadPast, type Past, saveProfileSettings } from "./progress.ts";
 import type { Progress } from "./questions.ts";
 import { Session, type SessionPlan, SessionSummary, type SessionSummaryData } from "./Session.tsx";
@@ -33,7 +33,7 @@ const SECONDS = { free: 0, session: 0, ampTest: TEST_SECONDS, trial: TRIAL_SECON
 type Screen =
   /** `retry` is what the microphone did not allow. */
   | { at: "home"; error: string | null; retry: Request | null }
-  | { at: "opening" | "quiet" | "progress" | "path" | "free" | "settings" | "trials" }
+  | { at: "opening" | "quiet" | "progress" | "levels" | "free" | "settings" | "trials" }
   | { at: "trial"; trial: Trial; listening: Listening }
   | { at: "trialSummary"; report: TrialReport }
   | { at: "playing"; heard: number; input: AudioInput; gate: number; request: Request }
@@ -50,7 +50,7 @@ type Screen =
   | { at: "testSummary"; result: TestResult };
 
 /** Where "back" goes. What is not here goes home. */
-const PARENT: Partial<Record<Screen["at"], "free" | "path" | "trials">> = {
+const PARENT: Partial<Record<Screen["at"], "free" | "trials">> = {
   lesson: "free",
   follow: "free",
   practice: "free",
@@ -103,7 +103,7 @@ export function App() {
   const home = (error: string | null = null, retry: Request | null = null) =>
     show({ at: "home", error, retry });
 
-  /** The app cannot check a test without hearing it. */
+  /** The app cannot find a level without hearing it. */
   const canFollow = (request: Request) =>
     request.kind === "free" || (request.kind === "session" && request.plan.kind === "daily");
 
@@ -200,7 +200,8 @@ export function App() {
     kind: "session",
     plan: { kind: "daily", minutes: settings.minutes },
   });
-  const test = (unit: Unit): Request => ({ kind: "session", plan: { kind: "test", unit } });
+  const assess = (discipline: DisciplineInfo | null) =>
+    practice({ kind: "session", plan: { kind: "assess", discipline } });
   const ifPossible = (request: Request | null) =>
     request && canFollow(request) ? () => void follow(request) : undefined;
   const message = (title: string, hint: string) => (
@@ -226,13 +227,14 @@ export function App() {
               error={now().error}
               onFollow={ifPossible(now().retry)}
               onStart={() => practice(daily())}
+              onAssess={() => assess(null)}
               onTune={tune}
               onGo={(at) => show({ at })}
             />
           )}
         </Match>
-        <Match when={screen().at === "path"}>
-          <Path onTest={(unit) => practice(test(unit))} onBack={() => home()} />
+        <Match when={screen().at === "levels"}>
+          <Levels onAssess={assess} onBack={() => home()} />
         </Match>
         <Match when={screen().at === "free"}>
           <Free
@@ -284,7 +286,11 @@ export function App() {
           {({ summary }) => (
             <SessionSummary
               summary={summary}
-              onAgain={() => start({ kind: "session", plan: summary.plan })}
+              onAgain={() =>
+                summary.plan.kind === "assess"
+                  ? assess(null)
+                  : start({ kind: "session", plan: summary.plan })
+              }
               onBack={() => home()}
             />
           )}

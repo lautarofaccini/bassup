@@ -43,7 +43,7 @@ const midnight = () => new Date().setHours(0, 0, 0, 0);
 const [training, setTraining] = createSignal<Training>({
   since: midnight(),
   before: [],
-  journey: { passed: [], practised: [], days: [] },
+  journey: { passed: [], assessed: [], practised: [], days: [] },
 });
 
 const [profiles, setProfiles] = createSignal<readonly Profile[]>([]);
@@ -192,6 +192,12 @@ async function record<T extends EventType>(type: T, session: string | null, payl
     if (status() === "ready") setStatus("failed");
     console.warn("Not saved:", error);
   }
+}
+
+/** What an evaluation showed as known. */
+export async function saveLevel(discipline: string, passed: readonly string[]) {
+  await record("level.assessed", null, { discipline, passed: [...passed] });
+  await refresh();
 }
 
 /** Practice that the app did not listen to. */

@@ -10,7 +10,6 @@ import {
   isStuck,
   needsHelp,
   streak,
-  unitStates,
 } from "../src/index.ts";
 
 const DAY = 86_400_000;
@@ -46,30 +45,6 @@ test("passes with eight of the latest ten, or three clean series of five", () =>
   expect(isPassed([false, false, false, true, true, true], true)).toBe(false);
 });
 
-test("a unit opens the next one with one exercise left", () => {
-  const units = ["a", "b", "c"].map((id) => ({ id, exercises: [`${id}1`, `${id}2`, `${id}3`] }));
-  const states = (...passed: string[]) => unitStates(units, new Set(passed));
-  expect(states()).toEqual(["open", "locked", "locked"]);
-  expect(states("a1")).toEqual(["open", "locked", "locked"]);
-  expect(states("a1", "a3")).toEqual(["done", "open", "locked"]);
-  expect(states("b1", "b2")).toEqual(["open", "done", "open"]);
-  expect(states("c1", "c2")).toEqual(["open", "open", "done"]);
-  // What cannot be played with the chosen strings does not block.
-  const playable = (id: string) => !id.startsWith("b") && id !== "a3";
-  expect(unitStates(units, new Set(["a1"]), playable)).toEqual(["done", "open", "open"]);
-});
-
-test("a unit can be passed without a metronome", () => {
-  const units = [
-    { id: "a", exercises: ["a1", "a2", "beat1", "beat2"] },
-    { id: "b", exercises: ["b1"] },
-  ];
-  const states = (...passed: string[]) =>
-    unitStates(units, new Set(passed), undefined, (id) => id.startsWith("beat"));
-  expect(states("a1", "beat1")).toEqual(["open", "locked"]);
-  expect(states("a1", "a2")).toEqual(["done", "open"]);
-});
-
 test("a day mixes skills, and reviews what was learned a while ago", () => {
   const start = [
     candidate("strings", "neck"),
@@ -87,6 +62,17 @@ test("a day mixes skills, and reviews what was learned a while ago", () => {
   expect(dailyGoals(later, NOW).map(({ id }) => id)).toContain("old");
   expect(dailyGoals(later, NOW).map(({ id }) => id)).not.toContain("fresh");
   expect(dailyGoals([], NOW)).toEqual([]);
+});
+
+test("what an evaluation showed as known leaves its place to the next thing", () => {
+  const evaluated = candidate("pulse", "tempo", { passed: true, current: false });
+  const all = [
+    candidate("strings", "neck"),
+    evaluated,
+    candidate("rests", "tempo"),
+    candidate("ear", "ear"),
+  ];
+  expect(dailyGoals(all, NOW).map(({ id }) => id)).not.toContain("pulse");
 });
 
 test("something known comes after something that went badly", () => {

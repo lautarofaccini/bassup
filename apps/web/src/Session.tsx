@@ -1,20 +1,30 @@
-import type { Exercise, Lesson } from "@bassup/content";
+import {
+  type DisciplineInfo,
+  disciplineLibrary,
+  type Exercise,
+  type Lesson,
+} from "@bassup/content";
 import {
   type Block,
   blockLength,
   chooseNext,
-  PASS_WINDOW,
+  createLadder,
+  isStepDone,
   SHORTEST_BLOCK,
-  type UnitState,
+  startingRung,
+  stepKey,
 } from "@bassup/core";
 import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { speak } from "./cues.ts";
 import { Follow } from "./Follow.tsx";
+import { HandsFree } from "./HandsFree.tsx";
 import { markSeen, newLesson, readingTime } from "./Help.tsx";
+import { LevelBar } from "./Levels.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Practice } from "./Practice.tsx";
-import { exerciseOf, goalsOf, openedUnits, passedIds, readPath, type Unit, week } from "./plan.ts";
-import { history, loadPast, type Past, refresh, training } from "./progress.ts";
+import { exerciseOf, goalsOf, passedIds, pendingDisciplines, readLevels, week } from "./plan.ts";
+import { BUILD, platform } from "./platform.ts";
+import { history, loadPast, type Past, refresh, saveLevel, training } from "./progress.ts";
 import type { Limit, Result } from "./questions.ts";
 import { settings, t } from "./settings.ts";
 import { Tempo } from "./Tempo.tsx";
@@ -24,27 +34,53 @@ const INTRO = 3000;
 /** Below this, something easier comes next. */
 const HARD = 0.5;
 
-/** The practice of the day, or the test of a unit. */
+/** The practice of the day, or the search of the level. */
 export type SessionPlan =
   | { readonly kind: "daily"; readonly minutes: number | null }
-  | { readonly kind: "test"; readonly unit: Unit };
+  /** Without a discipline, all those that were never evaluated. */
+  | { readonly kind: "assess"; readonly discipline: DisciplineInfo | null };
+
+/** An exercise of an evaluation, as the report tells it. */
+interface Rung {
+  readonly exercise: string;
+  readonly bpm: number | null;
+  readonly passed: boolean;
+  /** 1 for right and 0 for wrong. */
+  readonly answers: string;
+  readonly seconds: number;
+}
 
 export interface SessionSummaryData {
   readonly plan: SessionPlan;
   readonly ms: number;
   readonly blocks: readonly { readonly exercise: Exercise; readonly answers: readonly boolean[] }[];
-  /** As the path was at the start. */
-  readonly states: readonly UnitState[];
+  /** Steps known of each discipline at the start. */
+  readonly before: ReadonlyMap<string, number>;
+  readonly assessed: readonly { readonly discipline: string; readonly rungs: readonly Rung[] }[];
 }
 
-/** What a test asks for: a metronome is not needed to go on. */
-export const testOf = (unit: Unit): Exercise[] => {
-  const { playable } = readPath(new Set());
-  return unit.exercises
-    .filter((id) => playable.has(id))
-    .flatMap((id) => exerciseOf(id) ?? [])
-    .filter(({ tempo }) => !tempo);
+const knownSteps = (): Map<string, number> => {
+  const { doneOf } = readLevels(passedIds(training()));
+  return new Map(disciplineLibrary.map((each) => [each.id, doneOf(each)]));
 };
+
+/** Looks for the level of a discipline, starting near that of the others. */
+function startLadder(discipline: DisciplineInfo) {
+  const { probesOf, doneOf } = readLevels(passedIds(training()));
+  const probes = probesOf(discipline);
+  const passed = passedIds(training());
+  const unknown = probes.findIndex((step) => !isStepDone(step, passed));
+  const others = disciplineLibrary
+    .filter(({ id }) => id !== discipline.id && training().journey.assessed.includes(id))
+    .map((each) => doneOf(each) / each.steps.length);
+  const start =
+    doneOf(discipline) > 0
+      ? unknown < 0
+        ? probes.length - 1
+        : unknown
+      : startingRung(probes.length, others);
+  return { discipline, probes, ladder: createLadder(probes.length, start), rungs: [] as Rung[] };
+}
 
 /** One exercise after another, without touching the screen in between. */
 export function Session(props: {
@@ -53,14 +89,18 @@ export function Session(props: {
   onFinish: (summary: SessionSummaryData) => void;
 }) {
   const { plan, listening } = props;
+  type Text = Lesson["text"];
   type Stage =
-    | { at: "intro"; exercise: Exercise | null; lesson?: Lesson | undefined }
-    | { at: "playing"; exercise: Exercise; past: Past; limit: Limit };
+    | { at: "intro"; exercise: Exercise | null; text?: Text | undefined }
+    | { at: "playing"; exercise: Exercise; past: Past; limit: Limit; bpm?: number | undefined };
   const [stage, setStage] = createSignal<Stage>({ at: "intro", exercise: null });
-  const { states } = readPath(passedIds(training()));
+  const before = knownSteps();
   const blocks: { exercise: Exercise; answers: readonly boolean[] }[] = [];
   const done: Block[] = [];
-  const test = plan.kind === "test" ? testOf(plan.unit) : [];
+  const assessed: { discipline: string; rungs: Rung[] }[] = [];
+  /** Exercises judged, of any discipline. */
+  let judged = 0;
+  let search: ReturnType<typeof startLadder> | null = null;
   let ms = 0;
   let closed = false;
   let cancelIntro = () => {};
@@ -83,11 +123,10 @@ export function Session(props: {
     });
   }
 
-  const finish = () => props.onFinish({ plan, ms, blocks, states });
+  const finish = () => props.onFinish({ plan, ms, blocks, before, assessed });
 
   function choose(): Exercise | undefined {
-    if (plan.kind === "test") return test[blocks.length];
-    const { candidates } = readPath(passedIds(training()));
+    const { candidates } = readLevels(passedIds(training()));
     const options = candidates(history());
     const goals = goalsOf(training()).filter(
       (goal) => !goal.done && !done.some(({ id }) => id === goal.exercise.id),
@@ -97,29 +136,74 @@ export function Session(props: {
     return exerciseOf(chooseNext(options, done, Date.now())?.id ?? "");
   }
 
+  /** The next thing to find out, or nothing once every level was found. */
+  async function nextRung(): Promise<void> {
+    setStage({ at: "intro", exercise: null });
+    if (!search) {
+      await refresh().catch(console.warn);
+      if (closed || plan.kind !== "assess") return;
+      const isFound = (id: string) => assessed.some(({ discipline }) => discipline === id);
+      const left = plan.discipline ? [plan.discipline] : pendingDisciplines(training());
+      const discipline = left.find(({ id }) => !isFound(id));
+      if (!discipline) return finish();
+      search = startLadder(discipline);
+    }
+    const { discipline, probes, ladder, rungs } = search;
+    const at = ladder.next();
+    const step = at === null ? undefined : probes[at];
+    const exercise = exerciseOf(step?.exercise ?? "");
+    if (!step || !exercise) {
+      const top = probes[ladder.level() - 1];
+      const known = top ? discipline.steps.slice(0, discipline.steps.indexOf(top) + 1) : [];
+      assessed.push({ discipline: discipline.id, rungs });
+      search = null;
+      await saveLevel(discipline.id, known.map(stepKey));
+      if (!closed) await nextRung();
+      return;
+    }
+    const text = rungs.length === 0 ? discipline.measures : undefined;
+    setStage({ at: "intro", exercise, text });
+    const [past] = await Promise.all([loadPast(exercise), intro(exercise, text)]);
+    const limit = { ms: Number.POSITIVE_INFINITY, answers: Number.POSITIVE_INFINITY, early: false };
+    if (!closed) setStage({ at: "playing", exercise, past, limit, bpm: step.bpm });
+  }
+
+  function judge(exercise: Exercise, bpm: number | undefined, passed: boolean, result: Result) {
+    if (!search) return;
+    ms += result.ms;
+    judged++;
+    search.ladder.answer(passed);
+    search.rungs.push({
+      exercise: exercise.id,
+      bpm: bpm ?? exercise.tempo?.bpm ?? null,
+      passed,
+      answers: result.answers.map(Number).join(""),
+      seconds: Math.round(result.ms / 1000),
+    });
+    void nextRung();
+  }
+
   async function next() {
     setStage({ at: "intro", exercise: null });
     await refresh().catch(console.warn);
     if (closed) return;
-    const limit =
-      plan.kind === "test"
-        ? { ms: Number.POSITIVE_INFINITY, answers: PASS_WINDOW, early: false }
-        : {
-            ms: blockLength(plan.minutes, ms),
-            answers: Number.POSITIVE_INFINITY,
-            early: true,
-          };
+    if (plan.kind !== "daily") return;
+    const limit = {
+      ms: blockLength(plan.minutes, ms),
+      answers: Number.POSITIVE_INFINITY,
+      early: true,
+    };
     const exercise = limit.ms < SHORTEST_BLOCK ? undefined : choose();
     if (!exercise) return finish();
-    // In a test it would give the answers away.
-    const lesson = plan.kind === "daily" ? newLesson(exercise) : undefined;
-    setStage({ at: "intro", exercise, lesson });
-    const [past] = await Promise.all([loadPast(exercise), intro(exercise, lesson)]);
+    const lesson = newLesson(exercise);
+    const text = lesson?.text;
+    setStage({ at: "intro", exercise, text });
+    const [past] = await Promise.all([loadPast(exercise), intro(exercise, text)]);
     if (lesson && !closed) markSeen(lesson);
     if (!closed) setStage({ at: "playing", exercise, past, limit });
   }
 
-  async function intro(exercise: Exercise, lesson: Lesson | undefined) {
+  async function intro(exercise: Exercise, text: Text | undefined) {
     const cancels: (() => void)[] = [];
     cancelIntro = () => {
       for (const cancel of cancels) cancel();
@@ -131,11 +215,11 @@ export function Session(props: {
       });
     }
     await new Promise<void>((resolve) => {
-      const time = INTRO + (lesson ? readingTime(lesson) : 0);
+      const time = INTRO + (text ? readingTime(text) : 0);
       const timer = setTimeout(resolve, time - (performance.now() - start));
       cancels.push(() => clearTimeout(timer));
       goOn = resolve;
-      if (!lesson || !listening) return;
+      if (!text || !listening) return;
       // Any note tells that it was read.
       cancels.push(
         listening.input.onNote(() => {
@@ -157,11 +241,11 @@ export function Session(props: {
     const now = stage();
     return now.at === "intro" ? now.exercise : null;
   };
-  const lesson = () => {
+  const text = () => {
     const now = stage();
-    return now.at === "intro" ? now.lesson : undefined;
+    return now.at === "intro" ? now.text : undefined;
   };
-  void next();
+  void (plan.kind === "assess" ? nextRung() : next());
 
   return (
     <Switch
@@ -174,12 +258,14 @@ export function Session(props: {
             </button>
           </header>
           <section class="prompt" aria-live="polite">
-            <p class="string-name">{done.length === 0 ? t().startWith : t().nextExercise}</p>
+            <p class="string-name">
+              {done.length + judged === 0 ? t().startWith : t().nextExercise}
+            </p>
             <h1 class="small">{coming()?.name[settings.language] ?? "\u00a0"}</h1>
-            <Show when={lesson()}>
+            <Show when={text()}>
               {(each) => (
                 <>
-                  <p class="lesson">{each().text[settings.language]}</p>
+                  <p class="lesson">{each()[settings.language]}</p>
                   <button type="button" onClick={() => goOn()}>
                     {listening ? t().playToStart : t().start}
                   </button>
@@ -187,11 +273,24 @@ export function Session(props: {
               )}
             </Show>
           </section>
+          <footer>
+            <Show when={listening}>
+              <HandsFree
+                skip={
+                  plan.kind === "assess" ? (coming()?.tempo ? t().cannot : t().dontKnow) : undefined
+                }
+              />
+            </Show>
+          </footer>
         </main>
       }
     >
       <Match when={playing()} keyed>
-        {({ exercise, past, limit }) => {
+        {({ exercise, past, limit, bpm }) => {
+          const title = t().modules[exercise.module];
+          const onVerdict = (passed: boolean, result: Result) =>
+            judge(exercise, bpm, passed, result);
+          const isAssessment = plan.kind === "assess";
           const onLimit = (result: Result) => {
             keep(exercise, result);
             void next();
@@ -207,6 +306,9 @@ export function Session(props: {
             return (
               <Tempo
                 {...{ exercise, past, limit, onLimit, listening }}
+                assess={
+                  isAssessment ? { title, onVerdict, bpm: bpm ?? exercise.tempo.bpm } : undefined
+                }
                 onFinish={(_, result) => onFinish(result)}
               />
             );
@@ -214,7 +316,7 @@ export function Session(props: {
           return (
             <Practice
               {...{ exercise, past, limit, onLimit, onFinish, listening }}
-              help={plan.kind === "test" ? "never" : "auto"}
+              assess={isAssessment ? { title, onVerdict } : undefined}
             />
           );
         }}
@@ -228,28 +330,52 @@ export function SessionSummary(props: {
   onAgain: () => void;
   onBack: () => void;
 }) {
-  const { plan, ms, blocks, states } = props.summary;
+  const { plan, ms, blocks, before, assessed } = props.summary;
+  const [copied, setCopied] = createSignal(false);
   /** The same exercise may have come up several times. */
   const exercises = () => [...new Set(blocks.map(({ exercise }) => exercise))];
   const score = (exercise: Exercise) => {
     const answers = blocks.filter((each) => each.exercise === exercise).flatMap((b) => b.answers);
     return answers.length > 0 ? `${answers.filter(Boolean).length}/${answers.length}` : "";
   };
-  const opened = () => openedUnits(states, readPath(passedIds(training())).states);
+  const levels = () => readLevels(passedIds(training()));
+  const raised = () =>
+    plan.kind === "daily"
+      ? disciplineLibrary.filter((each) => levels().doneOf(each) > (before.get(each.id) ?? 0))
+      : [];
+  const found = () =>
+    assessed.flatMap(({ discipline }) => disciplineLibrary.filter(({ id }) => id === discipline));
+  /** To find out where an evaluation went wrong. */
+  const report = () =>
+    JSON.stringify(
+      {
+        test: "level",
+        platform: platform(),
+        build: BUILD,
+        tuning: settings.tuningId,
+        minutes: Math.round(ms / 6000) / 10,
+        disciplines: assessed,
+      },
+      null,
+      1,
+    ).replace(/\n {4,}/g, " ");
   const goals = () => goalsOf(training());
-  const isApproved = () =>
-    plan.kind === "test" && testOf(plan.unit).every(({ id }) => passedIds(training()).has(id));
   const title = () => {
+    if (plan.kind === "assess") return assessed.length > 0 ? t().path : t().nothing;
     if (blocks.length === 0) return t().nothing;
-    if (plan.kind === "test") return isApproved() ? t().testPassed : t().testFailed;
     return t().minutes(Math.max(1, Math.round(ms / 60_000)));
   };
   return (
     <main class="setup">
       <h1>{title()}</h1>
-      <For each={opened()}>
-        {(unit) => <p class="news">{t().opened(unit.name[settings.language])}</p>}
+      <For each={raised()}>
+        {(each) => (
+          <p class="news">
+            {t().levelUp(t().modules[each.id], levels().doneOf(each), each.steps.length)}
+          </p>
+        )}
       </For>
+      <For each={found()}>{(each) => <LevelBar discipline={each} />}</For>
       <Show when={exercises().length > 0}>
         <ul class="list">
           <For each={exercises()}>
@@ -272,9 +398,22 @@ export function SessionSummary(props: {
         <button type="button" class="primary" onClick={() => props.onBack()}>
           {t().ready}
         </button>
-        <button type="button" onClick={() => props.onAgain()}>
-          {plan.kind === "test" ? t().again : t().keepGoing}
-        </button>
+        <Show when={plan.kind === "daily" || pendingDisciplines(training()).length > 0}>
+          <button type="button" onClick={() => props.onAgain()}>
+            {plan.kind === "daily" ? t().keepGoing : t().keepFinding}
+          </button>
+        </Show>
+        <Show when={assessed.length > 0}>
+          <button
+            type="button"
+            onClick={async () => {
+              await navigator.clipboard.writeText(report());
+              setCopied(true);
+            }}
+          >
+            {copied() ? t().copied : t().copy}
+          </button>
+        </Show>
       </div>
     </main>
   );

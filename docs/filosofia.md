@@ -12,7 +12,7 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 2. **Cualquier rato sirve.** Vale el día en que hay un minuto y el día en que se puede tocar por horas.
 3. **Se adapta al bajista.** La dificultad, la ayuda y lo que se repasa salen de cómo toca.
 4. **Ni aburrido ni repetitivo.** Las sesiones mezclan habilidades y no repiten el mismo ejercicio seguido.
-5. **Los ejercicios se desbloquean de a poco.** El camino muestra qué sigue.
+5. **Los ejercicios se desbloquean de a poco.** Cada disciplina muestra qué sigue.
 6. **Modo libre.** Cualquier ejercicio, sin parar y sin candados.
 7. **Se adapta a lo que puede oír o ver.** Sin cámara, o con un micrófono malo, se practica igual. Lo que la app no puede comprobar no hace avanzar el progreso.
 8. **Enseña lo que dice enseñar.** Un ejercicio entra si sirve para aprender algo concreto y se puede saber si se aprendió.
@@ -49,6 +49,9 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - Cada parte de una prueba se puede repetir sin hacer las otras.
 - El mástil se dibuja con sus puntos, como en el bajo. Los números de traste acompañan.
 - Los textos de la app dicen solo lo que hace falta para usarla.
+- Un bajista tiene un nivel distinto en cada disciplina: velocidad, teoría, escalas y las demás. La app lo averigua haciéndolo tocar, sin mostrar la solución, y con eso propone ejercicios que sean un reto. No le pide que elija qué no sabe.
+- La interfaz necesita un rediseño más adelante, con identidad propia. Otras aplicaciones, como Fretboard o Duolingo, sirven de referencia y no se copian.
+- Lo que se puede hacer desde el bajo se tiene que ver mientras se toca.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
 
 ## Forma de trabajo

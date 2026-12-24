@@ -14,9 +14,7 @@ Anotar si algún cambio de ejercicio llegó antes o después de lo que hubieras 
 
 ## 3. Nivel
 
-1. En **Camino**, tocar **Rendir la etapa** en la primera que creas saber.
-
-Anotar si el resultado te pareció justo.
+Está en [nivel](nivel.md).
 
 ## 4. Sin micrófono
 

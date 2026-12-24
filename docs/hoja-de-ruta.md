@@ -5,7 +5,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 ## 1. Práctica diaria
 
 - [x] Objetivos del día, racha y sesiones de 1 minuto a sin límite.
-- [x] Camino con etapas que se desbloquean y prueba para saltearlas.
+- [x] Un nivel por disciplina, que la app encuentra haciendo tocar ([ADR 0027](adr/0027-nivel-por-disciplina.md)).
+- [ ] Ajustar la evaluación con [la prueba](pruebas/nivel.md).
 - [x] Modo libre.
 - [x] Práctica sin micrófono.
 - [x] Las notas nuevas entran de a poco ([ADR 0026](adr/0026-de-menos-a-mas.md)).
@@ -61,7 +62,11 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [ ] Evaluar notas, tiempos, silencios, duraciones y técnicas.
 - [ ] Reproducir lo tocado con los errores marcados.
 
-## 7. Publicación
+## 7. Interfaz
+
+- [ ] Rediseño con identidad propia.
+
+## 8. Publicación
 
 - [ ] Cuentas opcionales, sincronización y copia en la nube.
 - [x] Botón para actualizar la app de escritorio.

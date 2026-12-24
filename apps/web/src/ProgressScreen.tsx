@@ -50,8 +50,8 @@ function week({ days }: Overview) {
 /** "4th string: E, C", or "Major scale: 3". Null when it is of another tuning. */
 function itemName(key: string): string | null {
   const [kind, first = "", second = ""] = key.split(":");
-  if (kind === "pattern" || kind === "ear") {
-    const prefix = kind === "ear" ? `${t().modules.ear}, ` : "";
+  if (kind === "pattern" || kind === "ear" || kind === "theory") {
+    const prefix = kind === "pattern" ? "" : `${t().modules[kind]}, `;
     return `${prefix}${patternName(first)?.[settings.language] ?? first}: ${degreeName(Number(second))}`;
   }
   const string = tuning().strings.findIndex(({ midi }) => String(midi) === first);
@@ -135,7 +135,7 @@ function NeckLevels(props: { items: ReadonlyMap<string, Item> }) {
   );
 }
 
-function Patterns(props: { items: readonly Item[]; kind: "pattern" | "ear" }) {
+function Patterns(props: { items: readonly Item[]; kind: "pattern" | "ear" | "theory" }) {
   const groups = () => {
     const all = new Map<string, { semitones: number; item: Item }[]>();
     for (const item of props.items) {
@@ -216,10 +216,14 @@ export function ProgressScreen(props: { onBack: () => void }) {
             <h2>{t().neckNotes}</h2>
             <NeckLevels items={byKey()} />
             <Patterns items={now().items} kind="pattern" />
-            <Show when={now().items.some(({ itemKey }) => itemKey.startsWith("ear:"))}>
-              <h2>{t().modules.ear}</h2>
-              <Patterns items={now().items} kind="ear" />
-            </Show>
+            <For each={["ear", "theory"] as const}>
+              {(kind) => (
+                <Show when={now().items.some(({ itemKey }) => itemKey.startsWith(`${kind}:`))}>
+                  <h2>{t().modules[kind]}</h2>
+                  <Patterns items={now().items} kind={kind} />
+                </Show>
+              )}
+            </For>
             <Tempos />
             <button
               type="button"

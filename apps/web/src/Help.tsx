@@ -14,7 +14,8 @@ export function markSeen({ id }: Lesson) {
 
 /** Letters that are read in a second, without hurry. */
 const READING = 15;
-export const readingTime = ({ text }: Lesson) => (1000 * text[settings.language].length) / READING;
+export const readingTime = (text: Lesson["text"]) =>
+  (1000 * text[settings.language].length) / READING;
 
 /** Explains what an exercise is about, at any time. */
 export function HelpButton(props: { exercise: Exercise; onOpen?: () => void }) {

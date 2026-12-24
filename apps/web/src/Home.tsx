@@ -1,19 +1,9 @@
 import type { Exercise } from "@bassup/content";
-import { exerciseLibrary, learningPath, MODULES } from "@bassup/content";
+import { exerciseLibrary, MODULES } from "@bassup/content";
 import { For, onMount, Show } from "solid-js";
 import { HelpButton } from "./Help.tsx";
-import {
-  exerciseOf,
-  goalsOf,
-  isPlayable,
-  passedIds,
-  readPath,
-  recentScore,
-  type Unit,
-  week,
-} from "./plan.ts";
-import { history, refresh, status, training } from "./progress.ts";
-import { testOf } from "./Session.tsx";
+import { goalsOf, isPlayable, pendingDisciplines, recentScore, week } from "./plan.ts";
+import { refresh, status, training } from "./progress.ts";
 import { Check, TuningChoice } from "./Setup.tsx";
 import { MINUTES, setSettings, settings, t } from "./settings.ts";
 import { update, updateState } from "./update.ts";
@@ -55,7 +45,8 @@ export function Home(props: {
   /** Goes on without a microphone after an error with it. */
   onFollow: (() => void) | undefined;
   onStart: () => void;
-  onGo: (screen: "path" | "free" | "progress" | "settings" | "trials") => void;
+  onAssess: () => void;
+  onGo: (screen: "levels" | "free" | "progress" | "settings" | "trials") => void;
   onTune: () => void;
 }) {
   onMount(() => void refresh().catch(console.warn));
@@ -136,15 +127,18 @@ export function Home(props: {
           checked={!settings.listens}
           onChange={(on) => setSettings("listens", !on)}
         />
-        <Show when={status() === "ready" && history().length === 0}>
-          <button type="button" onClick={() => props.onGo("path")}>
-            {t().findLevel}
-          </button>
-        </Show>
       </section>
+      <Show when={status() === "ready" && pendingDisciplines(training()).length > 0}>
+        <div class="actions">
+          <button type="button" onClick={() => props.onAssess()}>
+            {training().journey.assessed.length > 0 ? t().keepFinding : t().findLevel}
+          </button>
+          <small>{t().findLevelHint}</small>
+        </div>
+      </Show>
       <TuningChoice />
       <nav class="module">
-        <button type="button" onClick={() => props.onGo("path")}>
+        <button type="button" onClick={() => props.onGo("levels")}>
           {t().path}
         </button>
         <button type="button" onClick={() => props.onGo("free")}>
@@ -202,56 +196,6 @@ export function Free(props: { onPractice: (exercise: Exercise) => void; onBack: 
           </section>
         )}
       </For>
-      <button type="button" onClick={() => props.onBack()}>
-        {t().back}
-      </button>
-    </main>
-  );
-}
-
-export function Path(props: { onTest: (unit: Unit) => void; onBack: () => void }) {
-  const passed = () => passedIds(training());
-  const path = () => readPath(passed());
-  return (
-    <main class="setup">
-      <h1>{t().path}</h1>
-      <p>{t().pathHint}</p>
-      <ol class="path">
-        <For each={learningPath}>
-          {(unit, i) => {
-            const state = () => path().states[i()] ?? "locked";
-            return (
-              <li class={state()}>
-                <h2>
-                  {i() + 1}. {unit.name[settings.language]}
-                </h2>
-                <small>{t().unitStates[state()]}</small>
-                <ul class="list">
-                  <For each={unit.exercises}>
-                    {(id) => (
-                      <li classList={{ done: passed().has(id) }}>
-                        <span role="img" aria-label={passed().has(id) ? t().done : t().pending}>
-                          {passed().has(id) ? "✓" : "○"}
-                        </span>
-                        {exerciseOf(id)?.name[settings.language]}
-                      </li>
-                    )}
-                  </For>
-                </ul>
-                <Show when={state() !== "done" && settings.listens && testOf(unit).length > 0}>
-                  <button
-                    type="button"
-                    disabled={status() !== "ready"}
-                    onClick={() => props.onTest(unit)}
-                  >
-                    {t().takeTest}
-                  </button>
-                </Show>
-              </li>
-            );
-          }}
-        </For>
-      </ol>
       <button type="button" onClick={() => props.onBack()}>
         {t().back}
       </button>
