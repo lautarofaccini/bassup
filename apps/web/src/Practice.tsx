@@ -18,7 +18,7 @@ import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { type Cue, createCues, speak } from "./cues.ts";
 import { Heading } from "./Heading.tsx";
 import { HelpButton } from "./Help.tsx";
-import { onSpace } from "./keys.ts";
+import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
@@ -34,6 +34,8 @@ import {
 import { instrument, settings, t, tuning } from "./settings.ts";
 
 const REVEAL_AFTER = 8000;
+/** A note that was just shown for the first time. */
+const REVEAL_NEW_AFTER = 14_000;
 const SKIP_AFTER = 8000;
 /** With the neck in sight there is no hurry. */
 const GUIDED_PAUSE_AFTER = 20_000;
@@ -153,6 +155,7 @@ export function Practice(props: {
     const { answers, ms } = result();
     // The time may end during the help: nothing was answered yet.
     if (answers.length === 0 || !questions.atStart()) return false;
+    if (limit.early && questions.isDone()) return true;
     return ms >= limit.ms || answers.length >= limit.answers;
   }
 
@@ -215,7 +218,7 @@ export function Practice(props: {
     shownAt = since;
     reportThen = input.report();
     if (next.guided) later(GUIDED_PAUSE_AFTER, pause);
-    else later(REVEAL_AFTER, reveal);
+    else later(questions.isNew(next) ? REVEAL_NEW_AFTER : REVEAL_AFTER, reveal);
   }
 
   function askNext() {
@@ -236,7 +239,7 @@ export function Practice(props: {
     pause();
     shownAt = input.now() + 0.5;
   }
-  onSpace(toggle);
+  onToggle(toggle);
 
   function obey(gesture: Gesture) {
     if (gesture === "pause") {

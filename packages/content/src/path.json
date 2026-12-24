@@ -13,7 +13,7 @@
       "es": "Hasta el traste 12",
       "en": "Up to fret 12"
     },
-    "exercises": ["one-note", "tempo-open-strings", "rhythm-rests", "dots"]
+    "exercises": ["one-note", "random-five", "tempo-open-strings", "rhythm-rests", "dots"]
   },
   {
     "id": "octaves-fifths",

@@ -2,6 +2,7 @@
 
 - Estado: aceptado
 - Fecha: 2026-12-22
+- Cambiado en parte por el [ADR 0026](0026-de-menos-a-mas.md)
 - Aplica la [filosofía](../filosofia.md). Reemplaza la sugerencia del [ADR 0012](0012-progreso-guardado.md).
 
 ## Decisión
