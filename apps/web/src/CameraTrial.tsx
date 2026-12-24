@@ -5,9 +5,11 @@ import {
   createNeckView,
   findTouch,
   type Hands,
+  type HandsFrame,
   listCameras,
   middleTips,
   type NeckMarks,
+  type NeckSpot,
   type NeckView,
   openCamera,
   openHands,
@@ -19,13 +21,14 @@ import modelUrl from "@bassup/vision/hand.task?url&no-inline";
 import loaderUrl from "@mediapipe/tasks-vision/vision_wasm_internal.js?url&no-inline";
 import wasmUrl from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url&no-inline";
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import { onSpace } from "./keys.ts";
+import { onToggle } from "./keys.ts";
 import type { Listening } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, stringName } from "./names.ts";
 import { instrument, setSettings, settings, t, tuning } from "./settings.ts";
 
 type CameraStep = Extract<TrialStep, { kind: "camera" }>;
+type FilmStep = Extract<TrialStep, { kind: "film" }>;
 type Target = CameraStep["positions"][number];
 type Phase =
   "opening" | "looking" | "framing" | "marking" | "checking" | "playing" | "paused" | "failed";
@@ -55,6 +58,20 @@ const round = (value: number, digits: number) => Number(value.toFixed(digits));
 const percentile = (values: readonly number[], at: number) =>
   round([...values].sort((a, b) => a - b)[Math.floor(values.length * at)] ?? 0, 1);
 
+/** The camera with the neck already found. Who receives it has to close it. */
+export interface Film {
+  readonly video: HTMLVideoElement;
+  /** Width against height. */
+  readonly ratio: number;
+  /** Looks for the hands until it is told to stop. */
+  watch(onFrame: (frame: HandsFrame) => void): () => void;
+  /** The recording waits. */
+  hold(on: boolean): void;
+  /** Stops, and gives the recording. */
+  finish(): Promise<{ data: Record<string, unknown>; film: Blob | null }>;
+  close(): void;
+}
+
 /** Some other thing may look like a hand. */
 function isOnNeck(view: NeckView, tips: Tips): boolean {
   const near = tips.filter((tip) => {
@@ -66,8 +83,10 @@ function isOnNeck(view: NeckView, tips: Tips): boolean {
 
 /** How much the camera gets right, with the places known beforehand. */
 export function CameraTrial(props: {
-  step: CameraStep;
+  step: CameraStep | FilmStep;
   listening: Listening;
+  /** The neck is in sight, for a step that films. */
+  onReady: (film: Film) => void;
   onFinish: (data: Record<string, unknown>, video: Blob | null) => void;
   /** The recording waits too. */
   onPause: (on: boolean) => void;
@@ -75,9 +94,11 @@ export function CameraTrial(props: {
   onStop: (data: Record<string, unknown> | null, video: Blob | null) => void;
 }) {
   const { input } = props.listening;
-  const targets = props.step.positions.filter(
-    (each) => midiAt(instrument(), tuning(), each) !== null,
-  );
+  const { step } = props;
+  const targets =
+    step.kind === "camera"
+      ? step.positions.filter((each) => midiAt(instrument(), tuning(), each) !== null)
+      : [];
   const [phase, setPhase] = createSignal<Phase>("opening");
   const [error, setError] = createSignal("");
   const [cameras, setCameras] = createSignal<MediaDeviceInfo[]>([]);
@@ -99,6 +120,8 @@ export function CameraTrial(props: {
   let recorder: MediaRecorder | undefined;
   let videoFrom = 0;
   let gone = false;
+  /** Somebody else uses the camera now. */
+  let isGiven = false;
   let cancel = () => {};
   let stopWatching = () => {};
   /** Times that it looked for the neck. */
@@ -117,11 +140,15 @@ export function CameraTrial(props: {
   onCleanup(() => {
     gone = true;
     cancel();
+    if (!isGiven) close();
+  });
+
+  function close() {
     stopWatching();
     if (recorder && recorder.state !== "inactive") recorder.stop();
     hands?.close();
     camera?.close();
-  });
+  }
 
   async function open(deviceId: string) {
     cancel();
@@ -135,7 +162,12 @@ export function CameraTrial(props: {
       setCameras(await listCameras());
       video.srcObject = camera.stream;
       await video.play();
-      hands ??= await openHands({ loaderUrl, wasmUrl, modelUrl });
+      hands ??= await openHands({
+        loaderUrl,
+        wasmUrl,
+        modelUrl,
+        hands: step.kind === "film" ? 2 : 1,
+      });
       if (gone) return hands.close();
       setSize({ width: video.videoWidth, height: video.videoHeight });
       search();
@@ -258,8 +290,39 @@ export function CameraTrial(props: {
   function play() {
     record();
     played = { from: performance.now(), to: 0, frames: 0 };
-    follow();
+    if (step.kind === "camera") return follow();
+    cancel();
+    cancel = () => {};
+    isGiven = true;
+    props.onReady({
+      video,
+      ratio: size().width / size().height,
+      watch(onFrame) {
+        // It stopped when it changed its place on the page.
+        void video.play();
+        const from = performance.now();
+        const before = played.frames;
+        const stop = look((spots, at) => onFrame({ at, hands: spots }));
+        return () => {
+          stop();
+          watched += performance.now() - from;
+          watchedFrames += played.frames - before;
+        };
+      },
+      hold(on) {
+        if (on && recorder?.state === "recording") recorder.pause();
+        if (!on && recorder?.state === "paused") recorder.resume();
+      },
+      async finish() {
+        const film = await endRecording();
+        const fps = round((1000 * watchedFrames) / Math.max(1, watched), 1);
+        return { data: { ...cameraReport(), fps }, film };
+      },
+      close,
+    });
   }
+  let watched = 0;
+  let watchedFrames = 0;
 
   function follow() {
     cancel();
@@ -293,25 +356,34 @@ export function CameraTrial(props: {
       if (attack > from) toggle();
     });
   }
-  onSpace(toggle);
+  onToggle(toggle);
 
-  /** Looks for the hand in every frame that arrives. */
-  function look() {
+  /** Looks for the hands in every frame that arrives. */
+  function look(onSpots?: (spots: NeckSpot[][], at: number) => void) {
     let request = 0;
     let rest = 0;
     const next = () => {
       request = video.requestVideoFrameCallback(() => {
         const from = performance.now();
         const at = neck();
-        const tips = at && hands?.find(video, at.marks, from);
-        const found = at && tips && isOnNeck(at.view, tips) ? tips : null;
+        const time = input.now();
+        const all = at
+          ? (hands?.find(video, at.marks, from) ?? []).filter((tips) => isOnNeck(at.view, tips))
+          : [];
+        const found = all[0] ?? null;
+        if (at) {
+          onSpots?.(
+            all.map((tips) => tips.map((tip) => at.view.spotOf(tip))),
+            time,
+          );
+        }
         const cost = performance.now() - from;
         costs.push(cost);
         played = { ...played, to: from, frames: played.frames + 1 };
         setSeen(found);
         frames?.push(found);
         // Without a graphics card a look is slow, and the screen has to go on.
-        if (cost < SLOW_MS || frames) next();
+        if (cost < SLOW_MS || frames || onSpots) next();
         else rest = window.setTimeout(next, cost);
       });
     };
@@ -412,17 +484,30 @@ export function CameraTrial(props: {
       fretRight: `${right(1, (each) => each.fret)}/${all}`,
       fingerRight: `${right(2, (each) => each.finger)}/${all}`,
       fingerSure: `${right(2, (each) => each.finger, sure)}/${sure.length}`,
-      engine: hands?.engine,
-      video: `${size().width}x${size().height}`,
-      camera: camera?.label,
+      ...cameraReport(),
       fps: round((1000 * played.frames) / Math.max(1, played.to - played.from), 1),
-      lookMs: [percentile(costs, 0.5), percentile(costs, 0.95)],
-      videoFrom: round(videoFrom, 2),
-      neck: isMarked ? "marked" : "found",
-      neckSeen: `${necksFound}/${neckCosts.length}`,
-      neckMs: [percentile(neckCosts, 0.5), percentile(neckCosts, 0.95)],
       notes: results,
     };
+  }
+
+  const cameraReport = () => ({
+    engine: hands?.engine,
+    video: `${size().width}x${size().height}`,
+    camera: camera?.label,
+    lookMs: [percentile(costs, 0.5), percentile(costs, 0.95)],
+    videoFrom: round(videoFrom, 2),
+    neck: isMarked ? "marked" : "found",
+    neckSeen: `${necksFound}/${neckCosts.length}`,
+    neckMs: [percentile(neckCosts, 0.5), percentile(neckCosts, 0.95)],
+  });
+
+  async function endRecording() {
+    if (recorder && recorder.state !== "inactive") {
+      const stopped = new Promise((resolve) => recorder?.addEventListener("stop", resolve));
+      recorder.stop();
+      await stopped;
+    }
+    return chunks.length > 0 ? new Blob(chunks, { type: recorder?.mimeType ?? "" }) : null;
   }
 
   async function finish(complete: boolean) {
@@ -430,12 +515,7 @@ export function CameraTrial(props: {
     stopWatching();
     cancel = () => {};
     const started = isStarted();
-    if (recorder && recorder.state !== "inactive") {
-      const stopped = new Promise((resolve) => recorder?.addEventListener("stop", resolve));
-      recorder.stop();
-      await stopped;
-    }
-    const film = chunks.length > 0 ? new Blob(chunks, { type: recorder?.mimeType ?? "" }) : null;
+    const film = await endRecording();
     if (gone) return;
     if (complete) props.onFinish(report(), film);
     else props.onStop(started ? report() : null, film);

@@ -45,6 +45,12 @@ Con la altura medida cada 10 o 20 ms:
 
 Cada parte se analizó sabiendo qué técnica se pedía, y con pocas repeticiones. En las partes sin bends, la regla de bends marcó de más: 3 en la nota sostenida, 1 en hammer-on y 2 en tapping del celular.
 
+Las reglas y sus números están en el [ADR 0025](../adr/0025-tecnicas.md).
+
+## Qué probar
+
+En **Modo testeo**, **Cámara: hammer-on, slide, bend y tapping**. Con las dos manos a la vista. Al final, **Guardar todo** o **Compartir**: hacen falta el texto, el audio y el video.
+
 ## Qué repetir
 
-Con un micrófono sin supresión de ruido, en **Modo testeo**, **Hacer una sola parte**: Dejar sonar, Apagar, Bend y Acorde. Hace falta el resultado copiado y la grabación.
+Con un micrófono sin supresión de ruido, en **Modo testeo**, **Hacer una sola parte**: Dejar sonar, Apagar, Bend y Acorde. Al final, **Guardar todo** o **Compartir**.

@@ -5,12 +5,14 @@ export interface HandsOptions {
   readonly loaderUrl: string;
   readonly wasmUrl: string;
   readonly modelUrl: string;
+  /** Two are slower: the model looks for the missing one in every picture. */
+  readonly hands: 1 | 2;
 }
 
 export interface Hands {
   readonly engine: "GPU" | "CPU";
-  /** Fingertips of the hand on the neck, from 0 to 1 of the picture. Blocks while it looks. */
-  find(video: HTMLVideoElement, neck: NeckMarks, ms: number): Tips | null;
+  /** Fingertips of the hands on the neck, from 0 to 1 of the picture. Blocks while it looks. */
+  find(video: HTMLVideoElement, neck: NeckMarks, ms: number): Tips[];
   close(): void;
 }
 
@@ -57,7 +59,7 @@ export async function openHands(options: HandsOptions): Promise<Hands> {
       {
         baseOptions: { modelAssetPath: options.modelUrl, delegate },
         runningMode: "VIDEO",
-        numHands: 1,
+        numHands: options.hands,
       },
     );
   let engine: Hands["engine"] = "GPU";
@@ -79,8 +81,9 @@ export async function openHands(options: HandsOptions): Promise<Hands> {
     engine,
     find: (video, neck, ms) => {
       const toPicture = drawNeck(context, video, neck);
-      const [points] = landmarker.detectForVideo(canvas, ms).landmarks;
-      return points ? TIPS.map((i) => toPicture(points[i] as Point)) : null;
+      return landmarker
+        .detectForVideo(canvas, ms)
+        .landmarks.map((points) => TIPS.map((i) => toPicture(points[i] as Point)));
     },
     close: () => landmarker.close(),
   };

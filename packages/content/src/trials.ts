@@ -53,6 +53,8 @@ const step = v.variant("kind", [
     name: localized,
     say: localized,
   }),
+  /** Opens the camera and finds the neck. What follows is filmed. */
+  v.strictObject({ kind: v.literal("film"), id, name: localized, say: localized }),
   /** Listens for a while. */
   v.strictObject({
     kind: v.literal("play"),

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./move": "./src/move.ts",
     "./hand.task": "./assets/hand_landmarker.task"
   },
   "scripts": {

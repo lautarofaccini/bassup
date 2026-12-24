@@ -1,6 +1,7 @@
 export * from "./exercise.ts";
 export * from "./gesture.ts";
 export * from "./instrument.ts";
+export * from "./learning.ts";
 export * from "./neck-map.ts";
 export * from "./neck-route.ts";
 export * from "./notation.ts";
@@ -8,5 +9,6 @@ export * from "./note.ts";
 export { hzToMidi, midiToHz } from "./pitch.ts";
 export * from "./plan.ts";
 export * from "./skill.ts";
+export * from "./technique.ts";
 export * from "./tempo.ts";
 export * from "./tuner.ts";
