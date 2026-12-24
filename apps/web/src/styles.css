@@ -229,6 +229,10 @@ pre {
     animation: none;
   }
 }
+.doing {
+  color: var(--accent);
+  font-weight: 700;
+}
 /* Seen from the corner of the eye: this note counted. */
 .flash {
   position: fixed;

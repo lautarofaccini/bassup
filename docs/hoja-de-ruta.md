@@ -19,7 +19,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Modo testeo: pide lo que hace falta medir y arma el reporte.
 - [ ] Las pruebas de [pruebas/manos-libres.md](pruebas/manos-libres.md) y [pruebas/practica-diaria.md](pruebas/practica-diaria.md), en PC, escritorio y celular.
 - [ ] Grabaciones etiquetadas en C, C drop y de 5 cuerdas en la medición de precisión.
-- [ ] Manos libres: la pausa se reconoció 1 de 3 veces, y el salto, 9 veces donde iban 3.
+- [x] Manos libres: los toques de una orden pueden ir más lentos, y se ve cuántos van.
+- [ ] Comprobar con el bajo la pausa y el salto.
 - [ ] Interfaz de audio USB, cuando haya una.
 
 ## 3. Más para aprender
