@@ -2,9 +2,12 @@ import { expect, type Page, test } from "@playwright/test";
 import { saveInDownloads } from "./bass.ts";
 
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 
 /** Backup of a device where C on the E string and a fifth were practised. */
 function backup() {
+  // Yesterday at noon in UTC-3, so that no attempt falls on another day.
+  const noon = Math.floor((Date.now() - 3 * HOUR) / DAY) * DAY - 9 * HOUR;
   const event = (n: number, type: string, payload: object) => ({
     id: `e${n}`,
     deviceId: "phone",
@@ -14,7 +17,7 @@ function backup() {
     sessionId: type === "attempt.recorded" ? "s1" : null,
     type,
     schemaVersion: 1,
-    occurredAt: Date.now() - HOUR + n * 60_000,
+    occurredAt: noon + n * 60_000,
     tzOffsetMin: -180,
     payload,
   });
