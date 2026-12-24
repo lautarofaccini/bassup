@@ -53,6 +53,8 @@ export interface Sounding {
   readonly to?: number | undefined;
   readonly bends?: boolean;
   readonly touch?: Touch;
+  /** From 0 to 1. The usual one is that of a single string. */
+  readonly volume?: number;
 }
 
 export type Cue = keyof typeof CUES;
@@ -108,7 +110,7 @@ export function createCues() {
     /** Plays an example in so many seconds, like a bass would. */
     strum(notes: readonly Sounding[], a4Hz: number, wait: number) {
       let end = 0;
-      for (const { at, length, midi, to, bends, touch = "pluck" } of notes) {
+      for (const { at, length, midi, to, bends, touch = "pluck", ...note } of notes) {
         const start = context.currentTime + wait + at;
         const { sampleRate } = context;
         const samples = pluckString(midiToHz(midi, a4Hz), length + 0.15, sampleRate, touch);
@@ -131,7 +133,7 @@ export function createCues() {
           source.playbackRate.exponentialRampToValueAtTime(rate(midi), start + 0.85 * length);
         }
         const gain = new GainNode(context, { gain: 0 });
-        const volume = touch === "legato" ? LEGATO_VOLUME : STRING_VOLUME;
+        const volume = note.volume ?? (touch === "legato" ? LEGATO_VOLUME : STRING_VOLUME);
         gain.gain.setValueAtTime(volume, start);
         gain.gain.setTargetAtTime(0, start + length, DAMP);
         source.connect(gain).connect(context.destination);
@@ -142,6 +144,20 @@ export function createCues() {
         end = Math.max(end, at + length);
       }
       willSound(wait + end + TAIL);
+    },
+    /** Seconds until what is played comes out of the speakers. */
+    latency: () => context.outputLatency || context.baseLatency || 0,
+    /** Plays a recording in so many seconds. */
+    sample(samples: Float32Array<ArrayBuffer>, sampleRate: number, wait: number) {
+      if (samples.length === 0) return;
+      const buffer = new AudioBuffer({ length: samples.length, sampleRate });
+      buffer.copyToChannel(samples, 0);
+      const source = new AudioBufferSourceNode(context, { buffer });
+      source.connect(context.destination);
+      source.onended = () => sounding.delete(source);
+      sounding.add(source);
+      source.start(context.currentTime + wait);
+      willSound(wait + buffer.duration + TAIL);
     },
     /** Returns for how many seconds to ignore the microphone. */
     play(cue: Cue): number {

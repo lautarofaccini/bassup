@@ -1,0 +1,52 @@
+{
+  "scales": [
+    { "id": "minor-pentatonic", "mode": "minor", "steps": [0, 3, 5, 7, 10] },
+    { "id": "minor-scale", "mode": "minor", "steps": [0, 2, 3, 5, 7, 8, 10] },
+    { "id": "blues", "mode": "minor", "steps": [0, 3, 5, 6, 7, 10] },
+    { "id": "major-pentatonic", "mode": "major", "steps": [0, 2, 4, 7, 9] },
+    { "id": "major-scale", "mode": "major", "steps": [0, 2, 4, 5, 7, 9, 11] }
+  ],
+  "progressions": [
+    { "id": "minor-one-chord", "mode": "minor", "chords": [[0, "m7"]] },
+    { "id": "minor-rock", "mode": "minor", "chords": [[0, "m"], [8, ""], [3, ""], [10, ""]] },
+    {
+      "id": "minor-descending",
+      "mode": "minor",
+      "chords": [[0, "m"], [10, ""], [8, ""], [7, "7"]]
+    },
+    {
+      "id": "minor-two-chords",
+      "mode": "minor",
+      "chords": [[0, "m7"], [0, "m7"], [5, "m7"], [5, "m7"]]
+    },
+    { "id": "major-pop", "mode": "major", "chords": [[0, ""], [7, ""], [9, "m"], [5, ""]] },
+    {
+      "id": "major-one-four-five",
+      "mode": "major",
+      "chords": [[0, ""], [5, ""], [7, ""], [0, ""]]
+    },
+    {
+      "id": "major-two-five-one",
+      "mode": "major",
+      "chords": [[2, "m7"], [7, "7"], [0, "maj7"], [0, "maj7"]]
+    },
+    {
+      "id": "twelve-bar-blues",
+      "mode": "blues",
+      "chords": [
+        [0, "7"],
+        [0, "7"],
+        [0, "7"],
+        [0, "7"],
+        [5, "7"],
+        [5, "7"],
+        [0, "7"],
+        [0, "7"],
+        [7, "7"],
+        [5, "7"],
+        [0, "7"],
+        [7, "7"]
+      ]
+    }
+  ]
+}

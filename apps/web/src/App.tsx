@@ -5,9 +5,13 @@ import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.t
 import { createBack, leaving } from "./back.ts";
 import { Calibration } from "./Calibration.tsx";
 import { sight, useCamera } from "./camera.ts";
+import type { Clip } from "./clips.ts";
 import { Follow } from "./Follow.tsx";
 import { LessonScreen, newLesson } from "./Help.tsx";
 import { Free, Home } from "./Home.tsx";
+import { Improvise } from "./Improvise.tsx";
+import { Jam } from "./Jam.tsx";
+import { JAM_SECONDS, type JamPlan, planJam } from "./jam.ts";
 import { Levels } from "./Levels.tsx";
 import { keepAwake, type Listening, openTuner, startListening } from "./listen.ts";
 import { Practice, Summary } from "./Practice.tsx";
@@ -18,24 +22,45 @@ import { Session, type SessionPlan, SessionSummary, type SessionSummaryData } fr
 import { Setup } from "./Setup.tsx";
 import { SightView } from "./SightView.tsx";
 import { saveSettings, settings, t } from "./settings.ts";
+import { TakeScreen } from "./TakeScreen.tsx";
 import { Tempo, TempoSummary, type TempoSummaryData } from "./Tempo.tsx";
 import { TRIAL_SECONDS, type TrialReport, TrialRun, TrialSummary, Trials } from "./Trials.tsx";
 import { Tuner } from "./Tuner.tsx";
+import type { Take } from "./take.ts";
 
 /** What the player asked for. */
 type Request =
   | { kind: "free"; exercise: Exercise }
   | { kind: "session"; plan: SessionPlan }
   | { kind: "trial"; trial: Trial }
-  | { kind: "ampTest" };
+  | { kind: "ampTest" }
+  | { kind: "jam"; plan: JamPlan };
 
 /** How much sound to keep for a report. */
-const SECONDS = { free: 0, session: 0, ampTest: TEST_SECONDS, trial: TRIAL_SECONDS };
+const SECONDS = {
+  free: 0,
+  session: 0,
+  ampTest: TEST_SECONDS,
+  trial: TRIAL_SECONDS,
+  jam: JAM_SECONDS,
+};
 
 type Screen =
   /** `retry` is what the microphone did not allow. */
   | { at: "home"; error: string | null; retry: Request | null }
-  | { at: "opening" | "quiet" | "progress" | "levels" | "free" | "settings" | "trials" }
+  | {
+      at:
+        | "opening"
+        | "quiet"
+        | "progress"
+        | "levels"
+        | "free"
+        | "settings"
+        | "trials"
+        | "improvise";
+    }
+  | { at: "jam"; plan: JamPlan; listening: Listening }
+  | { at: "take"; source: { take: Take } | { clip: Clip } }
   | { at: "trial"; trial: Trial; listening: Listening }
   | { at: "trialSummary"; report: TrialReport }
   | { at: "playing"; heard: number; input: AudioInput; gate: number; request: Request }
@@ -52,7 +77,7 @@ type Screen =
   | { at: "testSummary"; result: TestResult };
 
 /** Where "back" goes. What is not here goes home. */
-const PARENT: Partial<Record<Screen["at"], "free" | "trials">> = {
+const PARENT: Partial<Record<Screen["at"], "free" | "trials" | "improvise">> = {
   lesson: "free",
   follow: "free",
   practice: "free",
@@ -63,6 +88,8 @@ const PARENT: Partial<Record<Screen["at"], "free" | "trials">> = {
   trialSummary: "trials",
   test: "trials",
   testSummary: "trials",
+  jam: "improvise",
+  take: "improvise",
 };
 /** An exercise only needs what the camera saw a moment ago. */
 const CAMERA_SECONDS = 20;
@@ -76,6 +103,8 @@ const PLAYING = new Set<Screen["at"]>([
   "trialSummary",
   "test",
   "testSummary",
+  "jam",
+  "take",
 ]);
 
 export function App() {
@@ -142,6 +171,8 @@ export function App() {
         },
         {
           onOpen(input) {
+            // It starts with the first beat.
+            if (request.kind === "jam") input.record(false);
             stop = () => {
               left = true;
               sleep();
@@ -161,6 +192,10 @@ export function App() {
       if (request.kind === "free" || request.kind === "session") {
         closeCamera = useCamera(() => listening.input.now(), CAMERA_SECONDS);
       }
+      if (request.kind === "jam") {
+        closeCamera = useCamera(() => listening.input.now(), JAM_SECONDS, 2);
+        return go({ at: "jam", plan: request.plan, listening });
+      }
       if (request.kind === "ampTest") return go({ at: "test", listening });
       if (request.kind === "trial") return go({ at: "trial", trial: request.trial, listening });
       if (request.kind === "session") return go({ at: "session", plan: request.plan, listening });
@@ -177,6 +212,8 @@ export function App() {
     home(t().errors[(error as Error).name] ?? t().unknownError, retry);
     console.error(error);
   }
+
+  const heardNothing = () => home(t().nothingPlayed);
 
   async function tune() {
     show({ at: "opening" });
@@ -230,7 +267,8 @@ export function App() {
           {t().backAgain}
         </p>
       </Show>
-      <Show when={sight()} keyed>
+      {/* Who has no camera does not need to know it. */}
+      <Show when={sight()?.error() !== "NotFoundError" && sight()} keyed>
         {(now) => <SightView sight={now} />}
       </Show>
       <Switch>
@@ -263,6 +301,25 @@ export function App() {
               onBack={() => show({ at: "free" })}
             />
           )}
+        </Match>
+        <Match when={screen().at === "improvise"}>
+          <Improvise
+            onStart={() => start({ kind: "jam", plan: planJam() })}
+            onOpen={(clip) => show({ at: "take", source: { clip } })}
+            onBack={() => home()}
+          />
+        </Match>
+        <Match when={when("jam")} keyed>
+          {({ plan, listening }) => (
+            <Jam
+              plan={plan}
+              listening={listening}
+              onFinish={(take) => (take ? show({ at: "take", source: { take } }) : heardNothing())}
+            />
+          )}
+        </Match>
+        <Match when={when("take")} keyed>
+          {({ source }) => <TakeScreen source={source} onDone={() => show({ at: "improvise" })} />}
         </Match>
         <Match when={screen().at === "settings"}>
           <Setup onBack={() => home()} />

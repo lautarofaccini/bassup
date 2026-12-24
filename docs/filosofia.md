@@ -54,7 +54,8 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - Los ejercicios de siempre son lo que hay que pulir. Las pruebas son pasajeras: la que ya contestó su pregunta se saca.
 - Las grabaciones de las pruebas ocupan lo menos posible.
 - El golpe muteado, sin nota, también es tocar: agrega ritmo y la app lo tiene que entender. El slap queda para más adelante.
-- Los ejercicios comunes usan la cámara si está disponible.
+- Los ejercicios comunes usan la cámara si está disponible. En «Una nota por todo el mástil» es imprescindible.
+- Quien toca pasa rápido de una nota a la siguiente. La app lo tiene que seguir, y mostrar con claridad qué aceptó y qué posición espera.
 - Un modo para improvisar: tempo configurable, metrónomo, acompañamiento de acordes de guitarra opcional, al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir. Se elige qué parte guardar, y lo demás no ocupa lugar.
 - La interfaz necesita un rediseño más adelante, con identidad propia. Otras aplicaciones, como Fretboard o Duolingo, sirven de referencia y no se copian.
 - Lo que se puede hacer desde el bajo se tiene que ver mientras se toca.

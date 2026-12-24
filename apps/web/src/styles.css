@@ -229,6 +229,22 @@ pre {
     animation: none;
   }
 }
+/* Seen from the corner of the eye: this note counted. */
+.flash {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 0.7rem var(--right);
+  opacity: 0;
+  animation: flash 0.6s ease-out;
+}
+@keyframes flash {
+  0%,
+  35% {
+    opacity: 1;
+  }
+}
 .right h1,
 .right .feedback {
   color: var(--right);
@@ -481,6 +497,9 @@ input[type="text"] {
 .bpm {
   white-space: nowrap;
   align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
   color: var(--text);
   font-weight: 700;
 }
@@ -728,6 +747,113 @@ button:active:enabled {
   filter: brightness(0.8);
 }
 
+/* The four beats of the bar. */
+.beats {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.beats li {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.beats .on {
+  background: var(--accent);
+}
+
+.setup.take {
+  max-width: 76rem;
+}
+.player,
+.editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem 1rem;
+}
+.editor {
+  min-height: 4.2rem;
+  align-items: center;
+  padding: 0.6rem 0;
+  background: var(--background);
+}
+@media (min-width: 60rem) {
+  /* At hand while the tablature scrolls. */
+  .editor {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+.editor div,
+.shift {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--muted);
+}
+.tab {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.8rem 0;
+}
+.measure {
+  padding: 0;
+  border: 0;
+  border-right: 2px solid var(--muted);
+  border-radius: 0;
+  background: none;
+}
+.measure:active:enabled {
+  transform: none;
+  filter: none;
+}
+.measure.out {
+  opacity: 0.35;
+}
+.measure svg {
+  display: block;
+  width: 100%;
+}
+.measure .string {
+  stroke: #7d859099;
+}
+.measure .beat {
+  stroke: #ffffff1c;
+}
+.measure .long {
+  stroke: #ffb34766;
+  stroke-width: 6;
+}
+.measure .back {
+  fill: var(--background);
+}
+.measure .value {
+  fill: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.measure .count {
+  fill: var(--muted);
+  font-size: 12px;
+  text-anchor: start;
+}
+.measure .chosen .back {
+  fill: var(--accent);
+}
+.measure .chosen .value {
+  fill: #1b1200;
+}
+.measure .now {
+  stroke: var(--text);
+  stroke-width: 3;
+}
+
 /* As wide as it fits, always with the same room. */
 .timeline {
   width: min(100%, 44rem);
@@ -818,4 +944,23 @@ button:active:enabled {
 }
 .sight.ready small {
   color: var(--right);
+}
+
+/* The next position arrives. */
+.practice .string-name,
+.practice .neck .spot {
+  animation: arrive 0.5s ease-out;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes arrive {
+  from {
+    transform: scale(1.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .practice .string-name,
+  .practice .neck .spot {
+    animation: none;
+  }
 }

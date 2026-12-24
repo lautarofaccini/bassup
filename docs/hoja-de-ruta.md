@@ -43,6 +43,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Seguir el mástil de un cuadro al otro.
 - [ ] Medir el seguimiento en vivo, y con celular.
 - [ ] Distinguir mejor el dedo, sobre todo el medio.
+- [x] Los ejercicios comprueban la cuerda ([ADR 0030](adr/0030-seguir-sin-apagar.md)).
 - [ ] Ejercicios de técnica que comprueban el dedo.
 - [ ] Ejercicios con cuerda libre y revisión de la digitación.
 
@@ -51,23 +52,27 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones etiquetadas antes de pasar al siguiente.
 
 - [ ] Grabaciones de cada técnica, desde el **Modo testeo**. Hay una; falta otra con un micrófono sin supresión de ruido ([resultados](pruebas/tecnicas.md)).
+- [x] Aceptar notas seguidas sin apagar la cuerda ([ADR 0030](adr/0030-seguir-sin-apagar.md)).
 - [ ] No contar dos veces una nota que sigue sonando.
 - [ ] Duración: cuándo se apaga cada nota. Separa un silencio de una cuerda que quedó sonando.
 - [x] Ligados, bends y vibrato por la curva de altura, en el modo testeo ([ADR 0025](adr/0025-tecnicas.md)).
 - [ ] Slides con el celular.
 - [ ] Ejercicios de hammer-on, pull-off, slide y bend.
 - [ ] Tapping: el sonido solo no lo reconoce.
-- [ ] Golpe muteado.
+- [x] Golpe muteado, sin nota.
+- [ ] Medirlo con grabaciones reales.
 - [ ] Slap.
 - [ ] Dos o más notas a la vez.
 - [ ] Medir cuánto suma la cámara para cada técnica. Ya se combinan en la prueba.
 
 ## 6. Improvisar
 
-- [ ] Tomas con tempo, metrónomo y acompañamiento de acordes opcionales.
-- [ ] Guía opcional: tónica y dibujo de la escala.
-- [ ] Tablatura de lo tocado, que se puede corregir.
-- [ ] Escuchar la toma, elegir qué parte guardar y descartar lo demás.
+- [x] Tomas con tempo, metrónomo y acompañamiento de acordes opcionales ([ADR 0029](adr/0029-improvisar.md)).
+- [x] Guía opcional: tónica y dibujo de la escala.
+- [x] Tablatura de lo tocado, que se puede corregir.
+- [x] Escuchar la toma, elegir qué parte guardar y descartar lo demás.
+- [ ] Medirlo con el bajo y con el celular.
+- [ ] Más estilos de acompañamiento.
 
 ## 7. Tablaturas
 

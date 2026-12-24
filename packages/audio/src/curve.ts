@@ -1,6 +1,6 @@
-const BLOCK = 128;
+export const BLOCK = 128;
 /** Blocks between two looks at the screen, so it does not freeze. */
-const REST_BLOCKS = 200;
+export const REST_BLOCKS = 200;
 
 /** What sounds at a moment of a recording. */
 export interface CurvePoint {
@@ -13,7 +13,7 @@ export interface CurvePoint {
   readonly level: number;
 }
 
-interface Dsp {
+export interface Dsp {
   readonly memory: WebAssembly.Memory;
   bassup_new(sampleRate: number, minHz: number, maxHz: number): number;
   bassup_free(stream: number): void;
@@ -22,6 +22,9 @@ interface Dsp {
   bassup_configure(stream: number, gate: number, minClarity: number, stable: number): void;
   bassup_hz(stream: number): number;
   bassup_clarity(stream: number): number;
+  bassup_note_attack(stream: number): number;
+  bassup_note_hz(stream: number): number;
+  bassup_hit_attack(stream: number): number;
 }
 
 /** Follows the pitch of a recording, about 190 times per second. */

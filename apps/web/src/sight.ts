@@ -8,10 +8,10 @@ import {
   openHands,
   type Tips,
   type Touch,
-  touchOf,
   watchNeck,
 } from "@bassup/vision";
 import modelUrl from "@bassup/vision/hand.task?url&no-inline";
+import { seePlace } from "@bassup/vision/move";
 import loaderUrl from "@mediapipe/tasks-vision/vision_wasm_internal.js?url&no-inline";
 import wasmUrl from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url&no-inline";
 import { createSignal } from "solid-js";
@@ -29,11 +29,6 @@ export function isOnNeck(view: NeckView, tips: Tips): boolean {
   return near.length > 1;
 }
 
-/** When the finger is on its place around a pluck, in seconds. The pictures come late. */
-const FROM = 0.02;
-export const TO = 0.28;
-/** Farther than this from the place, in frets, it is a guess. */
-const NEAR = 1;
 /** A look that takes longer than this is followed by a rest just as long, in milliseconds. */
 const SLOW_MS = 60;
 
@@ -130,13 +125,7 @@ export function openSight(now: () => number, seconds: number, hands: 1 | 2 = 1):
     marks,
     error,
     frames,
-    touch(attack, places) {
-      const spots = frames(attack + FROM)
-        .filter(({ at }) => at <= attack + TO)
-        .flatMap(({ hands: [hand] }) => (hand ? [hand] : []));
-      const touch = touchOf(spots, places);
-      return touch && touch.distance <= NEAR ? touch : null;
-    },
+    touch: (attack, places) => seePlace(seen, attack, places),
     close,
   };
 }

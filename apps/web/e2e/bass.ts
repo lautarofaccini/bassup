@@ -9,9 +9,19 @@ const RATE = 48_000;
 export const saveInDownloads = (page: Page) =>
   page.addInitScript(() => Object.assign(window, { showDirectoryPicker: undefined }));
 
+/** Finding hands takes most of a slow processor: only its own test uses the camera. */
+export const withoutCamera = (page: Page) =>
+  page.addInitScript(() => {
+    localStorage.setItem(
+      "bassup.settings",
+      localStorage.getItem("bassup.settings") ?? JSON.stringify({ camera: false }),
+    );
+  });
+
 interface Pluck {
   at: number;
-  midi: number;
+  /** Null for a muted hit. */
+  midi: number | null;
   /** Seconds that it rings. */
   length?: number;
   /** Another note in the middle, without a new pluck. */
@@ -24,8 +34,16 @@ export const CALIBRATION: Pluck[] = [3, 4.2, 5.4].map((at) => ({ at, midi: 33 })
 /** Writes a WAV with plucked notes for Chrome's fake microphone, which loops it. */
 export function writeBass(path: string, notes: Pluck[], seconds: number) {
   const samples = new Float32Array(seconds * RATE);
-  for (const { at, midi, length = 0.9, hammer = midi } of notes) {
+  let noise = 1;
+  for (const { at, midi, length = 0.9, hammer = midi ?? 0 } of notes) {
     const start = Math.round(at * RATE);
+    if (midi === null) {
+      for (let i = 0; i < 0.06 * RATE; i++) {
+        noise = (noise * 16807) % 2147483647;
+        samples[start + i] = 0.25 * Math.exp(-i / (0.008 * RATE)) * (noise / 1073741823.5 - 1);
+      }
+      continue;
+    }
     let turns = 0;
     for (let i = 0; i < length * RATE && start + i < samples.length; i++) {
       const t = i / RATE;

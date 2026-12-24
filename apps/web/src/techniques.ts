@@ -1,5 +1,6 @@
 import { pitchCurve } from "@bassup/audio";
 import {
+  type CurveMoment,
   detectionRange,
   findTechniques,
   hzToMidi,
@@ -38,19 +39,29 @@ export async function recognizeSound(
   const recording = await input.recording();
   if (!recording) return null;
   const { samples, sampleRate } = recording;
-  dsp ??= WebAssembly.compileStreaming(fetch(wasmUrl));
   const part = samples.subarray(Math.max(0, samples.length - Math.round(seconds * sampleRate)));
+  // No room is this quiet: the computer takes the noise away.
+  const options = { gate: loudness().gate, suppressed: noise.noise === 0 };
+  return findTechniques(await followPitch({ samples: part, sampleRate }), options);
+}
+
+export function loadDsp(): Promise<WebAssembly.Module> {
+  dsp ??= WebAssembly.compileStreaming(fetch(wasmUrl));
+  return dsp;
+}
+
+/** What sounds at each moment of a recording. */
+export async function followPitch(recording: {
+  samples: Float32Array;
+  sampleRate: number;
+}): Promise<CurveMoment[]> {
   const range = detectionRange(instrument(), tuning());
-  const curve = await pitchCurve(await dsp, { samples: part, sampleRate }, range);
-  return findTechniques(
-    curve.map(({ at, hz, clarity, level }) => ({
-      at,
-      level,
-      midi: hz > 0 && clarity >= MIN_CLARITY ? hzToMidi(hz, tuning().a4Hz) : null,
-    })),
-    // No room is this quiet: the computer takes the noise away.
-    { gate: loudness().gate, suppressed: noise.noise === 0 },
-  );
+  const curve = await pitchCurve(await loadDsp(), recording, range);
+  return curve.map(({ at, hz, clarity, level }) => ({
+    at,
+    level,
+    midi: hz > 0 && clarity >= MIN_CLARITY ? hzToMidi(hz, tuning().a4Hz) : null,
+  }));
 }
 
 const placesOf = (pitch: number) => positionsOf(instrument(), tuning(), Math.round(pitch));

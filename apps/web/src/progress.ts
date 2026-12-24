@@ -20,6 +20,7 @@ import {
   type Status,
 } from "@bassup/db";
 import { batch, createEffect, createSignal } from "solid-js";
+import { deleteClips } from "./clips.ts";
 import type { Listening } from "./listen.ts";
 import {
   instrument,
@@ -113,6 +114,7 @@ export async function createProfile() {
 }
 
 export async function deleteProfile() {
+  await deleteClips(settings.profileId);
   await store.append(createEvent("profile.deleted", settings.profileId, null, {}));
   const all = await store.profiles();
   setProfiles(all);

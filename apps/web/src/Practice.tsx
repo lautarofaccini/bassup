@@ -122,6 +122,8 @@ export function Practice(props: {
   /** The latest right note: it may trigger again while it rings. */
   let ringing: number | null = null;
   /** What ended the question before, until the hand is in the next place. */
+  /** Notes accepted so far: each one is a flash. */
+  const [hits, setHits] = createSignal(0);
   let accepted: { attack: number; level: number; midi: number } | null = null;
   /** A right note waits for the camera. */
   let looking: { settle: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -399,6 +401,7 @@ export function Practice(props: {
     record("right", note);
     if (asked.semitones !== null) root ??= midi - asked.semitones;
     ringing = midi;
+    setHits((now) => now + 1);
     const latest = offsets.get(asked.string) ?? [];
     latest.push(100 * (hzToMidi(note.hz, tuned.a4Hz) - midi));
     offsets.set(asked.string, latest.slice(-4));
@@ -484,7 +487,7 @@ export function Practice(props: {
   const shown = () => phase() !== "paused" && (question().guided || phase() === "revealed");
   const solved = () => phase() === "right" || phase() === "revealed";
   return (
-    <main class="stage" classList={{ [phase()]: true, mistake: mistake() !== null }}>
+    <main class="stage practice" classList={{ [phase()]: true, mistake: mistake() !== null }}>
       <header>
         <span>{props.assess?.title ?? t().score(score().right, score().asked)}</span>
         <div class="toggles">
@@ -504,10 +507,18 @@ export function Practice(props: {
           </button>
         </div>
       </header>
+      <Show when={hits()} keyed>
+        <div class="flash" aria-hidden="true" />
+      </Show>
       <section class="prompt" aria-live="polite">
-        <p class="string-name">
-          {phase() === "paused" ? "\u00a0" : stepTitle(question(), solved())}
-        </p>
+        {/* A new element for each question: it arrives again. */}
+        <Show when={question()} keyed>
+          {(asked) => (
+            <p class="string-name">
+              {phase() === "paused" ? "\u00a0" : stepTitle(asked, solved())}
+            </p>
+          )}
+        </Show>
         <Heading
           text={
             phase() === "paused"

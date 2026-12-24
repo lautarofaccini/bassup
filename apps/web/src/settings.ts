@@ -1,10 +1,12 @@
 import { type Exercise, tuningLibrary, tuningStrings } from "@bassup/content";
 import {
+  FASTEST_BPM,
   formatNote,
   type Instrument,
   type NeckOptions,
   NOTATIONS,
   type Note,
+  SLOWEST_BPM,
   type Tuning,
 } from "@bassup/core";
 import { createEffect } from "solid-js";
@@ -56,11 +58,24 @@ const schema = v.object({
   /** Without it, the app shows and the player follows. */
   listens: v.fallback(v.boolean(), true),
   /** The camera checks where each note is played. */
-  camera: v.fallback(v.boolean(), false),
+  camera: v.fallback(v.boolean(), true),
   /** Minutes of the daily practice. Null has no end. */
   minutes: v.fallback(v.nullable(v.picklist(MINUTES)), 5),
   /** Seconds for each question when the app does not listen. */
   pace: v.fallback(v.picklist(PACES), 5),
+  /** How to improvise. */
+  jam: v.fallback(
+    v.object({
+      bpm: v.pipe(v.number(), v.integer(), v.minValue(SLOWEST_BPM), v.maxValue(FASTEST_BPM)),
+      click: v.boolean(),
+      /** A progression, "random" or "none". */
+      backing: v.string(),
+      tonic: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(11)),
+      scale: v.string(),
+      guide: v.picklist(["none", "tonic", "scale"]),
+    }),
+    { bpm: 80, click: true, backing: "none", tonic: 9, scale: "minor-pentatonic", guide: "none" },
+  ),
   /** Lessons already read. */
   seen: v.fallback(v.array(v.string()), []),
   notation: v.fallback(v.picklist(NOTATIONS), "both"),

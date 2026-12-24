@@ -43,3 +43,17 @@ Anotar si se oye bien, si la velocidad alcanza para ver la mano y si queda claro
 ## 8. Cámara
 
 1. En **Modo testeo**, hacer **Cámara: técnicas** y pasar el resultado con las grabaciones.
+
+## 9. Una nota por todo el mástil
+
+1. Con la cámara viendo el mástil, tocar el recorrido a tu velocidad, sin apagar las cuerdas a propósito.
+2. Tocar a propósito una nota en la cuerda equivocada.
+
+Anotar si en algún momento la app y vos quedaron en posiciones distintas, y si avisó la cuerda equivocada.
+
+## 10. Improvisar
+
+1. En **Improvisar**, elegir una progresión, ponerse auriculares y tocar un minuto con algunos golpes muteados.
+2. Escuchar lo tocado y la tablatura, corregir una nota y guardar una parte.
+
+Anotar cuántas notas quedaron mal, si los golpes muteados aparecen como **x** donde iban y si todo quedó corrido respecto del pulso.

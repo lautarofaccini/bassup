@@ -1,5 +1,5 @@
 import type { Position } from "@bassup/core";
-import { type NeckSpot, touchOf } from "./neck-view.ts";
+import { type NeckSpot, type Touch, touchOf } from "./neck-view.ts";
 
 /** Where the fingertips of each hand are on the neck, in a picture. */
 export interface HandsFrame {
@@ -37,6 +37,22 @@ function handsBetween(frames: readonly HandsFrame[], from: number, to: number) {
     .filter(({ at }) => at >= from && at <= to)
     .map(({ hands }) => hands.toSorted((a, b) => meanFret(a) - meanFret(b)));
   return [0, 1].map((i) => near.map((hands) => hands[i]).filter((hand) => hand !== undefined));
+}
+
+/** The finger is on its place at this moment around a pluck, in seconds. */
+const PRESSED = [0.02, 0.28] as const;
+/** Farther than this from the place, in frets, it is a guess. */
+const NEAR = 1;
+
+/** Which of the places of a note was played. Null when it was not seen well. */
+export function seePlace(
+  frames: readonly HandsFrame[],
+  at: number,
+  places: readonly Position[],
+): Touch | null {
+  const [frets = []] = handsBetween(frames, at + PRESSED[0], at + PRESSED[1]);
+  const touch = touchOf(frets, places);
+  return touch && touch.distance <= NEAR ? touch : null;
 }
 
 /** Whether the hand that plucks played this note on the neck. */
