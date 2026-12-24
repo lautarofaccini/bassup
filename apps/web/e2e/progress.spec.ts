@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { saveInDownloads } from "./bass.ts";
 
 const HOUR = 3_600_000;
 
@@ -48,6 +49,7 @@ async function add(page: Page, text: string) {
 test("takes the progress to another device and back", async ({ browser, baseURL }) => {
   const open = async () => {
     const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+    await saveInDownloads(page);
     await page.goto("/");
     await page.getByRole("button", { name: "Tu progreso" }).click();
     return page;

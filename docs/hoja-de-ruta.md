@@ -8,6 +8,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Camino con etapas que se desbloquean y prueba para saltearlas.
 - [x] Modo libre.
 - [x] Práctica sin micrófono.
+- [x] Las notas nuevas entran de a poco ([ADR 0026](adr/0026-de-menos-a-mas.md)).
 - [ ] Ajustar los umbrales con práctica real.
 - [x] Arranque inmediato: recuerda la calibración de cada micrófono.
 - [ ] Recordatorio diario opcional.
@@ -47,10 +48,11 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [ ] Grabaciones de cada técnica, desde el **Modo testeo**. Hay una; falta otra con un micrófono sin supresión de ruido ([resultados](pruebas/tecnicas.md)).
 - [ ] No contar dos veces una nota que sigue sonando.
 - [ ] Duración: cuándo se apaga cada nota. Separa un silencio de una cuerda que quedó sonando.
-- [ ] Ligados: hammer-on, pull-off, slide y tapping, por el cambio de altura sin un pulsado nuevo.
-- [ ] Bends y vibrato, por la curva de altura.
+- [x] Ligados, bends y vibrato por la curva de altura, en el modo testeo ([ADR 0025](adr/0025-tecnicas.md)).
+- [ ] Slides con el celular.
+- [ ] Ejercicios de hammer-on, pull-off, slide y bend.
 - [ ] Dos o más notas a la vez.
-- [ ] Unir audio y cámara cuando uno solo no alcanza.
+- [ ] Medir cuánto suma la cámara para cada técnica. Ya se combinan en la prueba.
 
 ## 6. Tablaturas
 
@@ -64,6 +66,7 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [ ] Cuentas opcionales, sincronización y copia en la nube.
 - [x] Botón para actualizar la app de escritorio.
 - [ ] Instalador firmado.
+- [ ] Pasar una grabación del celular a la computadora sin otra aplicación.
 - [ ] Revisar el uso con lector de pantalla y en celulares chicos.
 - [ ] Prueba con otros bajistas.
 

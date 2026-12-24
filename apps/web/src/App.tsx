@@ -1,7 +1,8 @@
 import type { AudioInput } from "@bassup/audio";
 import type { Exercise, Lesson, Trial } from "@bassup/content";
-import { createSignal, Match, onCleanup, Switch } from "solid-js";
+import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { AmpTest, TEST_SECONDS, type TestResult, TestSummary } from "./AmpTest.tsx";
+import { createBack, leaving } from "./back.ts";
 import { Calibration } from "./Calibration.tsx";
 import { Follow } from "./Follow.tsx";
 import { LessonScreen, newLesson } from "./Help.tsx";
@@ -48,17 +49,56 @@ type Screen =
   | { at: "summary"; exercise: Exercise; progress: Progress }
   | { at: "testSummary"; result: TestResult };
 
+/** Where "back" goes. What is not here goes home. */
+const PARENT: Partial<Record<Screen["at"], "free" | "path" | "trials">> = {
+  lesson: "free",
+  follow: "free",
+  practice: "free",
+  tempo: "free",
+  summary: "free",
+  tempoSummary: "free",
+  trial: "trials",
+  trialSummary: "trials",
+  test: "trials",
+  testSummary: "trials",
+};
+/** Leaving these by mistake would lose what was played. */
+const PLAYING = new Set<Screen["at"]>([
+  "session",
+  "follow",
+  "practice",
+  "tempo",
+  "trial",
+  "trialSummary",
+  "test",
+  "testSummary",
+]);
+
 export function App() {
   saveSettings();
   saveProfileSettings();
   const [screen, setScreen] = createSignal<Screen>({ at: "home", error: null, retry: null });
   let stop = () => {};
   onCleanup(() => stop());
+  const expectBack = createBack(() => {
+    goBack();
+    return screen().at !== "home";
+  });
 
+  function change(next: Screen) {
+    setScreen(next);
+    expectBack(next.at === "home" ? 0 : PLAYING.has(next.at) ? 2 : 1);
+  }
   function show(next: Screen) {
     stop();
     stop = () => {};
-    setScreen(next);
+    change(next);
+    window.scrollTo(0, 0);
+  }
+  function goBack() {
+    const parent = PARENT[screen().at];
+    if (parent) show({ at: parent });
+    else home();
   }
   const home = (error: string | null = null, retry: Request | null = null) =>
     show({ at: "home", error, retry });
@@ -71,11 +111,11 @@ export function App() {
     show({ at: "opening" });
     stop = keepAwake();
     if (request.kind === "session") {
-      setScreen({ at: "session", plan: request.plan, listening: null });
+      change({ at: "session", plan: request.plan, listening: null });
     } else if (request.kind === "free") {
       const { exercise } = request;
       const past = await loadPast(exercise);
-      setScreen({ at: "follow", exercise, past });
+      change({ at: "follow", exercise, past });
     }
   }
 
@@ -86,7 +126,7 @@ export function App() {
     /** The player went on without the microphone. */
     let left = false;
     const go = (next: Screen) => {
-      if (!left) setScreen(next);
+      if (!left) change(next);
     };
     try {
       const listening = await startListening(
@@ -138,7 +178,7 @@ export function App() {
         void input.close();
       };
       input.onLost(() => home(t().errors.lost));
-      setScreen({ at: "tuner", input });
+      change({ at: "tuner", input });
     } catch (error) {
       sleep();
       fail(error);
@@ -173,155 +213,162 @@ export function App() {
   );
 
   return (
-    <Switch>
-      <Match when={when("home")}>
-        {(now) => (
-          <Home
-            error={now().error}
-            onFollow={ifPossible(now().retry)}
-            onStart={() => practice(daily())}
-            onTune={tune}
-            onGo={(at) => show({ at })}
-          />
-        )}
-      </Match>
-      <Match when={screen().at === "path"}>
-        <Path onTest={(unit) => practice(test(unit))} onBack={() => home()} />
-      </Match>
-      <Match when={screen().at === "free"}>
-        <Free
-          onPractice={(exercise) => practice({ kind: "free", exercise })}
-          onBack={() => home()}
-        />
-      </Match>
-      <Match when={when("lesson")} keyed>
-        {({ lesson, request }) => (
-          <LessonScreen
-            lesson={lesson}
-            onStart={() => start(request)}
-            onBack={() => show({ at: "free" })}
-          />
-        )}
-      </Match>
-      <Match when={screen().at === "settings"}>
-        <Setup onBack={() => home()} />
-      </Match>
-      <Match when={screen().at === "trials"}>
-        <Trials
-          onStart={(trial) => start({ kind: "trial", trial })}
-          onAmpTest={() => start({ kind: "ampTest" })}
-          onBack={() => home()}
-        />
-      </Match>
-      <Match when={when("trial")} keyed>
-        {({ trial, listening }) => (
-          <TrialRun
-            trial={trial}
-            listening={listening}
-            onFinish={(report) => show({ at: "trialSummary", report })}
-          />
-        )}
-      </Match>
-      <Match when={when("trialSummary")} keyed>
-        {({ report }) => <TrialSummary report={report} onBack={() => show({ at: "trials" })} />}
-      </Match>
-      <Match when={when("session")} keyed>
-        {({ plan, listening }) => (
-          <Session
-            plan={plan}
-            listening={listening}
-            onFinish={(summary) => show({ at: "sessionSummary", summary })}
-          />
-        )}
-      </Match>
-      <Match when={when("sessionSummary")} keyed>
-        {({ summary }) => (
-          <SessionSummary
-            summary={summary}
-            onAgain={() => start({ kind: "session", plan: summary.plan })}
+    <>
+      <Show when={leaving()}>
+        <p class="toast" role="status">
+          {t().backAgain}
+        </p>
+      </Show>
+      <Switch>
+        <Match when={when("home")}>
+          {(now) => (
+            <Home
+              error={now().error}
+              onFollow={ifPossible(now().retry)}
+              onStart={() => practice(daily())}
+              onTune={tune}
+              onGo={(at) => show({ at })}
+            />
+          )}
+        </Match>
+        <Match when={screen().at === "path"}>
+          <Path onTest={(unit) => practice(test(unit))} onBack={() => home()} />
+        </Match>
+        <Match when={screen().at === "free"}>
+          <Free
+            onPractice={(exercise) => practice({ kind: "free", exercise })}
             onBack={() => home()}
           />
-        )}
-      </Match>
-      <Match when={when("follow")} keyed>
-        {({ exercise, past }) => (
-          <Follow exercise={exercise} past={past} onFinish={() => show({ at: "free" })} />
-        )}
-      </Match>
-      <Match when={screen().at === "progress"}>
-        <ProgressScreen onBack={() => home()} />
-      </Match>
-      <Match when={screen().at === "opening"}>{message(t().opening, "\u00a0")}</Match>
-      <Match when={screen().at === "quiet"}>{message(t().quiet, t().quietHint)}</Match>
-      <Match when={when("playing")}>
-        {(now) => (
-          <Calibration
-            heard={now().heard}
-            input={now().input}
-            gate={now().gate}
-            onFollow={ifPossible(now().request)}
+        </Match>
+        <Match when={when("lesson")} keyed>
+          {({ lesson, request }) => (
+            <LessonScreen
+              lesson={lesson}
+              onStart={() => start(request)}
+              onBack={() => show({ at: "free" })}
+            />
+          )}
+        </Match>
+        <Match when={screen().at === "settings"}>
+          <Setup onBack={() => home()} />
+        </Match>
+        <Match when={screen().at === "trials"}>
+          <Trials
+            onStart={(trial) => start({ kind: "trial", trial })}
+            onAmpTest={() => start({ kind: "ampTest" })}
             onBack={() => home()}
           />
-        )}
-      </Match>
-      <Match when={when("tuner")} keyed>
-        {({ input }) => <Tuner input={input} onBack={() => home()} />}
-      </Match>
-      <Match when={when("practice")} keyed>
-        {({ exercise, listening, past }) => (
-          <Practice
-            exercise={exercise}
-            listening={listening}
-            past={past}
-            onFinish={({ progress }) => show({ at: "summary", exercise, progress })}
-          />
-        )}
-      </Match>
-      <Match when={when("tempo")} keyed>
-        {({ exercise, listening, past }) => (
-          <Tempo
-            exercise={exercise}
-            listening={listening}
-            past={past}
-            onFinish={(summary) => show({ at: "tempoSummary", exercise, summary })}
-          />
-        )}
-      </Match>
-      <Match when={when("tempoSummary")}>
-        {(now) => (
-          <TempoSummary
-            summary={now().summary}
-            onAgain={() => start({ kind: "free", exercise: now().exercise })}
-            onBack={() => home()}
-          />
-        )}
-      </Match>
-      <Match when={when("test")} keyed>
-        {({ listening }) => (
-          <AmpTest
-            listening={listening}
-            onFinish={(result) => show({ at: "testSummary", result })}
-          />
-        )}
-      </Match>
-      <Match when={when("summary")}>
-        {(now) => (
-          <Summary
-            progress={now().progress}
-            onAgain={() => start({ kind: "free", exercise: now().exercise })}
-            onBack={() => home()}
-          />
-        )}
-      </Match>
-      <Match when={when("testSummary")}>
-        {(now) => (
-          <TestSummary
-            result={now().result}
-            onAgain={() => start({ kind: "ampTest" })}
-            onBack={() => home()}
-          />
-        )}
-      </Match>
-    </Switch>
+        </Match>
+        <Match when={when("trial")} keyed>
+          {({ trial, listening }) => (
+            <TrialRun
+              trial={trial}
+              listening={listening}
+              onFinish={(report) => show({ at: "trialSummary", report })}
+            />
+          )}
+        </Match>
+        <Match when={when("trialSummary")} keyed>
+          {({ report }) => <TrialSummary report={report} onBack={() => show({ at: "trials" })} />}
+        </Match>
+        <Match when={when("session")} keyed>
+          {({ plan, listening }) => (
+            <Session
+              plan={plan}
+              listening={listening}
+              onFinish={(summary) => show({ at: "sessionSummary", summary })}
+            />
+          )}
+        </Match>
+        <Match when={when("sessionSummary")} keyed>
+          {({ summary }) => (
+            <SessionSummary
+              summary={summary}
+              onAgain={() => start({ kind: "session", plan: summary.plan })}
+              onBack={() => home()}
+            />
+          )}
+        </Match>
+        <Match when={when("follow")} keyed>
+          {({ exercise, past }) => (
+            <Follow exercise={exercise} past={past} onFinish={() => show({ at: "free" })} />
+          )}
+        </Match>
+        <Match when={screen().at === "progress"}>
+          <ProgressScreen onBack={() => home()} />
+        </Match>
+        <Match when={screen().at === "opening"}>{message(t().opening, "\u00a0")}</Match>
+        <Match when={screen().at === "quiet"}>{message(t().quiet, t().quietHint)}</Match>
+        <Match when={when("playing")}>
+          {(now) => (
+            <Calibration
+              heard={now().heard}
+              input={now().input}
+              gate={now().gate}
+              onFollow={ifPossible(now().request)}
+              onBack={() => home()}
+            />
+          )}
+        </Match>
+        <Match when={when("tuner")} keyed>
+          {({ input }) => <Tuner input={input} onBack={() => home()} />}
+        </Match>
+        <Match when={when("practice")} keyed>
+          {({ exercise, listening, past }) => (
+            <Practice
+              exercise={exercise}
+              listening={listening}
+              past={past}
+              onFinish={({ progress }) => show({ at: "summary", exercise, progress })}
+            />
+          )}
+        </Match>
+        <Match when={when("tempo")} keyed>
+          {({ exercise, listening, past }) => (
+            <Tempo
+              exercise={exercise}
+              listening={listening}
+              past={past}
+              onFinish={(summary) => show({ at: "tempoSummary", exercise, summary })}
+            />
+          )}
+        </Match>
+        <Match when={when("tempoSummary")}>
+          {(now) => (
+            <TempoSummary
+              summary={now().summary}
+              onAgain={() => start({ kind: "free", exercise: now().exercise })}
+              onBack={goBack}
+            />
+          )}
+        </Match>
+        <Match when={when("test")} keyed>
+          {({ listening }) => (
+            <AmpTest
+              listening={listening}
+              onFinish={(result) => show({ at: "testSummary", result })}
+            />
+          )}
+        </Match>
+        <Match when={when("summary")}>
+          {(now) => (
+            <Summary
+              progress={now().progress}
+              onAgain={() => start({ kind: "free", exercise: now().exercise })}
+              onBack={goBack}
+            />
+          )}
+        </Match>
+        <Match when={when("testSummary")}>
+          {(now) => (
+            <TestSummary
+              result={now().result}
+              onAgain={() => start({ kind: "ampTest" })}
+              onBack={goBack}
+            />
+          )}
+        </Match>
+      </Switch>
+    </>
   );
 }

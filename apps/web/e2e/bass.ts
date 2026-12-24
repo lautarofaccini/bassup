@@ -1,14 +1,21 @@
 import { writeFileSync } from "node:fs";
 import { encodeWav } from "@bassup/audio";
 import { midiToHz } from "@bassup/core";
+import type { Page } from "@playwright/test";
 
 const RATE = 48_000;
+
+/** A test cannot choose a folder in the window of the system. */
+export const saveInDownloads = (page: Page) =>
+  page.addInitScript(() => Object.assign(window, { showDirectoryPicker: undefined }));
 
 interface Pluck {
   at: number;
   midi: number;
   /** Seconds that it rings. */
   length?: number;
+  /** Another note in the middle, without a new pluck. */
+  hammer?: number;
 }
 
 /** What the app needs to hear before it starts asking. */
@@ -17,17 +24,16 @@ export const CALIBRATION: Pluck[] = [3, 4.2, 5.4].map((at) => ({ at, midi: 33 })
 /** Writes a WAV with plucked notes for Chrome's fake microphone, which loops it. */
 export function writeBass(path: string, notes: Pluck[], seconds: number) {
   const samples = new Float32Array(seconds * RATE);
-  for (const { at, midi, length = 0.9 } of notes) {
+  for (const { at, midi, length = 0.9, hammer = midi } of notes) {
     const start = Math.round(at * RATE);
+    let turns = 0;
     for (let i = 0; i < length * RATE && start + i < samples.length; i++) {
       const t = i / RATE;
+      turns += midiToHz(t < length / 2 ? midi : hammer) / RATE;
       const fade = Math.min(1, (length - t) / 0.05);
       let x = 0;
       for (let k = 1; k <= 8; k++) {
-        x +=
-          (Math.sin(2 * Math.PI * k * midiToHz(midi) * t) *
-            Math.exp((-(1 + k) * t * 0.9) / length)) /
-          k;
+        x += (Math.sin(2 * Math.PI * k * turns) * Math.exp((-(1 + k) * t * 0.9) / length)) / k;
       }
       samples[start + i] = 0.2 * fade * x;
     }
