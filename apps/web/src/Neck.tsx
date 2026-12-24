@@ -13,6 +13,8 @@ const isDouble = (fret: number) => fret % 12 === 0;
 export interface Place extends Position {
   /** How far a bend pushes the string, in strings. */
   readonly lift?: number;
+  /** Written inside: the finger that goes there. */
+  readonly label?: string | undefined;
 }
 
 /** Shows where a note is: the lowest string at the bottom, like a tab. */
@@ -90,8 +92,13 @@ export function Neck(props: {
         {({ string, fret }) => <circle class="other" cx={spot(fret)} cy={y(string)} r="13" />}
       </For>
       <For each={props.at}>
-        {({ string, fret, lift = 0 }) => (
-          <circle class="spot" cx={spot(fret)} cy={y(string - lift)} r="13" />
+        {({ string, fret, lift = 0, label }) => (
+          <>
+            <circle class="spot" cx={spot(fret)} cy={y(string - lift)} r="13" />
+            <text class="within" x={spot(fret)} y={y(string - lift) + 6}>
+              {label}
+            </text>
+          </>
         )}
       </For>
     </svg>

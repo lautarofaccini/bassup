@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { exerciseLibrary, finger } from "./exercises.ts";
+import { finger } from "./exercises.ts";
 import { localized } from "./localized.ts";
 import trials from "./trials.json" with { type: "json" };
 
@@ -21,27 +21,13 @@ const example = v.pipe(
       fret: index,
       /** Where a slide ends. */
       to: v.optional(index),
-      how: v.picklist(["pluck", "hammer", "pull", "slide", "bend", "tap"]),
+      how: v.picklist(["pluck", "hammer", "pull", "slide", "bend", "tap", "mute", "slap"]),
     }),
   ),
   v.minLength(1),
 );
 
 const step = v.variant("kind", [
-  /** An exercise with metronome, so many times. */
-  v.strictObject({
-    kind: v.literal("series"),
-    id,
-    exercise: v.pipe(
-      v.string(),
-      v.check((name) => exerciseLibrary.some((e) => e.id === name && e.tempo), "Without a tempo"),
-    ),
-    runs: count,
-    name: localized,
-    say: localized,
-    /** The example lets each note ring until the next one. */
-    rings: v.optional(v.boolean(), false),
-  }),
   /** Notes with a known string, fret and finger, in front of the camera. */
   v.strictObject({
     kind: v.literal("camera"),
@@ -64,8 +50,6 @@ const step = v.variant("kind", [
     name: localized,
     say: localized,
     example,
-    /** Listens for the orders given from the bass. */
-    orders: v.optional(v.boolean(), false),
   }),
 ]);
 

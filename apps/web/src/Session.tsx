@@ -31,6 +31,8 @@ import { Tempo } from "./Tempo.tsx";
 
 /** Time to read what comes next, and to get ready. */
 const INTRO = 3000;
+/** The last note of the exercise before has this long to end, in seconds. */
+const LAST_NOTE = 2;
 /** Below this, something easier comes next. */
 const HARD = 0.5;
 
@@ -105,6 +107,8 @@ export function Session(props: {
   let closed = false;
   let cancelIntro = () => {};
   let goOn = () => {};
+  /** Seconds until it starts, or 0 while the strings still ring. */
+  const [left, setLeft] = createSignal<number | null>(null);
   onCleanup(() => {
     closed = true;
     cancelIntro();
@@ -216,8 +220,15 @@ export function Session(props: {
     }
     await new Promise<void>((resolve) => {
       const time = INTRO + (text ? readingTime(text) : 0);
-      const timer = setTimeout(resolve, time - (performance.now() - start));
+      const tick = () => {
+        const rest = time - (performance.now() - start);
+        if (rest <= 0) return resolve();
+        setLeft(Math.ceil(rest / 1000));
+        timer = setTimeout(tick, rest % 1000 || 1000);
+      };
+      let timer: ReturnType<typeof setTimeout> | undefined;
       cancels.push(() => clearTimeout(timer));
+      tick();
       goOn = resolve;
       if (!text || !listening) return;
       // Any note tells that it was read.
@@ -227,10 +238,16 @@ export function Session(props: {
         }),
       );
     });
+    for (const cancel of cancels) cancel();
+    setLeft(0);
     // The last note of the exercise before must not answer this one.
     if (listening && !closed) {
-      await new Promise<void>((resolve) => cancels.push(whenStill(listening, resolve)));
+      await new Promise<void>((resolve) => {
+        goOn = resolve;
+        cancels.push(whenStill(listening, resolve, LAST_NOTE));
+      });
     }
+    setLeft(null);
   }
 
   const playing = () => {
@@ -262,15 +279,12 @@ export function Session(props: {
               {done.length + judged === 0 ? t().startWith : t().nextExercise}
             </p>
             <h1 class="small">{coming()?.name[settings.language] ?? "\u00a0"}</h1>
-            <Show when={text()}>
-              {(each) => (
-                <>
-                  <p class="lesson">{each()[settings.language]}</p>
-                  <button type="button" onClick={() => goOn()}>
-                    {listening ? t().playToStart : t().start}
-                  </button>
-                </>
-              )}
+            <Show when={text()}>{(each) => <p class="lesson">{each()[settings.language]}</p>}</Show>
+            <Show when={left() !== null}>
+              <p class="feedback">{left() ? t().startsIn(left() ?? 0) : t().mute}</p>
+              <button type="button" onClick={() => goOn()}>
+                {text() && listening ? t().playToStart : t().start}
+              </button>
             </Show>
           </section>
           <footer>

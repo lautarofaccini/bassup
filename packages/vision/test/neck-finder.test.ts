@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import {
-  createSteadyNeck,
+  createNeckTracker,
   findNeck,
   type NeckMarks,
   type Picture,
@@ -66,15 +66,29 @@ test("does not see a neck where there is none", () => {
   expect(findNeck({ ...size, data: noise }, 4, 20)).toBeNull();
 });
 
-test("one wrong picture does not move the neck", () => {
-  const steady = createSteadyNeck();
-  const other = moved(({ x, y }) => ({ x: x - 0.1, y }));
-  expect(steady(marks)).toBeNull();
-  expect(steady(marks)).toBe(marks);
-  expect(steady(other)).toBeNull();
-  expect(steady(marks)).toBe(marks);
-  expect(steady(null)).toBeNull();
-  expect(steady(marks)).toBe(marks);
-  expect(steady(other)).toBeNull();
-  expect(steady(other)).toBe(other);
+test("follows the neck, also with most of the dots hidden", () => {
+  const track = createNeckTracker(4, 20);
+  const far = (a: NeckMarks | null, b: NeckMarks) =>
+    Math.max(
+      ...CORNERS.map((corner) =>
+        a
+          ? Math.hypot(1280 * (a[corner].x - b[corner].x), 720 * (a[corner].y - b[corner].y))
+          : Number.POSITIVE_INFINITY,
+      ),
+    );
+  expect(far(track(drawNeck(marks, 4), 0), marks)).toBeLessThan(6);
+  const step = moved(({ x, y }) => ({ x: x - 0.008, y: y + 0.008 }));
+  const picture = drawNeck(step, 4);
+  const data = new Uint8Array(picture.data);
+  for (let y = 380; y < 720; y++) data.fill(190, y * 1280 + 620, y * 1280 + 860);
+  expect(far(track({ ...picture, data }, 0.1), step)).toBeLessThan(8);
+});
+
+test("waits a moment before it gives the neck up", () => {
+  const track = createNeckTracker(4, 20);
+  const dark = { width: 1280, height: 720, data: new Uint8Array(1280 * 720) };
+  const found = track(drawNeck(marks, 4), 0);
+  expect(found).not.toBeNull();
+  expect(track(dark, 1)).toBe(found);
+  expect(track(dark, 3)).toBeNull();
 });

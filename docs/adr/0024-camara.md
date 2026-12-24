@@ -77,6 +77,21 @@ Tres posiciones fallan en los dos videos con todas las combinaciones, y las tres
 
 Ninguna se incluye: la diferencia es de 1 a 3 posiciones, menos de lo que se puede distinguir con 24. En varios errores el modelo ubica mal el dedo entero, con sus nudillos, así que sumar puntos del mismo esqueleto no lo corrige. En otros, la mano estaba cortada por el borde o en movimiento.
 
+### Seguir el mástil
+
+Buscar el mástil desde cero en cada cuadro lo perdía cuando las manos tapaban los puntos, y a veces lo ubicaba en otro lado. Ahora la búsqueda completa es solo para el comienzo y para las dudas. En los demás cuadros se ajusta la última posición (`packages/vision/src/neck-track.ts`). Si deja de verse, la posición vale 1,5 segundos más.
+
+Cuadros con el mástil encontrado, en dos videos nuevos del mismo bajo y en los dos de antes:
+
+| Video      | Desde cero | Siguiéndolo |
+| ---------- | ---------- | ----------- |
+| Nuevo 1    | 245 de 407 | 406 de 407  |
+| Nuevo 2    | 352 de 590 | 574 de 590  |
+| Anterior 1 | —          | 102 de 109  |
+| Anterior 2 | —          | 242 de 252  |
+
+Desde cero, muchos de los encontrados estaban en un lugar equivocado. Cada cuadro tarda 21 a 24 ms en la mitad de los casos; una búsqueda completa, unos 490 ms. Se midió con los videos, fuera de la app.
+
 ## Por medir
 
 - Una segunda cámara o un modelo entrenado con manos sobre un mástil para el dedo.

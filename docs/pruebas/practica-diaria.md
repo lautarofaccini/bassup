@@ -34,6 +34,12 @@ Usarla tres días seguidos. Anotar si los objetivos cambian de un día a otro y 
 
 Anotar si la segunda sesión empezó sin pedir las tres notas, cuánto tardó en oírte después de cada cambio y si marcó errores que no eran tuyos.
 
-## 7. Ritmo y técnica
+## 7. Demostraciones
 
-En **Modo testeo**, hacer las dos pruebas de la lista y pasar el resultado y la grabación.
+1. En **Modo libre**, abrir **Negras y silencios** y **Cambios de posición**, y tocar **Ver ejemplo**.
+
+Anotar si se oye bien, si la velocidad alcanza para ver la mano y si queda claro cuándo apagar la cuerda.
+
+## 8. Cámara
+
+1. En **Modo testeo**, hacer **Cámara: técnicas** y pasar el resultado con las grabaciones.

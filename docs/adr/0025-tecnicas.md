@@ -49,8 +49,22 @@ Las bases tienen licencia CC BY-NC-ND 4.0: se usan para medir y no se incluyen e
 - [IDMT-SMT-Bass](https://zenodo.org/records/7188892)
 - [IDMT-SMT-Bass-Single-Track](https://zenodo.org/records/7544099)
 
+### Con la cámara
+
+Cuatro repeticiones de cada una, en la app de escritorio (2026-12-24):
+
+| Técnica   | Solo sonido  | Sonido y cámara            |
+| --------- | ------------ | -------------------------- |
+| Hammer-on | 4 de 4       | 3 de 4, la otra como slide |
+| Pull-off  | 4 de 4       | 3 de 4, la otra como slide |
+| Slide     | 3 de 4       | 2 a 3 de 4                 |
+| Bend      | 4 de 4       | 4 de 4                     |
+| Tapping   | Casi ninguno | Ninguno, y 1 de más        |
+
+La cámara todavía no mejora el resultado. En el tapping, la mano derecha tapa los puntos del mástil, que entonces se perdía. Falta repetirlo con el seguimiento nuevo.
+
 ## Por medir
 
-- El aporte de la cámara: todavía no hay un video con técnicas. La prueba "Cámara: hammer-on, slide, bend y tapping" lo graba.
+- Golpes muteados y slap: la prueba **Cámara: técnicas** los graba.
 - Slides con el celular.
 - Lo mismo en líneas tocadas de corrido con el bajo del caso piloto.

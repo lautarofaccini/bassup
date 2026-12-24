@@ -216,13 +216,16 @@ test("says the question and then listens", async ({ baseURL }, info) => {
 });
 
 test("follows a series with metronome", async ({ baseURL }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const wav = info.outputPath("tempo.wav");
   // One C per second: the count and the series fall over some of them.
-  const notes = Array.from({ length: 16 }, (_, i) => ({ at: 9.1 + i, midi: 36, length: 0.6 }));
-  writeBass(wav, [...CALIBRATION, ...notes], 60);
+  const notes = Array.from({ length: 60 }, (_, i) => ({ at: 9.1 + i, midi: 36, length: 0.6 }));
+  writeBass(wav, [...CALIBRATION, ...notes], 80);
   await open(wav, baseURL, async (page) => {
     await practise(page, "Pulso en una nota");
+    // Who never played it sees how it goes, and then decides when to start.
+    await expect(page.getByText("Mirá y escuchá")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Tu turno" })).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText("60 bpm")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "4", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "¡Limpia!" })).toBeVisible({ timeout: 20_000 });
@@ -236,18 +239,27 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
     await page.getByRole("button", { name: "Volver" }).click();
     await page.getByRole("button", { name: "Tu progreso" }).click();
     await expect(page.getByText("Pulso en una nota: 60 bpm")).toBeVisible();
+    // What was played before does not stop it from starting again.
+    await page.getByRole("button", { name: "Volver" }).click();
+    await page.getByRole("button", { name: "Modo libre" }).click();
+    await page.getByRole("button", { name: /^Pulso en una nota \d/ }).click();
+    await expect(page.getByText("60 bpm")).toBeVisible({ timeout: 15_000 });
   });
 });
 
 test("counts what is played during the rests", async ({ baseURL }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const wav = info.outputPath("rests.wav");
   // On every beat, also on the two rests between the notes of the figure.
-  const notes = Array.from({ length: 40 }, (_, i) => ({ at: 9.1 + i, midi: 36, length: 0.6 }));
-  writeBass(wav, [...CALIBRATION, ...notes], 60);
+  const notes = Array.from({ length: 60 }, (_, i) => ({ at: 9.1 + i, midi: 36, length: 0.6 }));
+  writeBass(wav, [...CALIBRATION, ...notes], 80);
   await open(wav, baseURL, async (page) => {
     await practise(page, "Negras y silencios");
     await expect(page.getByText("apagá la cuerda en los demás")).toBeVisible({ timeout: 15_000 });
+    // The example shows how long each note rings.
+    await expect(page.locator(".timeline rect")).toHaveCount(5);
+    await expect(page.getByRole("heading", { name: "Silencio" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tu turno" })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".series li")).toHaveCount(8);
     await expect(page.locator(".series .rest")).toHaveCount(3);
     await expect(page.getByRole("heading", { name: "5 de 5 notas" })).toBeVisible({

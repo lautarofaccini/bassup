@@ -1,4 +1,5 @@
 import { midiToHz } from "@bassup/core";
+import { pluckString, type Touch } from "./pluck.ts";
 
 /**
  * Sounds of the app. The microphone hears them too: they are out of the range
@@ -34,12 +35,12 @@ const willSound = (seconds: number) => {
   soundsUntil = Math.max(soundsUntil, performance.now() + 1000 * seconds);
 };
 
-/** A bass string, for the examples. Its harmonics are heard on small speakers. */
-const STRING = [0, 0.7, 1, 0.8, 0.5, 0.35, 0.2, 0.12, 0.06];
-const STRING_VOLUME = 0.35;
+const STRING_VOLUME = 0.9;
 /** Without the right hand, a note starts softer. */
-const LEGATO_VOLUME = 0.2;
+const LEGATO_VOLUME = 0.6;
 const BEND = 1;
+/** How fast a finger stops a string, in seconds. */
+const DAMP = 0.012;
 
 /** A note of an example. */
 export interface Sounding {
@@ -49,14 +50,14 @@ export interface Sounding {
   readonly midi: number;
   readonly to?: number | undefined;
   readonly bends?: boolean;
-  readonly legato?: boolean;
+  readonly touch?: Touch;
 }
 
 export type Cue = keyof typeof CUES;
 
 export function createCues() {
   const context = new AudioContext();
-  const sounding = new Set<OscillatorNode>();
+  const sounding = new Set<AudioScheduledSourceNode>();
 
   function tone(hz: number, start: number, length: number, volume: number, type: OscillatorType) {
     const source = new OscillatorNode(context, { frequency: hz, type });
@@ -104,31 +105,33 @@ export function createCues() {
     },
     /** Plays an example in so many seconds, like a bass would. */
     strum(notes: readonly Sounding[], a4Hz: number, wait: number) {
-      const wave = new PeriodicWave(context, {
-        real: new Float32Array(STRING.length),
-        imag: new Float32Array(STRING),
-      });
       let end = 0;
-      for (const { at, length, midi, to, bends, legato } of notes) {
+      for (const { at, length, midi, to, bends, touch = "pluck" } of notes) {
         const start = context.currentTime + wait + at;
-        const hz = (note: number) => midiToHz(note, a4Hz);
-        const source = new OscillatorNode(context, { frequency: hz(midi), periodicWave: wave });
+        const { sampleRate } = context;
+        const samples = pluckString(midiToHz(midi, a4Hz), length + 0.15, sampleRate, touch);
+        const buffer = new AudioBuffer({ length: samples.length, sampleRate });
+        buffer.copyToChannel(samples, 0);
+        const source = new AudioBufferSourceNode(context, { buffer });
+        // Faster is higher: this is how it bends and slides.
+        const rate = (note: number) => 2 ** ((note - midi) / 12);
         if (to !== undefined) {
-          source.frequency.setValueAtTime(hz(midi), start + 0.35 * length);
-          source.frequency.exponentialRampToValueAtTime(hz(to), start + 0.5 * length);
+          source.playbackRate.setValueAtTime(rate(midi), start + 0.35 * length);
+          source.playbackRate.exponentialRampToValueAtTime(rate(to), start + 0.5 * length);
         }
         if (bends) {
-          source.frequency.setValueAtTime(hz(midi), start + 0.2 * length);
-          source.frequency.exponentialRampToValueAtTime(hz(midi + BEND), start + 0.45 * length);
-          source.frequency.setValueAtTime(hz(midi + BEND), start + 0.6 * length);
-          source.frequency.exponentialRampToValueAtTime(hz(midi), start + 0.85 * length);
+          source.playbackRate.setValueAtTime(rate(midi), start + 0.2 * length);
+          source.playbackRate.exponentialRampToValueAtTime(
+            rate(midi + BEND),
+            start + 0.45 * length,
+          );
+          source.playbackRate.setValueAtTime(rate(midi + BEND), start + 0.6 * length);
+          source.playbackRate.exponentialRampToValueAtTime(rate(midi), start + 0.85 * length);
         }
         const gain = new GainNode(context, { gain: 0 });
-        const volume = legato ? LEGATO_VOLUME : STRING_VOLUME;
-        gain.gain.setValueAtTime(0, start);
-        gain.gain.linearRampToValueAtTime(volume, start + 0.006);
-        gain.gain.setTargetAtTime(volume / 5, start + 0.006, 0.9);
-        gain.gain.setTargetAtTime(0, start + length, 0.02);
+        const volume = touch === "legato" ? LEGATO_VOLUME : STRING_VOLUME;
+        gain.gain.setValueAtTime(volume, start);
+        gain.gain.setTargetAtTime(0, start + length, DAMP);
         source.connect(gain).connect(context.destination);
         source.onended = () => sounding.delete(source);
         sounding.add(source);

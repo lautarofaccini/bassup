@@ -11,6 +11,8 @@ export interface FoundNeck {
   readonly marks: NeckMarks;
   /** Part of the wires and strings that are where they should be, from 0 to 1. */
   readonly quality: number;
+  /** The quality and what the dots say. A neck gives 1.2 to 2.2, and a wrong place less than 0.9. */
+  readonly score: number;
 }
 
 /** A place of a wire or a string, and another on the same line. */
@@ -276,17 +278,20 @@ const project = (shape: Shape, u: number, v: number): Point => {
 };
 
 /** Shape with these ends, both axes in widths of the picture. */
-function shapeOf(corners: readonly (readonly [number, number, Point])[]): Shape | null {
+function shapeOf(
+  corners: readonly (readonly [number, number, Point])[],
+  taper = TAPER,
+): Shape | null {
   const solved = solve(
     corners.flatMap(([u, v, { x, y }]) => {
-      const across = v * (TAPER + (1 - TAPER) * u);
+      const across = v * (taper + (1 - taper) * u);
       return [
         [u, across, 1, 0, 0, 0, -x * u, -x * across, x],
         [0, 0, 0, u, across, 1, -y * u, -y * across, y],
       ];
     }),
   );
-  return solved && [...solved, TAPER];
+  return solved && [...solved, taper];
 }
 
 /** Less than this is not a neck. A real one gives 0.7 or more, and noise 0.45. */
@@ -430,6 +435,58 @@ function dotScore(shape: Shape, frets: number, edge: number, ratio: number, dots
   return score;
 }
 
+/** Places of the single dots, in distances from the nut to fret 12. */
+const singlesOf = (frets: number) =>
+  DOTS.filter((fret) => fret <= frets).map((fret) => (along(fret - 1) + along(fret)) / 2);
+
+/** Marks on the picture, from 0 to 1 on each axis. */
+function marksOf(shape: Shape, edge: number, ratio: number): NeckMarks {
+  const corner = (u: number, v: number): Point => {
+    const { x, y } = project(shape, u, v);
+    return { x, y: y / ratio };
+  };
+  return {
+    nutLow: corner(0, -edge),
+    nutHigh: corner(0, edge),
+    twelveLow: corner(1, -edge),
+    twelveHigh: corner(1, edge),
+    taper: shape[8] ?? TAPER,
+  };
+}
+
+/** Goes on from where the neck was a moment ago. Null when it is not around there. */
+export function followNeck(
+  picture: Picture,
+  { nutLow, nutHigh, twelveLow, twelveHigh, taper = TAPER }: NeckMarks,
+  strings: number,
+  frets: number,
+): FoundNeck | null {
+  const ratio = picture.height / picture.width;
+  const edge = (strings - 1) / 2;
+  const flat = ({ x, y }: Point): Point => ({ x, y: y * ratio });
+  const start = shapeOf(
+    [
+      [0, -edge, flat(nutLow)],
+      [0, edge, flat(nutHigh)],
+      [1, -edge, flat(twelveLow)],
+      [1, edge, flat(twelveHigh)],
+    ],
+    taper,
+  );
+  if (!start) return null;
+  const dots = dotsIn(picture);
+  const { shape, quality } = refine(
+    picture,
+    start,
+    featuresOf(strings, frets),
+    singlesOf(frets),
+    dots,
+    FEW_ROUNDS,
+  );
+  const score = quality + DOT_VALUE * dotScore(shape, frets, edge, ratio, dots);
+  return { marks: marksOf(shape, edge, ratio), quality, score };
+}
+
 /**
  * Looks for the neck in a picture: the dots tell where it is and which fret is
  * each one, and the wires and strings, the exact place. Null when there is none.
@@ -438,9 +495,7 @@ export function findNeck(picture: Picture, strings: number, frets: number): Foun
   const ratio = picture.height / picture.width;
   const edge = (strings - 1) / 2;
   const features = featuresOf(strings, frets);
-  const singles = DOTS.filter((fret) => fret <= frets).map(
-    (fret) => (along(fret - 1) + along(fret)) / 2,
-  );
+  const singles = singlesOf(frets);
   const dots = dotsIn(picture);
   let best: { shape: Shape; quality: number } | null = null;
   let most = Number.NEGATIVE_INFINITY;
@@ -494,18 +549,5 @@ export function findNeck(picture: Picture, strings: number, frets: number): Foun
     ({ shape, quality } = tried);
   }
   if (quality < FOUND) return null;
-  const corner = (u: number, v: number): Point => {
-    const { x, y } = project(shape, u, v);
-    return { x, y: y / ratio };
-  };
-  return {
-    marks: {
-      nutLow: corner(0, -edge),
-      nutHigh: corner(0, edge),
-      twelveLow: corner(1, -edge),
-      twelveHigh: corner(1, edge),
-      taper: shape[8] ?? TAPER,
-    },
-    quality,
-  };
+  return { marks: marksOf(shape, edge, ratio), quality, score: most };
 }

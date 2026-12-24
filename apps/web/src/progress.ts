@@ -154,10 +154,20 @@ export interface Past {
 }
 
 /** Practice never waits for a database that is not there. */
+const NOTHING: Past = { passed: false, skills: new Map(), lastStep: null, runs: [] };
+/** The practice does not wait longer than this for what is saved, in milliseconds. */
+const LONGEST_WAIT = 3000;
+
 export async function loadPast(exercise: Exercise): Promise<Past> {
-  if (status() !== "ready") {
-    return { passed: false, skills: new Map(), lastStep: null, runs: [] };
-  }
+  if (status() !== "ready") return NOTHING;
+  const late = new Promise<Past>((resolve) => setTimeout(resolve, LONGEST_WAIT, NOTHING));
+  return Promise.race([readPast(exercise), late]).catch((error) => {
+    console.error(error);
+    return NOTHING;
+  });
+}
+
+async function readPast(exercise: Exercise): Promise<Past> {
   await opened;
   const id = settings.profileId;
   const [skills, lastStep, tempos, { passed }] = await Promise.all([

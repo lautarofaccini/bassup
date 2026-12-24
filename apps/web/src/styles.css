@@ -727,3 +727,59 @@ button:active:enabled {
 .primary:active:enabled {
   filter: brightness(0.8);
 }
+
+/* As wide as it fits, always with the same room. */
+.timeline {
+  width: min(100%, 44rem);
+  max-height: 22cqh;
+  margin: 0 auto;
+}
+.timeline .string {
+  stroke: #7d859066;
+}
+.timeline .beat {
+  stroke: #ffffff1c;
+}
+.timeline .bar {
+  stroke: #ffffff52;
+  stroke-width: 2;
+}
+.timeline rect {
+  fill: #6b5327;
+}
+.timeline .on rect {
+  fill: var(--accent);
+}
+.timeline .good rect {
+  fill: var(--right);
+}
+.timeline .bad rect {
+  fill: var(--wrong);
+}
+.timeline text {
+  fill: var(--text);
+  font-size: 22px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.timeline .on text,
+.timeline .good text,
+.timeline .bad text {
+  fill: #1b1200;
+}
+.timeline .now {
+  stroke: var(--text);
+  stroke-width: 4;
+}
+.neck .within {
+  fill: #1b1200;
+  font-size: 17px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.series .rest.active {
+  background: transparent;
+  border-color: var(--accent);
+  color: var(--text);
+  opacity: 1;
+}

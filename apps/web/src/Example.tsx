@@ -2,10 +2,14 @@ import type { ExampleNote } from "@bassup/content";
 import { createSignal, onCleanup, onMount } from "solid-js";
 import { createCues, type Sounding } from "./cues.ts";
 import { Neck, type Place } from "./Neck.tsx";
+import type { Touch } from "./pluck.ts";
 import { t, tuning } from "./settings.ts";
+import { Timeline } from "./Timeline.tsx";
 
 /** Until the first note, to look at the neck. */
-const LEAD = 0.5;
+const LEAD = 1;
+/** After the last note, to see that it ended. */
+const AFTER = 0.8;
 /** Every string of the neck is this far from the next: a bend moves less. */
 const LIFT = 0.45;
 
@@ -14,8 +18,9 @@ const stringOf = ({ string }: ExampleNote) =>
 const midiOf = (note: ExampleNote, fret = note.fret) =>
   (tuning().strings[stringOf(note)]?.midi ?? 0) + fret;
 
-/** Lowest and highest pitch of an example, or null when notes sound together. */
+/** Lowest and highest pitch of an example, or null when it says nothing. */
 export function rangeOf(notes: readonly ExampleNote[]): [number, number] | null {
+  if (notes.some(({ how }) => how === "mute")) return null;
   if (new Set(notes.map(({ at }) => at)).size < notes.length) return null;
   const all = notes.flatMap((note) => [
     midiOf(note),
@@ -24,13 +29,24 @@ export function rangeOf(notes: readonly ExampleNote[]): [number, number] | null 
   return [Math.min(...all), Math.max(...all)];
 }
 
+const TOUCH: Record<ExampleNote["how"], Touch> = {
+  pluck: "pluck",
+  hammer: "legato",
+  pull: "legato",
+  slide: "pluck",
+  bend: "pluck",
+  tap: "legato",
+  mute: "muted",
+  slap: "slap",
+};
+
 const sounding = (note: ExampleNote): Sounding => ({
   at: note.at,
   length: note.length,
   midi: midiOf(note),
   to: note.to === undefined ? undefined : midiOf(note, note.to),
   bends: note.how === "bend",
-  legato: note.how === "hammer" || note.how === "pull",
+  touch: TOUCH[note.how],
 });
 
 /** From 0 to 1 between two moments. */
@@ -60,15 +76,15 @@ export function ExamplePlaces(props: { notes: readonly ExampleNote[] }) {
 /** Plays how something has to sound, and shows it on the neck. */
 export function Example(props: { notes: readonly ExampleNote[]; onDone: () => void }) {
   const cues = createCues();
+  const end = Math.max(...props.notes.map(({ at, length }) => at + length));
   const [now, setNow] = createSignal(-LEAD);
   let frame = 0;
   onMount(() => {
     const start = cues.now() + LEAD;
-    const end = Math.max(...props.notes.map(({ at, length }) => at + length));
     cues.strum(props.notes.map(sounding), tuning().a4Hz, LEAD);
     const follow = () => {
       setNow(cues.now() - start);
-      if (now() < end) frame = requestAnimationFrame(follow);
+      if (now() < end + AFTER) frame = requestAnimationFrame(follow);
       else props.onDone();
     };
     follow();
@@ -81,10 +97,31 @@ export function Example(props: { notes: readonly ExampleNote[]; onDone: () => vo
   const next = () => props.notes.find(({ at }) => at > now()) ?? props.notes.at(-1);
   return (
     <>
-      <p class="move">{active()[0] ? t().moves[active()[0]?.how ?? "pluck"] : "\u00a0"}</p>
+      <p class="move">
+        {active()[0]
+          ? t().moves[active()[0]?.how ?? "pluck"]
+          : now() > 0 && now() < end
+            ? t().rest
+            : "\u00a0"}
+      </p>
       <Neck
         at={active().map((note) => placeOf(note, (now() - note.at) / note.length))}
         around={active().length === 0 && next() ? [placeOf(next() as ExampleNote, 0)] : []}
+      />
+      <Timeline
+        notes={props.notes.map((note) => ({
+          at: note.at,
+          length: note.length,
+          string: stringOf(note),
+          label:
+            note.how === "mute"
+              ? "x"
+              : note.to === undefined
+                ? String(note.fret)
+                : `${note.fret}→${note.to}`,
+        }))}
+        total={end}
+        now={Math.min(end, Math.max(0, now()))}
       />
     </>
   );

@@ -29,7 +29,7 @@ const SHORT_NOISE_MS = 700;
 /** Level reports in a row, 43 ms each, that count as muted strings. */
 const STILL_REPORTS = 3;
 /** With constant noise the strings never look muted: goes on anyway. */
-const STILL_TIMEOUT = 8;
+const STILL_TIMEOUT = 4;
 
 export interface Listening {
   readonly input: AudioInput;
@@ -164,16 +164,27 @@ function plucks(input: AudioInput, gate: number, { onPlay }: ListeningSteps): Pr
 }
 
 /** Calls back once the strings are muted. Returns how to cancel. */
-export function whenStill({ input, loudness }: Listening, done: () => void): () => void {
-  const start = input.now();
+export function whenStill(
+  { input, loudness }: Listening,
+  done: () => void,
+  longest = STILL_TIMEOUT,
+): () => void {
   let calm = 0;
+  const cancel = () => {
+    clearTimeout(timer);
+    stop();
+  };
+  const end = () => {
+    cancel();
+    done();
+  };
+  // By the clock of the system: the input may have stopped.
+  const timer = setTimeout(end, 1000 * longest);
   const stop = input.onLevel((level) => {
     calm = level < loudness().still ? calm + 1 : 0;
-    if (calm < STILL_REPORTS && input.now() - start < STILL_TIMEOUT) return;
-    stop();
-    done();
+    if (calm >= STILL_REPORTS) end();
   });
-  return stop;
+  return cancel;
 }
 
 /** Keeps the screen on: nobody touches it while playing. Returns how to stop. */
