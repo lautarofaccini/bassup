@@ -5,6 +5,7 @@ export * from "./discipline.ts";
 export * from "./exercise.ts";
 export * from "./fingers.ts";
 export * from "./gesture.ts";
+export * from "./heard-notes.ts";
 export * from "./instrument.ts";
 export * from "./learning.ts";
 export * from "./neck-map.ts";

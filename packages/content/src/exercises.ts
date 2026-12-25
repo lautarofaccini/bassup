@@ -120,6 +120,16 @@ export const exerciseLibrarySchema = v.pipe(
       }),
       v.strictObject({
         ...base,
+        kind: v.literal("arpeggios"),
+        progressions: v.pipe(v.array(v.pipe(v.array(shape), v.minLength(2))), v.minLength(1)),
+        /** Every shape has at least three strings. */
+        order: v.pipe(
+          v.array(v.pipe(v.number(), v.integer(), v.minValue(-3), v.maxValue(2))),
+          v.minLength(4),
+        ),
+      }),
+      v.strictObject({
+        ...base,
         kind: v.literal("shifts"),
         frets: v.pipe(v.array(v.pipe(fret, v.minValue(1))), v.minLength(2), ascending),
       }),
@@ -164,6 +174,14 @@ export const exerciseLibrarySchema = v.pipe(
           each.kind !== "changes" || each.figure.length === 4 * (each.tempo?.notesPerBeat ?? 0),
       ),
     "The changes need a tempo and a whole bar",
+  ),
+  v.check(
+    (list) =>
+      list.every(
+        (each) =>
+          each.kind !== "arpeggios" || each.order.length === 4 * (each.tempo?.notesPerBeat ?? 0),
+      ),
+    "The arpeggios need a tempo and a whole bar",
   ),
   v.check((list) => new Set(list.map((e) => e.id)).size === list.length, "Duplicate exercise id"),
 );

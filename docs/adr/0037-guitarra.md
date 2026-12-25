@@ -3,6 +3,7 @@
 - Estado: aceptado
 - Fecha: 2026-12-25
 - Cambia: [ADR 0013](0013-perfiles-y-equipos.md), que suponía un solo bajo por perfil
+- Cambiado por: [ADR 0038](0038-guitarras-de-verdad.md), en cómo se oyen las cuerdas y los rasguidos
 
 ## Contexto
 
@@ -23,7 +24,7 @@ El detector sigue una cuerda por vez. La guitarra necesita además oír acordes 
 
 ## Números
 
-Con guitarra sintetizada. Falta medir con una de verdad.
+Con guitarra sintetizada. Con guitarras de verdad daba mucho menos: los números que valen están en el [ADR 0038](0038-guitarras-de-verdad.md).
 
 | Prueba                                                  | Resultado |
 | ------------------------------------------------------- | --------- |
@@ -39,7 +40,6 @@ Casi todos los acordes confundidos son variantes de la misma tónica: con sépti
 
 ## Límites
 
-- No dice qué cuerda del acorde quedó apagada: dice qué acorde se oyó.
 - No comprueba si la púa fue hacia abajo o hacia arriba.
 - La cámara ubica la mano con medidas de bajo, y no se usa en los acordes.
 - Sin el sonido guardado, alcanza con una nota del acorde.

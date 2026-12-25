@@ -69,6 +69,7 @@ const es = {
   inEqualBars: "Compases iguales",
   onlyHere: "Solo acá",
   forgetFingers: "Olvidar lo que aprendió de mis dedos",
+  silentString: (string: number, chord: string) => `En ${chord} no sonó la cuerda ${string}`,
   otherFinger: (seen: number, asked: number) => `Fue con el dedo ${seen}. Va con el ${asked}.`,
   otherFingers: (notes: number) =>
     notes === 1 ? "1 nota con otro dedo" : `${notes} notas con otro dedo`,
@@ -525,6 +526,7 @@ const en: typeof es = {
   inEqualBars: "Equal bars",
   onlyHere: "Only here",
   forgetFingers: "Forget what it learned from my fingers",
+  silentString: (string, chord) => `String ${string} did not sound in ${chord}`,
   otherFinger: (seen, asked) => `That was finger ${seen}. It goes with ${asked}.`,
   otherFingers: (notes) =>
     notes === 1 ? "1 note with another finger" : `${notes} notes with another finger`,

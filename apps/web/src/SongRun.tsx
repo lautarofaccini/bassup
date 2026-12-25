@@ -4,10 +4,9 @@ import {
   type AskedMoment,
   askSong,
   BEFORE_PICK,
-  CHORD_FROM,
-  CHORD_LENGTH,
   CLEAN_RUNS,
   chromaOf,
+  clearPart,
   findStrums,
   fitSong,
   GESTURE_SLOWEST,
@@ -17,12 +16,12 @@ import {
   type PlacedNote,
   type PlayedPluck,
   pitchClassOf,
-  pluckedNote,
   type SongMark,
   type SongResult,
   songPlace,
   songTime,
   soundsLike,
+  startedNote,
 } from "@bassup/core";
 import { createSignal, onCleanup } from "solid-js";
 import { createCues } from "./cues.ts";
@@ -38,7 +37,7 @@ import { SongTab } from "./SongTab.tsx";
 import { FINGER_STAYS, otherFinger, seenAt } from "./seen.ts";
 import { instrument, settings, t, tuning } from "./settings.ts";
 import { FULL_SPEED, type KeptSong, SLOWEST_SPEED, type SongPlace } from "./songs.ts";
-import { listenPlay, notesOfNeck } from "./strumming.ts";
+import { listenPlay, loadHearing, notesOfNeck } from "./strumming.ts";
 import { TempoChoice } from "./TempoChoice.tsx";
 
 /** Seconds to get the hands ready before the count. */
@@ -91,6 +90,8 @@ export function SongRun(props: {
   const [marks, setMarks] = createSignal<ReadonlyMap<PlacedNote, SongMark>>(new Map());
   let asked: readonly AskedMoment[] = [];
   let played: { attack: number; midi: number; end: number }[] = [];
+  /** Every pluck, whether its note was heard or not. */
+  let attacks: number[] = [];
   /** When the strings went quiet. */
   let stops: number[] = [];
   let silent = 0;
@@ -108,6 +109,7 @@ export function SongRun(props: {
     cues.silence();
   }
   onCleanup(halt);
+  onCleanup(input.onAttack((attack) => attacks.push(attack)));
 
   function prepare() {
     halt();
@@ -129,6 +131,7 @@ export function SongRun(props: {
     const first = start + beats * spacing;
     const before = input.report();
     played = [];
+    attacks = [];
     stops = [];
     for (let i = 0; i < beats; i++) cues.click(LEAD + i * spacing, i === 0 ? "accent" : "count");
     if (settings.metronome) {
@@ -164,10 +167,17 @@ export function SongRun(props: {
    */
   async function withRinging(first: number, seconds: number) {
     const from = first - EARLY;
-    const sound = await input.sound(from, first + seconds + LAST_NOTE).catch(() => null);
+    const [sound, hearing] = await Promise.all([
+      input.sound(from, first + seconds + LAST_NOTE).catch(() => null),
+      loadHearing().catch(() => null),
+    ]);
     if (!sound) return played;
     const { samples, sampleRate } = sound;
-    const all = findStrums(samples, sampleRate);
+    const all = findStrums(
+      samples,
+      sampleRate,
+      attacks.map((attack) => attack - from),
+    );
     const neck = notesOfNeck();
     const found = all.flatMap((at, i) => {
       const attack = from + at;
@@ -188,15 +198,16 @@ export function SongRun(props: {
         );
       const chords = near.filter(({ midis }) => midis.length > 1);
       const chroma =
-        chords.length > 0
-          ? chromaOf(piece([CHORD_FROM, CHORD_FROM + CHORD_LENGTH]), sampleRate, tuned.a4Hz)
-          : null;
+        chords.length > 0 ? chromaOf(piece(clearPart(next - at)), sampleRate, tuned.a4Hz) : null;
       const chord = chords.find(({ midis }) =>
         soundsLike(chroma, [...new Set(midis.map(pitchClassOf))]),
       );
       const string =
-        !chord && chords.length < near.length
-          ? pluckedNote(piece(BEFORE_PICK), piece(AFTER_PICK), sampleRate, tuned.a4Hz, neck)
+        hearing && !chord && chords.length < near.length
+          ? startedNote(
+              hearing(piece(BEFORE_PICK), piece(AFTER_PICK), sampleRate, tuned.a4Hz),
+              neck,
+            )
           : null;
       const midi =
         chord?.midis[0] ??

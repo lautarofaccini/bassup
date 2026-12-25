@@ -11,19 +11,31 @@ interface Package {
   homepage?: string;
 }
 
+/** What the app learned from: recordings that are not in it, but ask to be named. */
+const DATA = [
+  "GuitarSet",
+  "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "https://zenodo.org/records/3371780",
+  "",
+  'Q. Xi, R. Bittner, J. Pauwels, X. Ye, and J. P. Bello, "GuitarSet: A Dataset for Guitar',
+  'Transcription", ISMIR 2018. The network that hears the notes of a guitar was trained with it.',
+].join("\n");
+const RULE = `\n\n${"-".repeat(40)}\n\n`;
+
 /** The licenses of what the app is made with, as they ask: a file next to it. */
 function read(): string {
   const found = execSync("pnpm -r licenses list --prod --json", { encoding: "utf8" });
   const packages = (Object.values(JSON.parse(found)) as Package[][])
     .flat()
     .toSorted((a, b) => a.name.localeCompare(b.name));
-  return packages
+  const texts = packages
     .map(({ name, versions, paths: [path = ""], license, homepage }) => {
       const file = readdirSync(path).find((each) => /^(licen[cs]e|copying)/i.test(each));
       const text = file ? readFileSync(join(path, file), "utf8").trim() : "";
       return [`${name} ${versions.join(", ")}`, license, homepage, "", text].join("\n");
     })
-    .join(`\n\n${"-".repeat(40)}\n\n`);
+    .concat(DATA);
+  return texts.join(RULE);
 }
 
 export const licenses = (): Plugin => ({

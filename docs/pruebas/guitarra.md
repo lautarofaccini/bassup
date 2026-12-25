@@ -4,7 +4,7 @@ Está en **Mi equipo → Más opciones → Testeo**, con la guitarra elegida: «
 
 ## Qué contesta
 
-- Si se reconocen los acordes de una guitarra de verdad, con un micrófono y con un celular ([ADR 0037](../adr/0037-guitarra.md)).
+- Si se reconocen los acordes de una guitarra de verdad, con un micrófono y con un celular ([ADR 0038](../adr/0038-guitarras-de-verdad.md)).
 - Si se oye cada cuerda de un acorde mientras las otras suenan.
 - Si se cuentan todos los rasguidos y las notas de la púa alternada.
 

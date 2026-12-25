@@ -1,9 +1,15 @@
-import { degreeName, type PluckFinger, type Step, type TempoResult } from "@bassup/core";
+import {
+  degreeName,
+  type PluckFinger,
+  type Step,
+  stringNumber,
+  type TempoResult,
+} from "@bassup/core";
 import { createMemo, For, Show } from "solid-js";
 import { shortName } from "./Exercise.tsx";
 import { pluckSign } from "./fingering.ts";
-import { chordTitle, noteName } from "./names.ts";
-import { t } from "./settings.ts";
+import { chordTitle, noteName, stringName } from "./names.ts";
+import { t, tuning } from "./settings.ts";
 
 /** Places in each line, by notes per beat: the bars stay aligned. */
 const COLUMNS: Record<number, number> = { 1: 4, 2: 8, 3: 6, 4: 8 };
@@ -25,6 +31,7 @@ export function seriesHeading(step: Step | undefined): string {
   if (!step) return "";
   if (step.shape) return chordTitle(step.shape.root, step.shape.chord);
   const [at] = step.at;
+  if (step.rings && at) return stringName(at.string);
   if (step.finger !== null && at) return t().fret(at.fret);
   return noteName(step.pitchClass);
 }
@@ -53,6 +60,7 @@ export function Series(props: {
     if (shape && slot % (4 * props.notesPerBeat) === 0) {
       return shortName(chordTitle(shape.root, shape.chord));
     }
+    if (step?.rings && step.string !== null) return stringNumber(tuning(), step.string);
     if (step && step.slot === null) {
       return step.finger ?? shortName(noteName(step.pitchClass));
     }

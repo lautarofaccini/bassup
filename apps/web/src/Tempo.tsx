@@ -39,7 +39,7 @@ import { createClock, type Limit, type Result } from "./questions.ts";
 import { Series, seriesHeading, seriesHint } from "./Series.tsx";
 import { FINGER_STAYS, otherFinger, seenAt } from "./seen.ts";
 import { instrument, neckOptions, settings, t, tuning } from "./settings.ts";
-import { chordSounds, listenPlay } from "./strumming.ts";
+import { chordSounds, hearAgain, listenPlay } from "./strumming.ts";
 import { TempoChoice } from "./TempoChoice.tsx";
 import { Timeline } from "./Timeline.tsx";
 
@@ -135,6 +135,8 @@ export function Tempo(props: {
   /** Who never played it sees first how it goes. */
   let isShown = Boolean(props.assess) || past.passed || past.runs.length > 0;
   let played: { attack: number; midi: number }[] = [];
+  /** Every pluck, whether its note was heard or not. */
+  let attacks: number[] = [];
   let tries = 0;
   let silent = 0;
   let excused = 0;
@@ -241,6 +243,7 @@ export function Tempo(props: {
     const places = grid().length;
     const before = input.report();
     played = [];
+    attacks = [];
     for (let i = 0; i < COUNT_IN; i++) {
       cues.click(LEAD + i * beat, i === 0 ? "accent" : "count");
     }
@@ -258,8 +261,17 @@ export function Tempo(props: {
         setCurrent(Math.min(places - 1, Math.floor((now - first) / spacing)));
       }
       if (now < end + LAST_NOTE) frame = requestAnimationFrame(follow);
-      else if (chords.length === 0) finish(played);
-      else void hearChords(chords, asked, first - EARLY, end + LAST_NOTE).then(finish);
+      else if (chords.length === 0 && settings.instrument === "bass") finish(played);
+      else if (chords.length === 0) {
+        const isRight = (attack: number, midi: number) =>
+          asked.some(
+            ({ at, pitchClass }) =>
+              pitchClass === pitchClassOf(midi) && Math.abs(at - attack) < spacing,
+          );
+        void hearAgain(input, [first - EARLY, end + LAST_NOTE], attacks, played, isRight).then(
+          finish,
+        );
+      } else void hearChords(chords, asked, first - EARLY, end + LAST_NOTE).then(finish);
     };
     const finish = (heard: readonly { attack: number; midi: number }[]) => {
       // It was paused while the sound was read.
@@ -295,7 +307,8 @@ export function Tempo(props: {
     const sound = await input.sound(from, to).catch(() => null);
     if (sound) {
       const { samples, sampleRate } = sound;
-      return hearStrums(samples, sampleRate, tuned.a4Hz, chords).map(({ at, chord }) => ({
+      const plucks = attacks.map((attack) => attack - from);
+      return hearStrums(samples, sampleRate, tuned.a4Hz, chords, plucks).map(({ at, chord }) => ({
         attack: from + at,
         midi: chord ?? NO_CHORD,
       }));
@@ -373,7 +386,8 @@ export function Tempo(props: {
 
   /** Tells a note that is not one of those around this moment. */
   function check(midi: number) {
-    if (series()[0]?.shape) return;
+    // While others ring the detector is not sure: it is heard again at the end.
+    if (series()[0]?.shape || isHeld()) return;
     const at = now();
     const near = series().slice(Math.max(0, at - 1), at + 2);
     if (near.some(({ pitchClass }) => pitchClass === pitchClassOf(midi))) return;
@@ -391,6 +405,7 @@ export function Tempo(props: {
     prepare();
   }
 
+  onCleanup(input.onAttack((attack) => attacks.push(attack)));
   onCleanup(
     listenPlay(input, (attack) => {
       if (attack < deafUntil) return;
@@ -432,7 +447,9 @@ export function Tempo(props: {
   const isResting = () => isMoving() && grid()[current()] === null;
   /** What comes after the note that is on, while the example shows how to get there. */
   const following = () =>
-    phase() === "example" && !hasChords() ? (series()[now() + 1]?.at ?? []) : [];
+    phase() === "example" && !hasChords() && !isHeld() ? (series()[now() + 1]?.at ?? []) : [];
+  /** The hand holds a chord and its strings go one by one. */
+  const isHeld = () => series()[0]?.rings === true;
   const hasChords = () => series().some(({ shape }) => shape);
   /** The chord that comes after the one that is on. */
   const nextChord = () => {
@@ -617,7 +634,9 @@ export function Tempo(props: {
         <Neck
           at={isResting() ? [] : places()}
           isChord={hasChords()}
-          around={following().length > 0 ? following() : (series()[0]?.around ?? [])}
+          around={
+            following().length > 0 ? following() : (series()[isHeld() ? now() : 0]?.around ?? [])
+          }
           state={isPassed() ? "right" : undefined}
         />
       }

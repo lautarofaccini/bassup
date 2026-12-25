@@ -61,8 +61,13 @@ export function fingersOf(
         if (shape) {
           const chord = [...new Set(shape.fingers.filter((finger) => finger !== null))];
           found.set(step, { left: null, right: stroke, chord });
+        } else if (exercise.kind === "arpeggios") {
+          // The whole chord stays pressed.
+          const held = step.around.flatMap(({ finger }) => finger ?? []);
+          const right = settings.picks ? stroke : null;
+          found.set(step, { left: null, right, chord: [...new Set(held)] });
         } else if (settings.instrument === "guitar") {
-          const left = exercise.kind === "chords" ? ((step.finger ?? 0) as Finger | 0) : now.left;
+          const left = step.rings ? ((step.finger ?? 0) as Finger | 0) : now.left;
           found.set(step, { left, right: settings.picks ? stroke : null });
         } else found.set(step, now);
       }

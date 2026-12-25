@@ -1,3 +1,4 @@
+use bassup_dsp::Settings;
 use bassup_dsp_cli::{fixture, report, score};
 use std::path::Path;
 use std::process::ExitCode;
@@ -5,7 +6,8 @@ use std::process::ExitCode;
 const USAGE: &str = "usage:
   bassup-dsp report [--update]            compare the accuracy with crates/dsp-cli/baseline.json
   bassup-dsp measure <folder>             measure the labeled recordings of a folder
-  bassup-dsp listen <file.wav> [low high]   print the notes of a recording, for example B0 G4";
+  bassup-dsp listen <file.wav> [low high]   print the notes of a recording, for example B0 G4
+  bassup-dsp events <low> <high> <file.wav>...  what the app hears, one JSON line per recording";
 const FIXTURES: &str = "fixtures";
 const BASELINE: &str = "crates/dsp-cli/baseline.json";
 
@@ -19,6 +21,7 @@ fn main() -> ExitCode {
             .map(|measured| print!("{}", report::table(&measured))),
         ["listen", file] => listen(file, "B0", "C5"),
         ["listen", file, low, high] => listen(file, low, high),
+        ["events", low, high, ref files @ ..] => events(low, high, files),
         _ => Err(USAGE.into()),
     };
     match result {
@@ -52,12 +55,37 @@ fn update() -> Result<(), String> {
     std::fs::write(BASELINE, json + "\n").map_err(|e| format!("{BASELINE}: {e}"))
 }
 
-fn listen(file: &str, low: &str, high: &str) -> Result<(), String> {
+fn range(low: &str, high: &str) -> Result<(i32, i32), String> {
     let midi = |name| fixture::parse_note(name).ok_or(format!("not a note: {name}"));
     let (low, high) = (midi(low)?, midi(high)?);
     if low >= high {
         return Err("the first note has to be the lowest".into());
     }
+    Ok((low, high))
+}
+
+fn events(low: &str, high: &str, files: &[&str]) -> Result<(), String> {
+    let (low, high) = range(low, high)?;
+    for file in files {
+        let (sound, rate) = fixture::read_wav(Path::new(file))?;
+        let (notes, attacks) =
+            score::listen_all(Settings::default(), &sound, rate, low, high, 440.0);
+        let seconds = |at: u64| at as f64 / f64::from(rate);
+        let notes: Vec<_> = notes
+            .iter()
+            .map(|note| (seconds(note.attack), note.midi))
+            .collect();
+        let attacks: Vec<_> = attacks.into_iter().map(seconds).collect();
+        println!(
+            "{}",
+            serde_json::json!({ "file": file, "notes": notes, "attacks": attacks })
+        );
+    }
+    Ok(())
+}
+
+fn listen(file: &str, low: &str, high: &str) -> Result<(), String> {
+    let (low, high) = range(low, high)?;
     let (sound, rate) = fixture::read_wav(Path::new(file))?;
     println!("seconds  midi    clarity");
     for note in score::listen(&sound, rate, low, high, 440.0) {

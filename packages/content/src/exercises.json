@@ -1275,6 +1275,36 @@
     "figure": "x-xx-xxx"
   },
   {
+    "id": "arpeggio-slow",
+    "module": "changes",
+    "name": {
+      "es": "Arpegio, una nota por tiempo",
+      "en": "Arpeggio, one note per beat"
+    },
+    "tempo": {
+      "bpm": 70,
+      "notesPerBeat": 1
+    },
+    "kind": "arpeggios",
+    "progressions": [["em", "am"], ["c", "am"], ["g", "em"], ["a", "d"]],
+    "order": [0, -3, -2, -1]
+  },
+  {
+    "id": "arpeggio-eighths",
+    "module": "changes",
+    "name": {
+      "es": "Arpegio en corcheas",
+      "en": "Eighth-note arpeggio"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "arpeggios",
+    "progressions": [["em", "am"], ["c", "am"], ["am", "dm"], ["g", "em", "c", "d"]],
+    "order": [0, -3, -2, -1, -2, -3, -2, -1]
+  },
+  {
     "id": "alternate-picking",
     "module": "technique",
     "name": {
