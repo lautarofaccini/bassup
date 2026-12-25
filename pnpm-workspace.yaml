@@ -1,10 +1,15 @@
 packages:
   - apps/*
   - packages/*
-  - spikes
 savePrefix: ""
 allowBuilds:
   lefthook: true
   # Only used by wrangler's local emulator, which this project does not run.
   esbuild: false
   workerd: false
+# Only used while building. Without these, what the build tools ask for has known flaws.
+overrides:
+  workbox-build>glob: 15.0.11
+  babel-plugin-jsx-dom-expressions>parse5: 8.1.1
+minimumReleaseAgeExclude:
+  - glob@15.0.11

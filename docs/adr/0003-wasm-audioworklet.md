@@ -2,7 +2,7 @@
 
 - Estado: aceptado
 - Fecha: 2026-12-21
-- Spikes 2 y 5 del [ADR 0001](0001-arquitectura.md). Código en `spikes/`.
+- Spikes 2 y 5 del [ADR 0001](0001-arquitectura.md). [Código](https://github.com/lautarofaccini/bassup/tree/71634a62f971fcf2195b6d24523b20cf5846cb8c/spikes).
 
 ## Medición
 

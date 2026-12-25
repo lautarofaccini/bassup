@@ -19,7 +19,11 @@ tauri = { version = "=2.13.1", features = [] }
 tauri-plugin-updater = "=2.14.1"
 
 [profile.release]
-lto = true
-codegen-units = 1
 panic = "abort"
 strip = true
+
+# What runs while the bass sounds. The rest is the window: with everything as one unit, it was
+# 2 % smaller and took five times longer (ADR 0035).
+[profile.release.package]
+bassup-dsp = { codegen-units = 1 }
+bassup-capture = { codegen-units = 1 }

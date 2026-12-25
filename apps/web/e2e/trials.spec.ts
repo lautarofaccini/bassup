@@ -3,6 +3,7 @@ import { chromium, expect, type Page, test } from "@playwright/test";
 import { drawNeck } from "../../../packages/vision/test/draw-neck.ts";
 import { go } from "./app.ts";
 import { CALIBRATION, saveInDownloads, writeBass } from "./bass.ts";
+import { returning } from "./returning.ts";
 
 /** Runs a trial with a recording as microphone, up to what `until` waits for. */
 async function run(
@@ -22,7 +23,11 @@ async function run(
     ],
   });
   try {
-    const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+    const page = await browser.newPage({
+      locale: "es-AR",
+      storageState: returning(baseURL),
+      ...(baseURL && { baseURL }),
+    });
     await saveInDownloads(page);
     const outside: string[] = [];
     page.on("request", (request) => {
@@ -32,6 +37,7 @@ async function run(
     });
     await page.goto("/");
     await go(page, "Mi equipo");
+    await page.getByText("Más opciones").click();
     await page.getByRole("button", { name: "Testeo" }).click();
     if (part) {
       const trial = page.locator(".actions", { has: page.getByRole("button", { name }) });

@@ -17,12 +17,7 @@ pnpm dev
 
 ## Versiones
 
-Cada cambio en `main` publica la web y el [instalador de Windows](https://bassup.pages.dev/desktop/Bassup-setup.exe). Para que la app de escritorio se pueda actualizar con un botón, el dueño del repo corre una vez `pnpm desktop:key` ([ADR 0023](docs/adr/0023-actualizacion-del-escritorio.md)).
-
-`release-please` arma el changelog y la versión a partir de los commits, y publica el instalador de Windows. Está apagado hasta que el dueño del repo:
-
-1. Active **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
-2. Cree la variable de Actions `RELEASES` con el valor `true`.
+Cada cambio en `main` publica la web y el [instalador de Windows](https://bassup.pages.dev/desktop/Bassup-setup.exe). La web queda publicada en unos minutos y el escritorio un poco después ([ADR 0035](docs/adr/0035-publicar-mas-rapido.md)). El instalador se firma con una clave que el dueño del repo crea una vez con `pnpm desktop:key` ([ADR 0023](docs/adr/0023-actualizacion-del-escritorio.md)).
 
 Renovate propone las actualizaciones de dependencias. Usa `renovate.json` y necesita que se instale [su app](https://github.com/apps/renovate) en el repo.
 

@@ -16,7 +16,7 @@
 
 La primera versión que se actualiza es la 0.1.64. Las anteriores no traen el botón: hay que instalar encima una vez.
 
-El dueño del repo corre una vez `pnpm desktop:key`: crea la clave, la guarda como secreto y escribe la parte pública en la configuración. Sin eso el instalador se publica igual, pero la app no se actualiza.
+El dueño del repo corre una vez `pnpm desktop:key`: crea la clave, la guarda como secreto y escribe la parte pública en la configuración. Sin eso no se publica el instalador ([ADR 0035](0035-publicar-mas-rapido.md)).
 
 Probado con dos versiones de una copia aparte, firmadas con una clave descartable: el botón pasó de una a la otra y volvió a abrir la app, y un instalador alterado se rechazó.
 

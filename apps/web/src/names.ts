@@ -1,4 +1,4 @@
-import { patternName } from "@bassup/content";
+import { patternName, tuningLibrary } from "@bassup/content";
 import {
   degreeName,
   type Note,
@@ -29,6 +29,15 @@ export const shortName = ({ letter, accidental }: Letter) =>
     respell(letter + accidental, settings.spelling),
     settings.notation === "latin" ? "latin" : "american",
   );
+
+/** The known tunings with their notes, all or those of a number of strings. */
+export const tuningOptions = (count?: number) =>
+  tuningLibrary
+    .filter(({ strings }) => count === undefined || strings.length === count)
+    .map(
+      ({ id, name, strings }) =>
+        [id, `${name[settings.language]}: ${strings.map(shortName).join(" ")}`] as const,
+    );
 
 export const noteName = (midi: number) =>
   pitchClassName(pitchClassOf(midi), settings.notation, settings.spelling);

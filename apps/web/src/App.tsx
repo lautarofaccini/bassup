@@ -26,6 +26,7 @@ import { type KeptSong, newSong, type SongPlace, songs } from "./songs.ts";
 import { Tempo, TempoSummary, type TempoSummaryData } from "./Tempo.tsx";
 import type { TrialReport } from "./Trials.tsx";
 import type { Take } from "./take.ts";
+import { Welcome } from "./Welcome.tsx";
 
 const songScreens = () => import("./songScreens.ts");
 const gearScreens = () => import("./gearScreens.ts");
@@ -36,6 +37,7 @@ const TakeScreen = lazy(async () => ({ default: (await songScreens()).TakeScreen
 const Gear = lazy(async () => ({ default: (await gearScreens()).Gear }));
 const Known = lazy(async () => ({ default: (await gearScreens()).Known }));
 const ProfileScreen = lazy(async () => ({ default: (await gearScreens()).ProfileScreen }));
+const Licenses = lazy(async () => ({ default: (await gearScreens()).Licenses }));
 const CameraCheck = lazy(async () => ({ default: (await gearScreens()).CameraCheck }));
 const Tuner = lazy(async () => ({ default: (await gearScreens()).Tuner }));
 const AmpTest = lazy(async () => ({ default: (await gearScreens()).AmpTest }));
@@ -73,7 +75,17 @@ type Screen =
   /** `retry` is what the microphone did not allow. */
   | { at: "today"; error: string | null; retry: Request | null }
   | {
-      at: "opening" | "quiet" | "path" | "gear" | "known" | "profile" | "camera" | "trials";
+      at:
+        | "welcome"
+        | "opening"
+        | "quiet"
+        | "path"
+        | "gear"
+        | "known"
+        | "profile"
+        | "camera"
+        | "trials"
+        | "licenses";
     }
   | { at: "play"; error?: string }
   | { at: "jam"; plan: JamPlan; listening: Listening }
@@ -107,6 +119,7 @@ const PARENT: Partial<Record<Screen["at"], "path" | "play" | "gear" | "trials">>
   profile: "gear",
   camera: "gear",
   trials: "gear",
+  licenses: "gear",
   trial: "trials",
   trialSummary: "trials",
   test: "trials",
@@ -138,7 +151,9 @@ const PLAYING = new Set<Screen["at"]>([
 export function App() {
   saveSettings();
   saveProfileSettings();
-  const [screen, setScreen] = createSignal<Screen>({ at: "today", error: null, retry: null });
+  const [screen, setScreen] = createSignal<Screen>(
+    settings.welcomed ? { at: "today", error: null, retry: null } : { at: "welcome" },
+  );
   /** The latest place: the tuner goes back to it. */
   let place: PlaceName = "today";
   const preload = setTimeout(() => {
@@ -339,6 +354,9 @@ export function App() {
         {(now) => <SightView sight={now} />}
       </Show>
       <Switch>
+        <Match when={screen().at === "welcome"}>
+          <Welcome onStart={() => home()} onAssess={() => assess(null)} />
+        </Match>
         <Match when={when("today")}>
           {(now) => (
             <Home
@@ -380,12 +398,16 @@ export function App() {
             onCamera={() => show({ at: "camera" })}
             onProfile={() => show({ at: "profile" })}
             onTrials={() => show({ at: "trials" })}
+            onLicenses={() => show({ at: "licenses" })}
             onTune={tune}
             onGo={go}
           />
         </Match>
         <Match when={screen().at === "profile"}>
           <ProfileScreen onBack={goBack} />
+        </Match>
+        <Match when={screen().at === "licenses"}>
+          <Licenses onBack={goBack} />
         </Match>
         <Match when={screen().at === "camera"}>
           <CameraCheck onBack={goBack} />

@@ -99,7 +99,12 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [x] Botón para actualizar la app de escritorio.
 - [ ] Instalador firmado.
 - [ ] Pasar una grabación del celular a la computadora sin otra aplicación.
-- [ ] Revisar el uso con lector de pantalla y en celulares chicos.
+- [x] Primer uso: idioma, bajo, afinación y mano ([ADR 0036](adr/0036-primer-uso-y-accesibilidad.md)).
+- [x] Control automático de contraste, teclado, lector de pantalla y tamaños desde 320 px.
+- [ ] Probarla con una persona que use lector de pantalla.
+- [ ] Nombre legal, contacto, política de privacidad y términos, para poder venderla.
+- [ ] Licencias de las librerías de Rust en el escritorio. Las de la web ya están en **Licencias**.
+- [ ] Más idiomas.
 - [ ] Prueba con otros bajistas.
 
 ## Más adelante

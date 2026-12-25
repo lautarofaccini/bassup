@@ -1,16 +1,24 @@
 import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import solid from "vite-plugin-solid";
+import { licenses } from "./licenses.ts";
 
-// Same values as public/_headers: SharedArrayBuffer needs cross-origin isolation.
-const headers = {
-  "Cross-Origin-Opener-Policy": "same-origin",
-  "Cross-Origin-Embedder-Policy": "require-corp",
-};
-/** Nothing of the player leaves the app: the page can only talk to its own site. */
-const policy =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'";
+/**
+ * The ones of the published site. SharedArrayBuffer needs cross-origin isolation, and nothing of
+ * the player leaves the app: the page can only talk to its own site.
+ */
+const headers = Object.fromEntries(
+  readFileSync(new URL("public/_headers", import.meta.url), "utf8")
+    .split("\n")
+    .flatMap((line) => {
+      const [, name, value] = /^ +([\w-]+): (.+?)\s*$/.exec(line) ?? [];
+      return name && value ? [[name, value]] : [];
+    }),
+);
+/** While developing, Vite adds scripts of its own to the page. */
+const { "Content-Security-Policy": _, ...devHeaders } = headers;
 
 /** In a pull request, CI builds a merge commit: any of them tells the version. */
 const build = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
@@ -19,6 +27,7 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(build) },
   plugins: [
     solid(),
+    licenses(),
     VitePWA({
       registerType: "prompt",
       injectRegister: null,
@@ -56,6 +65,6 @@ export default defineConfig({
   // The database comes with its own WebAssembly, found from its module.
   worker: { format: "es" },
   optimizeDeps: { exclude: ["@sqlite.org/sqlite-wasm"] },
-  server: { headers },
-  preview: { headers: { ...headers, "Content-Security-Policy": policy } },
+  server: { headers: devHeaders },
+  preview: { headers },
 });

@@ -14,7 +14,7 @@ import {
 import { createEffect } from "solid-js";
 import { createStore } from "solid-js/store";
 import * as v from "valibot";
-import { LANGUAGES, type Language, texts } from "./i18n.ts";
+import { defaultNotation, LANGUAGES, type Language, texts } from "./i18n.ts";
 
 const KEY = "bassup.settings";
 export const FRETS = [19, 20, 21, 22, 24];
@@ -30,7 +30,8 @@ const languages = Object.keys(LANGUAGES) as Language[];
 
 /** Each field falls back alone, so an old or broken value never blocks the app. */
 const schema = v.object({
-  /** These three, `listens` and `camera` stay on this device. The rest belongs to the profile. */
+  /** These four, `listens` and `camera` stay on this device. The rest belongs to the profile. */
+  welcomed: v.fallback(v.boolean(), true),
   profileId: v.fallback(v.string(), ""),
   deviceId: v.fallback(v.string(), ""),
   cameraId: v.fallback(v.string(), ""),
@@ -85,14 +86,14 @@ const schema = v.object({
   ),
   /** Lessons already read. */
   seen: v.fallback(v.array(v.string()), []),
-  notation: v.fallback(v.picklist(NOTATIONS), "both"),
+  notation: v.fallback(v.picklist(NOTATIONS), defaultNotation(defaultLanguage)),
   language: v.fallback(v.picklist(languages), defaultLanguage),
 });
 
 function load() {
   let saved: unknown = {};
   try {
-    saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    saved = JSON.parse(localStorage.getItem(KEY) ?? '{ "welcomed": false }');
   } catch {}
   const result = v.safeParse(schema, saved);
   return result.success ? result.output : v.parse(schema, {});
@@ -103,11 +104,12 @@ export const [settings, setSettings] = createStore(load());
 /** What goes with the profile to other devices. */
 export function profileSettings(): Record<string, unknown> {
   const {
-    profileId: _,
-    deviceId: __,
-    cameraId: ___,
-    listens: ____,
-    camera: _____,
+    welcomed: _,
+    profileId: __,
+    deviceId: ___,
+    cameraId: ____,
+    listens: _____,
+    camera: ______,
     ...shared
   } = settings;
   return JSON.parse(JSON.stringify(shared));
@@ -115,8 +117,8 @@ export function profileSettings(): Record<string, unknown> {
 
 /** Without settings of its own, the profile takes the current ones. */
 export function useProfile(profileId: string, saved: Readonly<Record<string, unknown>> | null) {
-  const { deviceId, cameraId, listens, camera } = settings;
-  const here = { profileId, deviceId, cameraId, listens, camera };
+  const { welcomed, deviceId, cameraId, listens, camera } = settings;
+  const here = { welcomed, profileId, deviceId, cameraId, listens, camera };
   setSettings(saved ? v.parse(schema, { ...saved, ...here }) : { profileId });
 }
 

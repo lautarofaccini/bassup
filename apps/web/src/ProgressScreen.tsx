@@ -100,7 +100,8 @@ function NeckLevels(props: { items: ReadonlyMap<string, Item> }) {
       settings.spelling,
     ).replace(/^.*\//, "");
   return (
-    <div class="scroll">
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, also with the keyboard.
+    <section class="scroll" aria-label={t().neckNotes} tabindex="0">
       <table class="levels">
         <thead>
           <tr>
@@ -132,7 +133,7 @@ function NeckLevels(props: { items: ReadonlyMap<string, Item> }) {
       <p class="legend">
         <For each={LEVELS}>{(level) => <span class={level}>{t().levels[level]}</span>}</For>
       </p>
-    </div>
+    </section>
   );
 }
 

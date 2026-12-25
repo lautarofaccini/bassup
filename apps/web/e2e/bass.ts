@@ -9,15 +9,6 @@ const RATE = 48_000;
 export const saveInDownloads = (page: Page) =>
   page.addInitScript(() => Object.assign(window, { showDirectoryPicker: undefined }));
 
-/** Finding hands takes most of a slow processor: only its own test uses the camera. */
-export const withoutCamera = (page: Page) =>
-  page.addInitScript(() => {
-    localStorage.setItem(
-      "bassup.settings",
-      localStorage.getItem("bassup.settings") ?? JSON.stringify({ camera: false }),
-    );
-  });
-
 interface Pluck {
   at: number;
   /** Null for a muted hit. */
