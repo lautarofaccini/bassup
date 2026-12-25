@@ -6,7 +6,7 @@ Lo que decidió el dueño del producto. Toda función nueva se mide contra esta 
 
 Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustrar a quien lo tiene en la mano.
 
-Es un producto para vender en todo el mundo, a quien recién empieza y a quien ya es experto. La configuración del dueño es el caso piloto. Por ahora, solo bajo.
+Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recién empieza y quien ya es experto. La configuración del dueño es el caso piloto. Por ahora, solo bajo, y sin venderlo.
 
 ## Principios
 
@@ -74,6 +74,7 @@ Es un producto para vender en todo el mundo, a quien recién empieza y a quien y
 
 - Tiene que funcionar con micrófono y ampli, que es lo que tiene quien no compró una interfaz. El micrófono y la cámara del dueño son el caso malo de prueba. El celular de referencia es el Poco X6 Pro.
 - El navegador alcanza para los ejercicios básicos. Los que necesitan respuesta rápida son para la app de escritorio.
+- En una computadora donde se puede instalar, la web recomienda la app de escritorio con un botón. Se puede cerrar, y la descarga queda en **Mi equipo**.
 - La app de escritorio se actualiza desde adentro, como Discord: avisa que hay una versión y con uno o dos clics queda. Sin navegador y sin desinstalar.
 - **Cámara:** ubica el mástil sola, por sus puntos, trastes y cuerdas, y sabe en todo momento dónde está cada cosa. Tiene que servir para enseñar los dedos, no solo la cuerda y el traste. Los ejercicios la usan si está disponible; en «Una nota por todo el mástil» es imprescindible.
 - Las técnicas se reconocen con el sonido y con la cámara juntos: el sonido da las notas y la cámara, qué dedo o qué mano se movió, y hacia dónde. Cuando un dedo tapa a otro, el sonido dice qué traste es.

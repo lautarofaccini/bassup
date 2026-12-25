@@ -168,11 +168,13 @@ button:disabled {
 }
 /* What is pressed shows it at once. */
 @media (hover: hover) {
-  button:hover:enabled {
+  button:hover:enabled,
+  a.button:hover {
     box-shadow: 3px 3px 0 var(--ink);
   }
 }
-button:active:enabled {
+button:active:enabled,
+a.button:active {
   transform: translate(3px, 3px);
   box-shadow: none;
   background: var(--ink);
@@ -909,6 +911,9 @@ pre {
   gap: 0.6rem;
   padding: 0.7rem 0.9rem;
   border: 4px solid var(--ink);
+}
+.update > p {
+  flex: 1 1 14rem;
 }
 .toast {
   position: fixed;

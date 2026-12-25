@@ -12,6 +12,7 @@ import {
 import { createResource, createSignal, For, type JSX, Show } from "solid-js";
 import { reconcile } from "solid-js/store";
 import { isCalibrated } from "./calibration.ts";
+import { Download } from "./Download.tsx";
 import { Check, Choice } from "./fields.tsx";
 import { LANGUAGES, type Language } from "./i18n.ts";
 import { Icon, IconButton, type IconName, Segments } from "./icons.tsx";
@@ -307,6 +308,7 @@ export function Gear(
         </For>
         <p role="status">{told()}</p>
       </div>
+      <Download />
       <button type="button" class="wide" onClick={props.onProfile}>
         <Icon name="user" />
         {t().profile}
