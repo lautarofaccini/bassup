@@ -313,6 +313,102 @@ a.button:active {
   padding: 0 0.7rem;
 }
 
+/* The courses: each instrument lying down, with its neck out of the card. */
+.instruments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.instruments button {
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border-width: 4px;
+  overflow: hidden;
+}
+.instruments svg {
+  display: block;
+  width: 100%;
+  height: 7rem;
+}
+.instruments .body-shape {
+  fill: var(--ink);
+}
+.instruments .hole {
+  fill: var(--steel);
+}
+.instruments .fretboard {
+  fill: var(--muted);
+}
+.instruments line {
+  stroke: var(--paper);
+}
+.instruments span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3rem;
+  border-top: 4px solid var(--ink);
+  font-size: 1.1rem;
+}
+.instruments [aria-pressed="true"] {
+  background: var(--red);
+  color: var(--ink);
+}
+.instruments [aria-pressed="true"] span {
+  background: var(--ink);
+  color: var(--paper);
+}
+.instruments [aria-pressed="true"] .hole {
+  fill: var(--paper);
+}
+.instruments [aria-pressed="true"] .fretboard {
+  fill: var(--ink);
+}
+.beta {
+  padding: 0.1rem 0.4rem;
+  border: 2px solid currentcolor;
+  color: inherit;
+  font:
+    700 0.75rem / 1.2 Archivo,
+    sans-serif;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.choose-instrument {
+  gap: 1rem;
+}
+.state.instrument {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.state.instrument .icon {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+.state.instrument::after {
+  content: none;
+}
+@media (max-width: 26rem) {
+  .status-icons {
+    gap: 0;
+  }
+  .status-icons .state:not(.instrument) {
+    width: 2.4rem;
+    min-width: 2.4rem;
+  }
+  .title:has(.status-icons) h1 {
+    font-size: 1.6rem;
+  }
+}
+
 .hero {
   position: relative;
   height: 16.75rem;
@@ -1247,6 +1343,21 @@ dialog::backdrop {
   background: var(--red);
   color: var(--paper);
 }
+.pick {
+  height: clamp(2.6rem, min(11vh, 20cqw), 6rem);
+  fill: var(--red);
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+.pick .way {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 6;
+}
+.pick.up .way {
+  transform: rotate(180deg);
+  transform-origin: 30px 26px;
+}
 @media (max-aspect-ratio: 1) {
   .where {
     display: flex;
@@ -1366,6 +1477,18 @@ dialog::backdrop {
   font-size: 19px;
   font-weight: 700;
   text-anchor: middle;
+}
+.neck .string.silent {
+  opacity: 0.45;
+}
+.neck .barre {
+  stroke: var(--steel);
+  stroke-width: 26;
+  stroke-linecap: round;
+}
+.neck .barre.on {
+  stroke: var(--red);
+  stroke-width: 40;
 }
 .neck .played {
   fill: none;

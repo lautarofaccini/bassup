@@ -1,4 +1,4 @@
-import type { TrialStep } from "@bassup/content";
+import type { TrialStep } from "@bassup/content/trials";
 import { hzToMidi, midiAt, type Position, positionsOf } from "@bassup/core";
 import {
   type Camera,

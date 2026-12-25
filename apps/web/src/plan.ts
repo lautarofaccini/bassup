@@ -3,6 +3,7 @@ import {
   disciplineLibrary,
   type Exercise,
   exerciseLibrary,
+  exercisesFor,
 } from "@bassup/content";
 import {
   type Candidate,
@@ -14,9 +15,12 @@ import {
   streak,
 } from "@bassup/core";
 import { history, type Training } from "./progress.ts";
-import { instrument, neckOptions, tuning } from "./settings.ts";
+import { instrument, neckOptions, settings, tuning } from "./settings.ts";
 
 const DAY = 86_400_000;
+
+/** What there is to learn with the instrument in use. */
+export const disciplines = (): readonly DisciplineInfo[] => disciplineLibrary[settings.instrument];
 
 export const exerciseOf = (id: string): Exercise | undefined =>
   exerciseLibrary.find((each) => each.id === id);
@@ -32,11 +36,15 @@ export function recentScore({ id }: Exercise): number | undefined {
 
 /** What depends on what the player knows. */
 export function readLevels(passed: ReadonlySet<string>) {
-  const playable = new Set(exerciseLibrary.filter(isPlayable).map(({ id }) => id));
-  const states = stepStates(disciplineLibrary, passed, (id) => playable.has(id));
+  const playable = new Set(
+    exercisesFor(settings.instrument)
+      .filter(isPlayable)
+      .map(({ id }) => id),
+  );
+  const states = stepStates(disciplines(), passed, (id) => playable.has(id));
   const statesOf = ({ id }: DisciplineInfo) => states.get(id) ?? [];
   const candidates = (past: readonly ExerciseHistory[]): Candidate[] =>
-    disciplineLibrary.flatMap((discipline) => {
+    disciplines().flatMap((discipline) => {
       const now = statesOf(discipline);
       const next = discipline.steps[now.indexOf("open")]?.exercise;
       const known = discipline.steps
@@ -66,8 +74,8 @@ export function pendingDisciplines(training: Training): DisciplineInfo[] {
   const { assessed } = training.journey;
   const { doneOf, probesOf } = readLevels(passedIds(training));
   const isUnknown = (id: string) =>
-    assessed.includes(id) && disciplineLibrary.some((each) => each.id === id && doneOf(each) === 0);
-  return disciplineLibrary.filter(
+    assessed.includes(id) && disciplines().some((each) => each.id === id && doneOf(each) === 0);
+  return disciplines().filter(
     (each) =>
       probesOf(each).length > 0 &&
       !assessed.includes(each.id) &&

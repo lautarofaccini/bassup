@@ -1,5 +1,7 @@
+import type { InstrumentKind } from "@bassup/core";
 import { For, type JSX, onMount, Show } from "solid-js";
 import { isCalibrated } from "./calibration.ts";
+import { InstrumentButton } from "./Instruments.tsx";
 import { Icon, IconButton, type IconName } from "./icons.tsx";
 import { settings, t } from "./settings.ts";
 
@@ -10,6 +12,7 @@ export type PlaceName = (typeof PLACES)[number];
 export interface Moves {
   onGo: (place: PlaceName) => void;
   onTune: () => void;
+  onInstrument: (kind: InstrumentKind) => void;
 }
 
 /** The tuner, and whether the microphone and the camera are ready. */
@@ -31,6 +34,7 @@ export function Status(props: Moves) {
   };
   return (
     <div class="status-icons">
+      <InstrumentButton onChoose={props.onInstrument} />
       <IconButton icon="fork" class="state" label={t().tuner} onClick={props.onTune} />
       {state("mic", t().microphone, settings.listens, isCalibrated(), t().isReady)}
       <Show when={settings.listens}>
@@ -58,7 +62,7 @@ export function PlaceScreen(
           fallback={
             <header class="title">
               <h1>{t().places[props.at]}</h1>
-              <Status onGo={props.onGo} onTune={props.onTune} />
+              <Status onGo={props.onGo} onTune={props.onTune} onInstrument={props.onInstrument} />
             </header>
           }
         >

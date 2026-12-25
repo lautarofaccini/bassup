@@ -1,7 +1,8 @@
 import { degreeName, type PluckFinger, type Step, type TempoResult } from "@bassup/core";
 import { createMemo, For, Show } from "solid-js";
 import { shortName } from "./Exercise.tsx";
-import { noteName } from "./names.ts";
+import { pluckSign } from "./fingering.ts";
+import { chordTitle, noteName } from "./names.ts";
 import { t } from "./settings.ts";
 
 /** Places in each line, by notes per beat: the bars stay aligned. */
@@ -22,6 +23,7 @@ const hasFingers = (series: readonly Step[]) => series.some(({ finger }) => fing
 /** The big text while a series is played. */
 export function seriesHeading(step: Step | undefined): string {
   if (!step) return "";
+  if (step.shape) return chordTitle(step.shape.root, step.shape.chord);
   const [at] = step.at;
   if (step.finger !== null && at) return t().fret(at.fret);
   return noteName(step.pitchClass);
@@ -29,7 +31,7 @@ export function seriesHeading(step: Step | undefined): string {
 
 /** What to know before playing a series, if anything. */
 export function seriesHint(series: readonly Step[]): string | undefined {
-  if (isLine(series)) return undefined;
+  if (isLine(series) || series.some(({ shape }) => shape)) return undefined;
   return hasRests(series) ? t().rhythmHint : undefined;
 }
 
@@ -46,6 +48,11 @@ export function Series(props: {
   fingers?: readonly (PluckFinger | null)[] | undefined;
 }) {
   const label = (slot: number, step: Step | undefined) => {
+    // A chord is named where it starts, and the rest are the beats.
+    const { shape } = step ?? {};
+    if (shape && slot % (4 * props.notesPerBeat) === 0) {
+      return shortName(chordTitle(shape.root, shape.chord));
+    }
     if (step && step.slot === null) {
       return step.finger ?? shortName(noteName(step.pitchClass));
     }
@@ -53,6 +60,10 @@ export function Series(props: {
     const within = slot % props.notesPerBeat;
     const beat = Math.floor(slot / props.notesPerBeat) % 4;
     return within === 0 ? beat + 1 : (t().offbeats[props.notesPerBeat]?.[within - 1] ?? "·");
+  };
+  const signOf = (note: number | null) => {
+    const finger = note === null ? null : props.fingers?.[note];
+    return finger ? pluckSign(finger) : "\u00a0";
   };
   const columns = () =>
     hasFingers(props.steps) ? FINGER_COLUMNS : (COLUMNS[props.notesPerBeat] ?? 4);
@@ -80,14 +91,7 @@ export function Series(props: {
               }}
             >
               {label(slot, note === null ? undefined : props.steps[note])}
-              <Show
-                when={judged()}
-                fallback={
-                  <small class="pluck">
-                    {(note === null ? null : props.fingers?.[note]) ?? "\u00a0"}
-                  </small>
-                }
-              >
+              <Show when={judged()} fallback={<small class="pluck">{signOf(note)}</small>}>
                 {(each) => {
                   const late = () => each().lateMs;
                   return <small>{late() === null ? "–" : t().late(late() ?? 0)}</small>;

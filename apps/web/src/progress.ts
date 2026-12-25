@@ -1,4 +1,5 @@
 import type { Exercise } from "@bassup/content";
+import type { InstrumentKind } from "@bassup/core";
 import {
   type ExerciseHistory,
   formatNote,
@@ -28,6 +29,7 @@ import {
   profileSettings,
   settings,
   tuning,
+  useInstrument,
   useProfile,
 } from "./settings.ts";
 import { songs } from "./songs.ts";
@@ -70,14 +72,14 @@ export const profileKnown = opened.catch(() => {}); // The status already tells.
 export async function refresh() {
   if (status() !== "ready") return;
   await opened;
-  const id = settings.profileId;
+  const { profileId: id, instrument } = settings;
   const since = midnight();
   const [now, before, journey] = await Promise.all([
-    store.history(id),
-    store.history(id, since),
-    store.journey(id, since),
+    store.history(id, instrument),
+    store.history(id, instrument, since),
+    store.journey(id, instrument, since),
   ]);
-  if (id !== settings.profileId) return;
+  if (id !== settings.profileId || instrument !== settings.instrument) return;
   batch(() => {
     setHistory(now);
     setTraining({ since, before, journey });
@@ -108,6 +110,20 @@ export function switchProfile({ id, settings: saved }: Profile) {
   void refresh();
 }
 
+/** The other instrument has its own progress. */
+export function switchInstrument(kind: InstrumentKind) {
+  batch(() => {
+    useInstrument(kind);
+    setHistory([]);
+    setTraining((now) => ({
+      ...now,
+      before: [],
+      journey: { passed: [], assessed: [], practised: [], days: now.journey.days },
+    }));
+  });
+  void refresh();
+}
+
 export async function createProfile() {
   const id = newId();
   await store.append(createEvent("profile.created", id, null, { name: "" }));
@@ -123,9 +139,10 @@ export async function deleteProfile() {
   if (all[0]) switchProfile(all[0]);
 }
 
-export const overview = (): Promise<Overview> => store.overview(settings.profileId);
+export const overview = (): Promise<Overview> =>
+  store.overview(settings.profileId, settings.instrument);
 
-export const tempos = (profileId: string) => store.tempos(profileId);
+export const tempos = (profileId: string) => store.tempos(profileId, settings.instrument);
 
 /** The progress of this profile, to open it on another device. */
 export async function exportProgress(): Promise<Blob> {
@@ -175,12 +192,12 @@ export async function loadPast(exercise: Exercise): Promise<Past> {
 
 async function readPast(exercise: Exercise): Promise<Past> {
   await opened;
-  const id = settings.profileId;
+  const { profileId: id, instrument } = settings;
   const [skills, lastStep, tempos, { passed }] = await Promise.all([
-    store.skills(id),
-    store.lastStep(id, exercise.id),
-    store.tempos(id),
-    store.journey(id, 0),
+    store.skills(id, instrument),
+    store.lastStep(id, instrument, exercise.id),
+    store.tempos(id, instrument),
+    store.journey(id, instrument, 0),
   ]);
   return {
     passed: passed.some(({ exerciseId }) => exerciseId === exercise.id),
@@ -212,7 +229,11 @@ async function record<T extends EventType>(type: T, session: string | null, payl
 
 /** What an evaluation showed as known. */
 export async function saveLevel(discipline: string, passed: readonly string[]) {
-  await record("level.assessed", null, { discipline, passed: [...passed] });
+  await record("level.assessed", null, {
+    instrument: settings.instrument,
+    discipline,
+    passed: [...passed],
+  });
   await refresh();
 }
 
@@ -220,6 +241,7 @@ export async function saveLevel(discipline: string, passed: readonly string[]) {
 export async function saveFollowed(exercise: Exercise, questions: number, ms: number) {
   if (questions === 0) return;
   await record("practice.followed", null, {
+    instrument: settings.instrument,
     exerciseId: exercise.id,
     questions,
     ms: Math.round(ms),

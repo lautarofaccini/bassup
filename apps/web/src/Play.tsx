@@ -1,3 +1,4 @@
+import type { InstrumentKind } from "@bassup/core";
 import type { Part, ReadScore } from "@bassup/scores";
 import { createResource, createSignal, For, Show } from "solid-js";
 import { type Clip, clips } from "./clips.ts";
@@ -9,15 +10,27 @@ import { settings, t } from "./settings.ts";
 import { type KeptSong, newSong, readFile, songs } from "./songs.ts";
 
 const FORMATS = ".gp,.gp3,.gp4,.gp5,.gpx,.xml,.musicxml,.mxl,.txt,.tab";
-/** String and fret of each number of the drawing. */
-const RIFF = [
-  [3, 3],
-  [3, 5],
-  [2, 3],
-  [2, 5],
-  [1, 2],
-  [1, 5],
-] as const;
+/** String and fret of each number of the drawing, one column after the other. */
+const RIFF: Record<InstrumentKind, readonly (readonly (readonly [number, number])[])[]> = {
+  bass: [[[3, 3]], [[3, 5]], [[2, 3]], [[2, 5]], [[1, 2]], [[1, 5]]],
+  guitar: [
+    [
+      [3, 2],
+      [4, 2],
+      [5, 0],
+    ],
+    [[3, 5]],
+    [[2, 4]],
+    [
+      [1, 5],
+      [2, 5],
+      [3, 5],
+    ],
+    [[2, 4]],
+    [[3, 5]],
+  ],
+};
+const DRAWN: Record<InstrumentKind, number> = { bass: 4, guitar: 6 };
 
 const orNone = <T,>(read: Promise<T[]>) =>
   read.catch((error) => {
@@ -25,20 +38,37 @@ const orNone = <T,>(read: Promise<T[]>) =>
     return [];
   });
 
+/** The first ones that were kept, all for bass, do not say it. */
+const isOwn = ({ instrument = "bass" }: { instrument?: InstrumentKind | undefined }) =>
+  instrument === settings.instrument;
+
 function Drawing() {
+  const strings = () => DRAWN[settings.instrument];
   return (
-    <svg class="riff" viewBox="0 0 350 84" aria-hidden="true">
-      <For each={[0, 1, 2, 3]}>
-        {(i) => <line x1="0" x2="350" y1={12 + i * 20} y2={12 + i * 20} stroke-width={2 + i} />}
+    <svg class="riff" viewBox={`0 0 350 ${4 + 20 * strings()}`} aria-hidden="true">
+      <For each={Array.from({ length: strings() }, (_, i) => i)}>
+        {(i) => (
+          <line
+            x1="0"
+            x2="350"
+            y1={12 + i * 20}
+            y2={12 + i * 20}
+            stroke-width={2 + (3 * i) / (strings() - 1)}
+          />
+        )}
       </For>
-      <For each={RIFF}>
-        {([string, fret], i) => (
-          <>
-            <rect x={14 + i() * 60} y={string * 20} width="26" height="24" />
-            <text x={27 + i() * 60} y={string * 20 + 19}>
-              {fret}
-            </text>
-          </>
+      <For each={RIFF[settings.instrument]}>
+        {(column, i) => (
+          <For each={column}>
+            {([string, fret]) => (
+              <>
+                <rect x={14 + i() * 60} y={string * 20} width="26" height="24" />
+                <text x={27 + i() * 60} y={string * 20 + 19}>
+                  {fret}
+                </text>
+              </>
+            )}
+          </For>
         )}
       </For>
     </svg>
@@ -72,9 +102,9 @@ export function Play(
     try {
       const found = await readFile(file);
       if (!found) return setState("empty");
-      const basses = found.parts.filter(({ isBass }) => isBass);
-      const [only] = basses.length > 0 ? basses : found.parts;
-      if (only && (basses.length === 1 || found.parts.length === 1)) await add(found, only);
+      const own = found.parts.filter(({ instrument }) => instrument === settings.instrument);
+      const [only] = own.length > 0 ? own : found.parts;
+      if (only && (own.length === 1 || found.parts.length === 1)) await add(found, only);
       else setScore(found);
       setState("idle");
     } catch (error) {
@@ -101,7 +131,7 @@ export function Play(
     [
       // Practising an improvisation keeps its place, and it is still the same thing.
       ...(kept() ?? [])
-        .filter(({ id }) => !improvised()?.some((clip) => clip.id === id))
+        .filter((song) => isOwn(song) && !improvised()?.some(({ id }) => id === song.id))
         .map((song) => ({
           id: song.id,
           at: song.at,
@@ -111,7 +141,7 @@ export function Play(
           open: () => props.onOpenSong(song),
           remove: () => songs.remove(song.id).then(readSongs),
         })),
-      ...(improvised() ?? []).map((clip) => ({
+      ...(improvised() ?? []).filter(isOwn).map((clip) => ({
         id: clip.id,
         at: clip.at,
         name: clip.name,
@@ -127,7 +157,12 @@ export function Play(
     ].sort((a, b) => b.at - a.at);
 
   return (
-    <PlaceScreen at="play" onGo={props.onGo} onTune={props.onTune}>
+    <PlaceScreen
+      at="play"
+      onGo={props.onGo}
+      onTune={props.onTune}
+      onInstrument={props.onInstrument}
+    >
       <Show when={props.error}>
         <p class="error" role="alert">
           {props.error}

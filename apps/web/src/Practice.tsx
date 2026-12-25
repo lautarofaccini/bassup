@@ -2,18 +2,24 @@ import { type HeardNote, soundWasLost } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
   type Answer,
+  CHORDS,
+  chromaOf,
   forgiven,
   GESTURE_SLOWEST,
   GESTURE_WAIT,
   type Gesture,
   gestureOf,
+  type HeardChord,
   hzToMidi,
   type ItemProgress,
   isOutOfTune,
   isStuck,
+  judgeChord,
   judgeRung,
   judgeStep,
+  midiToHz,
   type Position,
+  pitchClassOf,
   positionsOf,
   recordAnswer,
   type Step,
@@ -31,7 +37,7 @@ import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { labelOf, Neck } from "./Neck.tsx";
-import { headingOf, noteName, spokenStep, stepName, stepTitle } from "./names.ts";
+import { chordTitle, headingOf, noteName, spokenStep, stepName, stepTitle } from "./names.ts";
 import { listenOrders } from "./orders.ts";
 import { type Past, startSession } from "./progress.ts";
 import {
@@ -43,6 +49,13 @@ import {
 } from "./questions.ts";
 import { otherFinger, seenAt } from "./seen.ts";
 import { instrument, settings, t, tuning } from "./settings.ts";
+import {
+  listenPicks,
+  listenPlay,
+  listenStrums,
+  type PlayedStrum,
+  SAME_STRUM,
+} from "./strumming.ts";
 
 const REVEAL_AFTER = 8000;
 /** A note that was just shown for the first time. */
@@ -70,6 +83,8 @@ const REPLAY = 1200;
 const SAME_PLUCK = 0.25;
 /** Quieter than this next to the right note, it is the hand leaving the string. */
 const LEAVING = 0.3;
+/** The chord before may still ring, and answer a noise with the same, in seconds. */
+const CHORD_RINGS = 2;
 /** How long the hand takes to go to the next place, in seconds. */
 const MOVING = 1.5;
 
@@ -120,6 +135,8 @@ export function Practice(props: {
     midi: number;
     /** The note is right, but the camera saw it in another place. */
     place?: Position;
+    /** The chord that it sounded like. */
+    chord?: HeardChord;
   } | null>(null);
   const [score, setScore] = createSignal({ right: 0, asked: 0 });
   let shownAt = 0;
@@ -131,10 +148,14 @@ export function Practice(props: {
   let root: number | null = null;
   /** The latest right note: it may trigger again while it rings. */
   let ringing: number | null = null;
-  /** What ended the question before, until the hand is in the next place. */
   /** Notes accepted so far: each one is a flash. */
   const [hits, setHits] = createSignal(0);
+  /** What ended the question before, until the hand is in the next place. */
   let accepted: { attack: number; level: number; midi: number } | null = null;
+  /** The latest chord that was right. */
+  let strummed: { attack: number; chord: HeardChord } | null = null;
+  /** The sound of many strings cannot be read here: one note of the chord is enough. */
+  let isSimple = false;
   /** A right note waits for the camera. */
   let looking: { settle: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
   let doubts = 0;
@@ -208,7 +229,11 @@ export function Practice(props: {
   }
 
   /** Only the first answer to each question counts. */
-  function record(answer: Answer | "timeout" | "skipped", note?: HeardNote) {
+  function record(
+    answer: Answer | "timeout" | "skipped",
+    note?: HeardNote | null,
+    attack = note?.attack,
+  ) {
     if (recorded) return;
     recorded = true;
     // The mistake may be of the computer.
@@ -221,7 +246,7 @@ export function Practice(props: {
       played: note
         ? { midi: Math.round(hzToMidi(note.hz, tuned.a4Hz)), hz: note.hz, clarity: note.clarity }
         : null,
-      responseMs: note ? Math.round((note.attack - shownAt) * 1000) : null,
+      responseMs: attack === undefined ? null : Math.round((attack - shownAt) * 1000),
     };
     if (heardSomething) session.attempt(asked, result);
     else unheard.push(() => session.attempt(asked, result));
@@ -318,6 +343,10 @@ export function Practice(props: {
       if (verdict !== null) return assess.onVerdict(verdict, result());
     } else if (isOver()) return props.onLimit?.(result());
     const next = questions.next();
+    // A strum is heard over what rings.
+    if (next.prompt === "strum" && !settings.voice) {
+      return ask(next, strummed ? strummed.attack + SAME_STRUM : input.now());
+    }
     // What the app plays or says needs silent strings.
     if (!accepted || next.prompt === "ear" || settings.voice) return askOnceMuted(next);
     ringing = null;
@@ -444,6 +473,122 @@ export function Practice(props: {
     });
   }
 
+  function acceptChord(chord: HeardChord, attack: number) {
+    settleDoubt(true);
+    stopVoice();
+    record("right", null, attack);
+    strummed = { attack, chord };
+    accepted = null;
+    outcomes.push(true);
+    setHits((now) => now + 1);
+    setMistake(null);
+    setPhase("right");
+    cue("right");
+    later(PRAISE, askNext);
+  }
+
+  /** All the strings of a chord at once. */
+  function hearStrum({ attack, sound }: PlayedStrum) {
+    const asked = question();
+    if (!asked.shape || attack <= shownAt) return;
+    if (attack >= deaf.from && attack <= deaf.to) return;
+    if (phase() !== "asking" && phase() !== "revealed") return;
+    if (!sound) {
+      isSimple = true;
+      return;
+    }
+    const chroma = chromaOf(sound.samples, sound.sampleRate, tuned.a4Hz);
+    const verdict = judgeChord(chroma, asked.shape);
+    if (!verdict) return;
+    // Many strums in a row are not an order.
+    orderOf(-1, attack);
+    heardSomething = true;
+    silent = 0;
+    const { heard } = verdict;
+    if (verdict.right) return acceptChord(asked.shape, attack);
+    const before = strummed;
+    if (
+      before &&
+      attack < before.attack + CHORD_RINGS &&
+      heard.root === before.chord.root &&
+      heard.chord === before.chord.chord
+    ) {
+      return;
+    }
+    setMistake({ answer: "wrong_note", midi: heard.root, chord: heard });
+    record("wrong_note", null, attack);
+    cue("wrong");
+    strike(asked);
+  }
+  listenStrums(input, () => question().prompt === "strum", hearStrum);
+
+  /** A string of a chord, while the others ring. */
+  function hearPick(attack: number, midi: number | undefined) {
+    if (!question().rings || attack <= shownAt) return;
+    if (attack >= deaf.from && attack <= deaf.to) return;
+    if (phase() !== "asking" && phase() !== "revealed") return;
+    if (midi === undefined) {
+      isSimple = true;
+      return;
+    }
+    // What the detector hears in a chord may look like an order: here only a pick is.
+    const gesture = orderOf(midi, attack);
+    if (gesture) {
+      settleDoubt(false);
+      return obey(gesture);
+    }
+    if (midi === ringing) return;
+    played();
+    consider(
+      { attack, confirmed: input.now(), hz: midiToHz(midi, tuned.a4Hz), level: 0, clarity: 1 },
+      midi,
+    );
+  }
+  listenPicks(input, () => question().rings, hearPick);
+
+  onCleanup(
+    listenPlay(input, (attack) => {
+      if (phase() !== "paused" || attack <= shownAt) return;
+      if (attack >= deaf.from && attack <= deaf.to) return;
+      played();
+      askOnceMuted(question());
+    }),
+  );
+
+  /** Somebody is there. */
+  function played() {
+    heardSomething = true;
+    silent = 0;
+    for (const save of unheard) save();
+    unheard = [];
+  }
+
+  function consider(note: HeardNote, midi: number) {
+    const asked = question();
+    const answer = judgeStep(bass, tuned, asked, midi, root);
+    if (answer === "right") {
+      if (!needsLook(asked, midi)) return accept(asked, note, midi);
+      const settle = () => {
+        if (question() !== asked || phase() === "paused") return;
+        const place = otherPlace(asked, note, midi);
+        if (!place) return accept(asked, note, midi);
+        doubts++;
+        setMistake({ answer: "right", midi, place });
+      };
+      looking = { settle, timer: setTimeout(settleLook, LOOK) };
+    } else {
+      setMistake({ answer, midi });
+      if (asked.prompt === "ear" && !props.assess) playAgain(asked);
+      const confirm = () => {
+        record(answer, note);
+        cue("wrong");
+        strike(asked);
+      };
+      if (!settings.bassControl || gestureOf(tuned, midi) === null) confirm();
+      else doubt ??= { confirm, timer: setTimeout(() => settleDoubt(true), 1000 * GESTURE_WAIT) };
+    }
+  }
+
   onCleanup(
     input.onNote((note) => {
       // The string may still be ringing from the previous answer.
@@ -457,6 +602,7 @@ export function Practice(props: {
         if (note.attack < accepted.attack + SAME_PLUCK) return;
         if (note.level < LEAVING * accepted.level) return;
       }
+      if (question().rings && !isSimple && phase() !== "paused") return;
       // Before anything else: an order may start in the middle of the praise.
       const gesture = phase() === "paused" ? null : orderOf(midi, note.attack);
       if (gesture) {
@@ -464,6 +610,14 @@ export function Practice(props: {
         return obey(gesture);
       }
       if (phase() === "missed") return;
+      const { shape } = question();
+      if (shape && phase() !== "paused") {
+        const isOfChord = CHORDS[shape.chord].some(
+          (semitones) => pitchClassOf(shape.root + semitones) === pitchClassOf(midi),
+        );
+        if (isSimple && isOfChord && phase() !== "right") acceptChord(shape, note.attack);
+        return;
+      }
       if (phase() === "right") {
         if (!accepted) return;
         // Whoever knows what comes next does not wait to read it.
@@ -473,34 +627,9 @@ export function Practice(props: {
       }
       if (midi === ringing) return;
       if (doubt && gestureOf(tuned, midi) === null) settleDoubt(true);
-      heardSomething = true;
-      silent = 0;
-      for (const save of unheard) save();
-      unheard = [];
+      played();
       if (phase() === "paused") return askOnceMuted(question());
-      const asked = question();
-      const answer = judgeStep(bass, tuned, asked, midi, root);
-      if (answer === "right") {
-        if (!needsLook(asked, midi)) return accept(asked, note, midi);
-        const settle = () => {
-          if (question() !== asked || phase() === "paused") return;
-          const place = otherPlace(asked, note, midi);
-          if (!place) return accept(asked, note, midi);
-          doubts++;
-          setMistake({ answer: "right", midi, place });
-        };
-        looking = { settle, timer: setTimeout(settleLook, LOOK) };
-      } else {
-        setMistake({ answer, midi });
-        if (asked.prompt === "ear" && !props.assess) playAgain(asked);
-        const confirm = () => {
-          record(answer, note);
-          cue("wrong");
-          strike(asked);
-        };
-        if (!settings.bassControl || gestureOf(tuned, midi) === null) confirm();
-        else doubt ??= { confirm, timer: setTimeout(() => settleDoubt(true), 1000 * GESTURE_WAIT) };
-      }
+      consider(note, midi);
     }),
   );
   onCleanup(() => {
@@ -518,7 +647,14 @@ export function Practice(props: {
   /** The left hand would tell where it is. */
   const hands = () => {
     const fingers = phase() === "paused" ? undefined : handsOf(question());
-    return fingers && { ...fingers, left: shown() || solved() ? fingers.left : null };
+    const isSeen = shown() || solved();
+    return (
+      fingers && {
+        ...fingers,
+        left: isSeen ? fingers.left : null,
+        chord: isSeen ? fingers.chord : undefined,
+      }
+    );
   };
   const state = (): PanelState => {
     if (phase() === "paused") return "calm";
@@ -528,7 +664,11 @@ export function Practice(props: {
   /** With the answer in sight, the finger that goes there. */
   const places = () =>
     shown() || solved()
-      ? question().at.map((place) => ({ ...place, label: labelOf(place.fret, hands()?.left) }))
+      ? question().at.map((place, i) => ({
+          ...place,
+          label: labelOf(place.fret, question().shape?.fingers[i] ?? hands()?.left),
+          finger: question().shape?.fingers[i],
+        }))
       : [];
   /** Where the wrong note is, on the string that was asked. */
   const playedAt = (): Position | undefined => {
@@ -541,12 +681,16 @@ export function Practice(props: {
     return fret >= 0 && fret <= LAST_FRET ? { string, fret } : undefined;
   };
   const heading = () => headingOf(question(), solved() || shown(), sounding());
+  const playedName = ({ midi, chord }: { midi: number; chord?: HeardChord }) =>
+    chord ? chordTitle(chord.root, chord.chord) : noteName(midi);
   /** What was played instead, to see it at a glance. */
   const instead = () => {
     const wrong = mistake();
     if (state() !== "wrong" || !wrong || wrong.answer !== "wrong_note") return null;
     const isTold = question().prompt === "note" || shown();
-    return { played: noteName(wrong.midi), asked: isTold ? noteName(question().pitchClass) : null };
+    const { shape } = question();
+    if (shape) return { played: playedName(wrong), asked: chordTitle(shape.root, shape.chord) };
+    return { played: playedName(wrong), asked: isTold ? noteName(question().pitchClass) : null };
   };
   const quiet = () => {
     const wrong = mistake();
@@ -554,7 +698,7 @@ export function Practice(props: {
     if (phase() === "paused" || phase() === "missed" || phase() === "revealed") return undefined;
     if (wrong) {
       return wrong.answer === "wrong_note"
-        ? `${t().answers.wrong_note}. ${t().played(noteName(wrong.midi))}.`
+        ? `${t().answers.wrong_note}. ${t().played(playedName(wrong))}.`
         : undefined;
     }
     return question().guided ? t().guided : undefined;
@@ -644,7 +788,8 @@ export function Practice(props: {
                 string={
                   phase() === "paused"
                     ? null
-                    : (asked.string ?? (shown() || solved() ? asked.at[0]?.string : null))
+                    : (asked.string ??
+                      (!asked.shape && (shown() || solved()) ? asked.at[0]?.string : null))
                 }
                 hands={hands()}
               />
@@ -656,6 +801,7 @@ export function Practice(props: {
             at={places()}
             string={phase() === "paused" ? null : question().string}
             around={question().guided && phase() !== "paused" ? question().around : []}
+            isChord={question().shape !== null}
             played={playedAt()}
             state={phase() === "right" ? "right" : undefined}
           />

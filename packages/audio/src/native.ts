@@ -1,5 +1,6 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { AudioInput, HeardNote, InputOptions, Reading } from "./input.ts";
+import { untilArrives } from "./input.ts";
 import { listeners } from "./listeners.ts";
 
 /** Inside the desktop app, which reads the device without the browser. */
@@ -14,6 +15,7 @@ interface Info {
 
 type Event =
   | ({ type: "note" } & HeardNote)
+  | { type: "attack"; attack: number }
   | ({ type: "level"; time: number; gaps: number; latencyMs: number } & Reading)
   | { type: "lost" };
 
@@ -24,6 +26,7 @@ const DRIFT = 0.0005;
 
 export async function openNativeInput(options: InputOptions): Promise<AudioInput> {
   const notes = listeners<HeardNote>();
+  const attacks = listeners<number>();
   const levels = listeners<number>();
   const readings = listeners<Reading>();
   const lost = listeners<void>();
@@ -33,6 +36,7 @@ export async function openNativeInput(options: InputOptions): Promise<AudioInput
   let ahead = Number.POSITIVE_INFINITY;
   const events = new Channel<Event>((event) => {
     if (event.type === "note") notes.send(event);
+    else if (event.type === "attack") attacks.send(event.attack);
     else if (event.type === "lost") lost.send();
     else {
       latest = event;
@@ -41,11 +45,11 @@ export async function openNativeInput(options: InputOptions): Promise<AudioInput
       readings.send(event);
     }
   });
-  const { minHz, maxHz, deviceId, recordSeconds } = options;
+  const { minHz, maxHz, deviceId, recordSeconds, loops = false } = options;
   let info: Info;
   try {
     info = await invoke<Info>("audio_open", {
-      options: { minHz, maxHz, deviceId, recordSeconds },
+      options: { minHz, maxHz, deviceId, recordSeconds, loops },
       events,
     });
   } catch (name) {
@@ -58,6 +62,7 @@ export async function openNativeInput(options: InputOptions): Promise<AudioInput
     setGate: (gate) => void invoke("audio_gate", { gate }),
     record: (on) => void invoke("audio_record", { on }),
     onNote: notes.add,
+    onAttack: attacks.add,
     onLevel: levels.add,
     onReading: readings.add,
     onLost: lost.add,
@@ -72,9 +77,16 @@ export async function openNativeInput(options: InputOptions): Promise<AudioInput
       lostMs: null,
     }),
     async recording() {
-      if (recordSeconds === 0) return null;
+      if (recordSeconds === 0 || loops) return null;
       const samples = new Float32Array(await invoke<ArrayBuffer>("audio_recording"));
       return { samples, sampleRate: info.sampleRate };
+    },
+    async sound(from, to) {
+      if (!loops) return null;
+      return untilArrives(async () => {
+        const samples = new Float32Array(await invoke<ArrayBuffer>("audio_sound", { from, to }));
+        return samples.length > 0 ? { samples, sampleRate: info.sampleRate } : null;
+      });
     },
     close: () => invoke("audio_close"),
   };

@@ -42,6 +42,7 @@ export async function openWith(
   baseURL: string | undefined,
   run: (page: Page) => Promise<void>,
   camera = false,
+  instrument: "bass" | "guitar" = "bass",
 ) {
   let browser: Browser | undefined;
   try {
@@ -55,7 +56,7 @@ export async function openWith(
     });
     const page = await browser.newPage({
       locale: "es-AR",
-      storageState: returning(baseURL, camera),
+      storageState: returning(baseURL, camera, instrument),
       ...(baseURL && { baseURL }),
     });
     // Always asks the first questions, C and D on the E string: both are played.

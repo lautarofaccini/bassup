@@ -21,6 +21,9 @@ pub struct Options {
     pub device_id: String,
     /// Keeps up to this many seconds of sound in memory. 0 records nothing.
     pub record_seconds: u32,
+    /// Keeps the latest sound instead of the first.
+    #[serde(default)]
+    pub loops: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]

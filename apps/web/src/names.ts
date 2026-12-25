@@ -1,5 +1,6 @@
-import { patternName, tuningLibrary } from "@bassup/content";
+import { type Module, patternName, tuningsFor } from "@bassup/content";
 import {
+  type ChordKind,
   degreeName,
   type Note,
   pitchClassName,
@@ -10,6 +11,9 @@ import {
   writeName,
 } from "@bassup/core";
 import { settings, t, tuning } from "./settings.ts";
+
+export const moduleName = (id: Module): string =>
+  (settings.instrument === "guitar" ? t().guitarModules[id] : undefined) ?? t().modules[id];
 
 type Letter = Pick<Note, "letter" | "accidental">;
 
@@ -32,7 +36,7 @@ export const shortName = ({ letter, accidental }: Letter) =>
 
 /** The known tunings with their notes, all or those of a number of strings. */
 export const tuningOptions = (count?: number) =>
-  tuningLibrary
+  tuningsFor(settings.instrument)
     .filter(({ strings }) => count === undefined || strings.length === count)
     .map(
       ({ id, name, strings }) =>
@@ -42,15 +46,17 @@ export const tuningOptions = (count?: number) =>
 export const noteName = (midi: number) =>
   pitchClassName(pitchClassOf(midi), settings.notation, settings.spelling);
 
+/** "Am7", or "A#7/Bb7 (La#7/Sib7)" */
+export const chordTitle = (root: number, chord: string) =>
+  noteName(root).replace(/[A-Z][a-z]*#?/g, `$&${chord}`);
+
 /** "Major scale from G", or the string to play on. */
 export function stepTitle(
   { string, pattern, root, prompt, chord, slot }: Step,
   solved = false,
 ): string {
-  if (chord !== null && root !== null) {
-    // "A#7/Bb7 (La#7/Sib7)"
-    return noteName(root).replace(/[A-Z][a-z]*#?/g, `$&${chord}`);
-  }
+  if (prompt === "strum") return t().strumIt;
+  if (chord !== null && root !== null) return chordTitle(root, chord);
   if (slot !== null && root !== null) return t().inKey(noteName(root));
   if (prompt === "ear" && !solved && root !== null) {
     return t().fromRoot(noteName(root));
@@ -64,10 +70,11 @@ export function stepTitle(
 
 /** The big text of a question. `solved` when the answer can be seen. */
 export function headingOf(
-  { prompt, pitchClass, semitones }: Step,
+  { prompt, pitchClass, semitones, shape }: Step,
   solved: boolean,
   sounding: boolean,
 ): string {
+  if (shape) return chordTitle(shape.root, shape.chord);
   if (solved || prompt === "note") return noteName(pitchClass);
   if (prompt === "theory") return t().whichNote;
   if (prompt === "ear") return sounding ? t().listen : t().repeatIt;
@@ -85,7 +92,10 @@ function spokenNote(pitchClass: number): string {
 }
 
 /** What the voice says when a series starts. */
-export function spokenStep({ string, pitchClass, pattern, root }: Step): string {
+export function spokenStep({ string, pitchClass, pattern, root, chord }: Step): string {
+  if (chord !== null && root !== null) {
+    return `${spokenNote(root)} ${t().chordKinds[chord as ChordKind] ?? ""}`;
+  }
   if (pattern !== null && root !== null) {
     return t().from(patternName(pattern)?.[settings.language] ?? "", spokenNote(root));
   }
@@ -94,7 +104,8 @@ export function spokenStep({ string, pitchClass, pattern, root }: Step): string 
 }
 
 /** Groups the answers in the summary. */
-export function stepName({ string, pitchClass, pattern, semitones }: Step): string {
+export function stepName({ string, pitchClass, pattern, semitones, shape }: Step): string {
+  if (shape) return chordTitle(shape.root, shape.chord);
   if (pattern !== null) {
     return `${patternName(pattern)?.[settings.language]}: ${degreeName(semitones ?? 0)}`;
   }

@@ -17,7 +17,20 @@ interface Pluck {
   length?: number;
   /** Another note in the middle, without a new pluck. */
   hammer?: number;
+  /** A strum has many at once. */
+  volume?: number;
 }
+
+/** The strings of a chord, one after the other or almost at once, until they are muted. */
+export const chord = (at: number, midis: readonly number[], apart: number, length: number) =>
+  midis.map(
+    (midi, i): Pluck => ({
+      at: at + i * apart,
+      midi,
+      length: length - i * apart,
+      volume: 0.12,
+    }),
+  );
 
 /** What the app needs to hear before it starts asking. */
 export const CALIBRATION: Pluck[] = [3, 4.2, 5.4].map((at) => ({ at, midi: 33 }));
@@ -26,7 +39,7 @@ export const CALIBRATION: Pluck[] = [3, 4.2, 5.4].map((at) => ({ at, midi: 33 })
 export function writeBass(path: string, notes: Pluck[], seconds: number) {
   const samples = new Float32Array(seconds * RATE);
   let noise = 1;
-  for (const { at, midi, length = 0.9, hammer = midi ?? 0 } of notes) {
+  for (const { at, midi, length = 0.9, hammer = midi ?? 0, volume = 0.2 } of notes) {
     const start = Math.round(at * RATE);
     if (midi === null) {
       for (let i = 0; i < 0.06 * RATE; i++) {
@@ -44,7 +57,7 @@ export function writeBass(path: string, notes: Pluck[], seconds: number) {
       for (let k = 1; k <= 8; k++) {
         x += (Math.sin(2 * Math.PI * k * turns) * Math.exp((-(1 + k) * t * 0.9) / length)) / k;
       }
-      samples[start + i] = 0.2 * fade * x;
+      samples[start + i] = (samples[start + i] ?? 0) + volume * fade * x;
     }
   }
   writeFileSync(path, Buffer.from(encodeWav(samples, RATE)));

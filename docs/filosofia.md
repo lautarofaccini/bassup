@@ -4,9 +4,9 @@ Lo que decidió el dueño del producto. Toda función nueva se mide contra esta 
 
 ## Para qué existe
 
-Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustrar a quien lo tiene en la mano.
+Aprender de verdad a tocar el bajo o la guitarra, de forma interactiva y dinámica, sin frustrar a quien está tocando.
 
-Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recién empieza y quien ya es experto. La configuración del dueño es el caso piloto. Por ahora, solo bajo, y sin venderlo.
+Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recién empieza y quien ya es experto. La configuración del dueño es el caso piloto. Por ahora, sin venderlo.
 
 ## Principios
 
@@ -23,6 +23,13 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 11. **De menos a más.** Quien nunca tocó empieza con muy poco. Primero se muestra y después se pide de memoria. Lo que ya se sabe no se repite como un trámite.
 12. **Predecible.** Responde al tacto, avisa antes de salir de algo y pregunta dónde guardar.
 13. **Para todos.** Se usa con cualquier tamaño de pantalla, con teclado y con lector de pantalla.
+
+## Los instrumentos
+
+- El instrumento se elige como un idioma en Duolingo. Cada uno tiene su camino, sus ejercicios y su progreso.
+- El bajo es el principal. La guitarra está en beta, con menos detalle.
+- **Un instrumento no es un botón.** Cambia todo lo que lo nombra, lo dibuja o lo supone: textos, dibujos, afinaciones, dedos o púa, tablaturas, acompañamiento y lo que la app escucha.
+- Lo que se decide para uno se piensa también para el otro.
 
 ## La interfaz
 
@@ -59,7 +66,7 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - La app tiene que entender cómo se toca, no solo qué nota: hammer-on, pull-off, bends, tapping, acordes, cuerdas que quedan sonando o se apagan, y cuánto dura cada nota. Puede ser al terminar, no en tiempo real.
 - El golpe muteado, sin nota, también es tocar. El slap queda para más adelante.
 - **Tablaturas:** se tiene que poder cargar una, practicarla entera o por secciones, y saber si se tocó bien.
-- **Improvisar:** tempo configurable, metrónomo, acompañamiento de acordes de guitarra opcional, al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir. Se elige qué parte guardar, y lo demás no ocupa lugar.
+- **Improvisar:** tempo configurable, metrónomo, acompañamiento opcional (acordes de guitarra, y un bajo cuando se toca la guitarra), al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir. Se elige qué parte guardar, y lo demás no ocupa lugar.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
 
 ## Los dedos
@@ -68,6 +75,7 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - La mano derecha también se enseña: dedos 1 y 2, índice y mayor, rasguido y lo que siga.
 - La digitación de la mano derecha se decide mirando toda la secuencia, no con una regla por nota. Una negra entre corcheas o un ligado corto no cambian el dedo, para no perder el orden. Bajar de cuerda con el mismo dedo es cómodo, pero también lo da vuelta. El mismo pasaje no se toca siempre igual, y depende de cada uno: la app aprende de lo que se corrige.
 - En las tablaturas se deduce y se puede corregir. En los ejercicios generales tiene que estar bien, porque enseña. En las notas al azar no hace falta.
+- En la guitarra, la mano derecha usa púa, hacia abajo o hacia arriba. También se puede elegir tocar con los dedos.
 - Lo que dice el dueño sobre cómo se toca es un punto de partida. Hay que pensar los demás escenarios, no aplicarlo al pie de la letra.
 
 ## Equipos

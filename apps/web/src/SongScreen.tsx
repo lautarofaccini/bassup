@@ -11,11 +11,11 @@ import {
 } from "@bassup/core";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { createCues, type Sounding, soundOf } from "./cues.ts";
-import { fingerOptions, songFingers } from "./fingering.ts";
+import { fingerOptions, pluckSign, songFingers, usesPick } from "./fingering.ts";
 import { Icon, Segments } from "./icons.tsx";
 import { Inner } from "./Shell.tsx";
 import { SongTab } from "./SongTab.tsx";
-import { instrument, setSettings, t, tuning } from "./settings.ts";
+import { instrument, setSettings, settings, t, tuning } from "./settings.ts";
 import {
   FULL_SPEED,
   type KeptSong,
@@ -29,7 +29,7 @@ const WAIT = 0.15;
 const STEP = 5;
 const LEFT: readonly Finger[] = [1, 2, 3, 4];
 const RIGHT: readonly PluckFinger[] = [1, 2];
-const numbered = <T extends number>(finger: T) => [finger, String(finger)] as const;
+const numbered = (finger: Finger) => [finger, String(finger)] as const;
 
 /** Chooses what part of a tablature to practise, and how fast. */
 export function SongScreen(props: {
@@ -66,7 +66,7 @@ export function SongScreen(props: {
   function correct(note: PlacedNote, fingers: ChosenFingers) {
     const { here = "", alike = "" } = keys.get(note) ?? {};
     const { right } = fingers;
-    if (right && right !== own(note)?.right) {
+    if (settings.instrument === "bass" && right && right !== own(note)?.right) {
       const kept = new Map(
         fitted.notes.flatMap((each) => {
           const chosen = own(each);
@@ -217,13 +217,18 @@ export function SongScreen(props: {
               options={[[null, t().autoFinger] as const, ...LEFT.map(numbered)]}
               onChange={(left) => correct(note, { ...own(note), left: left ?? undefined })}
             />
-            <Segments
-              label={t().rightHand}
-              shown
-              value={own(note)?.right ?? null}
-              options={[[null, t().autoFinger] as const, ...RIGHT.map(numbered)]}
-              onChange={(right) => correct(note, { ...own(note), right: right ?? undefined })}
-            />
+            <Show when={settings.instrument === "bass" || usesPick()}>
+              <Segments
+                label={t().rightHand}
+                shown
+                value={own(note)?.right ?? null}
+                options={[
+                  [null, t().autoFinger] as const,
+                  ...RIGHT.map((each) => [each, pluckSign(each)] as const),
+                ]}
+                onChange={(right) => correct(note, { ...own(note), right: right ?? undefined })}
+              />
+            </Show>
             <Segments
               label={t().whereFinger}
               shown

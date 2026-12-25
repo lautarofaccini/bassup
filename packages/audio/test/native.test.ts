@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { isDesktop, openNativeInput } from "../src/index.ts";
+import { isDesktop, openNativeInput, readLoop } from "../src/index.ts";
 
 type Send = (event: object) => void;
 
@@ -21,6 +21,7 @@ beforeEach(() => {
       calls.push([command, args]);
       if (fail) throw fail;
       if (command === "audio_recording") return new Float32Array([0.5, -0.5]).buffer;
+      if (command === "audio_sound") return new Float32Array([0.25]).buffer;
       if (command !== "audio_open") return null;
       let index = 0;
       send = (message) => callbacks[args.events?.id ?? -1]?.({ index: index++, message });
@@ -79,6 +80,28 @@ test("delivers notes and levels, and keeps the time of the input", async () => {
     "audio_record",
     "audio_close",
   ]);
+});
+
+test("the latest sound is asked by its time", async () => {
+  const input = await openNativeInput({ ...OPTIONS, recordSeconds: 10, loops: true });
+  const attacks = vi.fn();
+  input.onAttack(attacks);
+  send({ type: "attack", attack: 1.5 });
+  expect(attacks).toHaveBeenCalledWith(1.5);
+  expect(await input.sound(1, 2)).toEqual({
+    samples: new Float32Array([0.25]),
+    sampleRate: 48_000,
+  });
+  expect(calls.at(-1)).toEqual(["audio_sound", { from: 1, to: 2 }]);
+  expect(await input.recording()).toBeNull();
+});
+
+test("a loop keeps only the latest sound", () => {
+  // Sample 300 is at place 44.
+  const loop = Float32Array.from({ length: 256 }, (_, i) => (i < 128 ? 256 + i : i));
+  expect(readLoop(loop, 384, 257, 260)).toEqual(new Float32Array([257, 258, 259]));
+  expect(readLoop(loop, 384, 200, 260)).toBeNull();
+  expect(readLoop(loop, 384, 380, 385)).toBeNull();
 });
 
 test("a lost device and a failed opening are told apart", async () => {

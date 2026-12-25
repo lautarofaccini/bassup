@@ -1,6 +1,6 @@
 # Bassup
 
-Práctica de bajo eléctrico manos libres: escucha lo que tocás, lo verifica y avanza sola. En desarrollo.
+Práctica de bajo, y de guitarra en beta, con las manos libres: escucha lo que tocás, lo verifica y avanza sola. En desarrollo.
 
 ## Requisitos
 

@@ -24,6 +24,7 @@ import {
   backupSchema,
   checkPayload,
   createEvent,
+  FIRST_INSTRUMENT,
   type NewEvent,
   newId,
   type Payload,
@@ -50,6 +51,7 @@ interface Tables {
   sessions: {
     id: string;
     profile_id: string;
+    instrument: string;
     exercise_id: string;
     started_at: number;
     ended_at: number | null;
@@ -57,6 +59,7 @@ interface Tables {
   attempts: {
     event_id: string;
     profile_id: string;
+    instrument: string;
     session_id: string | null;
     exercise_id: string;
     item_key: string;
@@ -68,17 +71,25 @@ interface Tables {
   runs: {
     event_id: string;
     profile_id: string;
+    instrument: string;
     exercise_id: string;
     bpm: number;
     clean: number;
     occurred_at: number;
   };
-  skills: { profile_id: string; item_key: string; box: number; due_at: number };
-  passed: { profile_id: string; exercise_id: string; passed_at: number };
-  assessed: { profile_id: string; discipline: string; assessed_at: number };
+  skills: {
+    profile_id: string;
+    instrument: string;
+    item_key: string;
+    box: number;
+    due_at: number;
+  };
+  passed: { profile_id: string; instrument: string; exercise_id: string; passed_at: number };
+  assessed: { profile_id: string; instrument: string; discipline: string; assessed_at: number };
   followed: {
     event_id: string;
     profile_id: string;
+    instrument: string;
     exercise_id: string;
     questions: number;
     ms: number;
@@ -88,7 +99,7 @@ interface Tables {
 }
 
 /** Raise it when the derived tables are filled in another way. */
-const PROJECTION = "5";
+const PROJECTION = "6";
 const DERIVED = [
   "aliases",
   "profiles",
@@ -153,7 +164,7 @@ export interface Journey {
   readonly assessed: readonly string[];
   /** Answers of each exercise since the given moment, heard or not. */
   readonly practised: readonly { readonly exerciseId: string; readonly answers: number }[];
-  /** Local days with any practice, counted from 1970, latest first. */
+  /** Local days with any practice, of any instrument, counted from 1970, latest first. */
   readonly days: readonly number[];
 }
 
@@ -203,10 +214,27 @@ export function openStore(db: Database) {
     return [main, ...others.map((other) => other.id)];
   }
 
+  /** Everything that is known of a person with an instrument. */
+  function owned(profileId: string, instrument: string) {
+    return { profile_id: canonical(profileId), instrument };
+  }
+
+  /** What an event was played with: it says it, or its session does. */
+  function instrumentOf({ type, sessionId, payload }: NewEvent): string {
+    if (type === "session.started") return payload.instrument.kind;
+    if (type === "level.assessed" || type === "practice.followed") {
+      return payload.instrument ?? FIRST_INSTRUMENT;
+    }
+    if (!sessionId) return FIRST_INSTRUMENT;
+    const session = query.selectFrom("sessions").select("instrument").where("id", "=", sessionId);
+    return run(session)[0]?.instrument ?? FIRST_INSTRUMENT;
+  }
+
   /** Updates the derived tables with one event. */
   function project(event: NewEvent) {
     const { id, sessionId, occurredAt } = event;
     const profileId = canonical(event.profileId);
+    const owner = owned(profileId, instrumentOf(event));
     const day = Math.floor((occurredAt + event.tzOffsetMin * 60_000) / DAY);
     switch (event.type) {
       case "profile.created": {
@@ -239,7 +267,7 @@ export function openStore(db: Database) {
         run(
           query.insertInto("sessions").values({
             id: sessionId ?? id,
-            profile_id: profileId,
+            ...owner,
             exercise_id: event.payload.exerciseId,
             started_at: occurredAt,
             ended_at: null,
@@ -254,7 +282,7 @@ export function openStore(db: Database) {
         run(
           query.insertInto("runs").values({
             event_id: id,
-            profile_id: profileId,
+            ...owner,
             exercise_id: exerciseId,
             bpm,
             clean: clean ? 1 : 0,
@@ -275,9 +303,7 @@ export function openStore(db: Database) {
       case "level.assessed": {
         const { discipline, passed } = event.payload;
         run(
-          query
-            .replaceInto("assessed")
-            .values({ profile_id: profileId, discipline, assessed_at: occurredAt }),
+          query.replaceInto("assessed").values({ ...owner, discipline, assessed_at: occurredAt }),
         );
         // It was known from before: the goals of today already count on it.
         for (const key of passed) know(key, 0);
@@ -288,7 +314,7 @@ export function openStore(db: Database) {
         run(
           query.insertInto("followed").values({
             event_id: id,
-            profile_id: profileId,
+            ...owner,
             exercise_id: exerciseId,
             questions,
             ms,
@@ -305,20 +331,22 @@ export function openStore(db: Database) {
     }
 
     function know(key: string, at: number) {
-      const values = { profile_id: profileId, exercise_id: key, passed_at: at };
+      const values = { ...owner, exercise_id: key, passed_at: at };
       const isEarlier = sql<number>`min(passed_at, excluded.passed_at)`;
       run(
         query
           .insertInto("passed")
           .values(values)
           .onConflict((conflict) =>
-            conflict.columns(["profile_id", "exercise_id"]).doUpdateSet({ passed_at: isEarlier }),
+            conflict
+              .columns(["profile_id", "instrument", "exercise_id"])
+              .doUpdateSet({ passed_at: isEarlier }),
           ),
       );
     }
 
     function pass(exerciseId: string, tempo: boolean) {
-      const own = { profile_id: profileId, exercise_id: exerciseId };
+      const own = { ...owner, exercise_id: exerciseId };
       const before = query.selectFrom("passed").select("passed_at");
       if (run(before.where(({ and }) => and(own))).length > 0) return;
       const latest = run(
@@ -343,7 +371,7 @@ export function openStore(db: Database) {
       run(
         query.insertInto("attempts").values({
           event_id: id,
-          profile_id: profileId,
+          ...owner,
           session_id: sessionId,
           exercise_id: exerciseId,
           item_key: itemKey,
@@ -357,15 +385,10 @@ export function openStore(db: Database) {
         query
           .selectFrom("skills")
           .select(["box", "due_at as dueAt"])
-          .where("profile_id", "=", profileId)
-          .where("item_key", "=", itemKey),
+          .where(({ and }) => and({ ...owner, item_key: itemKey })),
       );
       const { box, dueAt } = review(before, correct, occurredAt);
-      run(
-        query
-          .replaceInto("skills")
-          .values({ profile_id: profileId, item_key: itemKey, box, due_at: dueAt }),
-      );
+      run(query.replaceInto("skills").values({ ...owner, item_key: itemKey, box, due_at: dueAt }));
     }
   }
 
@@ -529,15 +552,20 @@ export function openStore(db: Database) {
       };
     },
 
-    overview(profileId: string): Overview {
-      const id = canonical(profileId);
+    overview(profileId: string, instrument: string): Overview {
+      const owner = owned(profileId, instrument);
+      const played = {
+        "attempts.profile_id": owner.profile_id,
+        "attempts.instrument": owner.instrument,
+      };
       const items = run(
         query
           .selectFrom("attempts")
           .innerJoin("skills", (join) =>
             join
               .onRef("skills.item_key", "=", "attempts.item_key")
-              .onRef("skills.profile_id", "=", "attempts.profile_id"),
+              .onRef("skills.profile_id", "=", "attempts.profile_id")
+              .onRef("skills.instrument", "=", "attempts.instrument"),
           )
           .select(({ fn }) => [
             "attempts.item_key as itemKey",
@@ -546,7 +574,7 @@ export function openStore(db: Database) {
             fn.countAll<number>().as("asked"),
             fn.sum<number>("correct").as("right"),
           ])
-          .where("attempts.profile_id", "=", id)
+          .where(({ and }) => and(played))
           .groupBy("attempts.item_key"),
       );
       const sessions = query
@@ -559,7 +587,7 @@ export function openStore(db: Database) {
           // Up to the last answer: the app may stay open after practising.
           sql<number>`max(occurred_at) - min(coalesce(started_at, occurred_at))`.as("ms"),
         ])
-        .where("attempts.profile_id", "=", id)
+        .where(({ and }) => and(played))
         .groupBy(["day", "attempts.session_id"])
         .as("sessions");
       const days = run(
@@ -578,7 +606,7 @@ export function openStore(db: Database) {
         query
           .selectFrom("followed")
           .select(({ fn }) => ["day", fn.sum<number>("ms").as("ms")])
-          .where("profile_id", "=", id)
+          .where(({ and }) => and(owner))
           .groupBy("day"),
       );
       const byDay = new Map(days.map((each) => [each.day, each]));
@@ -590,8 +618,12 @@ export function openStore(db: Database) {
     },
 
     /** How the latest attempts of each exercise went, up to a moment. */
-    history(profileId: string, before = Number.MAX_SAFE_INTEGER): ExerciseHistory[] {
-      const id = canonical(profileId);
+    history(
+      profileId: string,
+      instrument: string,
+      before = Number.MAX_SAFE_INTEGER,
+    ): ExerciseHistory[] {
+      const owner = owned(profileId, instrument);
       const latest = query
         .selectFrom("attempts")
         .select(["exercise_id", "correct", "day", "occurred_at"])
@@ -600,7 +632,7 @@ export function openStore(db: Database) {
             "age",
           ),
         )
-        .where("profile_id", "=", id)
+        .where(({ and }) => and(owner))
         .where("occurred_at", "<", before)
         .as("latest");
       const heard = run(
@@ -620,7 +652,7 @@ export function openStore(db: Database) {
         query
           .selectFrom("followed")
           .select(({ fn }) => ["exercise_id as exerciseId", fn.max("occurred_at").as("lastAt")])
-          .where("profile_id", "=", id)
+          .where(({ and }) => and(owner))
           .where("occurred_at", "<", before)
           .groupBy("exercise_id"),
       );
@@ -632,31 +664,31 @@ export function openStore(db: Database) {
       return [...all.values()];
     },
 
-    journey(profileId: string, since: number): Journey {
-      const id = canonical(profileId);
+    journey(profileId: string, instrument: string, since: number): Journey {
+      const owner = owned(profileId, instrument);
       const passed = run(
         query
           .selectFrom("passed")
           .select(["exercise_id as exerciseId", "passed_at as at"])
-          .where("profile_id", "=", id),
+          .where(({ and }) => and(owner)),
       );
       const evaluations = run(
         query
           .selectFrom("assessed")
           .select(["discipline", "assessed_at as at"])
-          .where("profile_id", "=", id),
+          .where(({ and }) => and(owner)),
       );
       const assessed = evaluations.map(({ discipline }) => discipline);
       // Being evaluated is not practising what was asked.
       const from = Math.max(since, ...evaluations.map(({ at }) => at + 1));
       const heard = query
         .selectFrom("attempts")
-        .select(["exercise_id", "day", "occurred_at", sql<number>`1`.as("answers")])
-        .where("profile_id", "=", id);
+        .select(["instrument", "exercise_id", "day", "occurred_at", sql<number>`1`.as("answers")])
+        .where("profile_id", "=", owner.profile_id);
       const followed = query
         .selectFrom("followed")
-        .select(["exercise_id", "day", "occurred_at", "questions as answers"])
-        .where("profile_id", "=", id);
+        .select(["instrument", "exercise_id", "day", "occurred_at", "questions as answers"])
+        .where("profile_id", "=", owner.profile_id);
       const all = heard.unionAll(followed).as("everything");
       const practised = run(
         query
@@ -665,6 +697,7 @@ export function openStore(db: Database) {
             "exercise_id as exerciseId",
             fn.sum<number>("answers").as("answers"),
           ])
+          .where("instrument", "=", instrument)
           .where("occurred_at", ">=", from)
           .groupBy("exercise_id"),
       );
@@ -672,35 +705,39 @@ export function openStore(db: Database) {
       return { passed, assessed, practised, days: days.map(({ day }) => day) };
     },
 
-    skills(profileId: string): Map<string, Skill> {
+    skills(profileId: string, instrument: string): Map<string, Skill> {
       const rows = run(
         query
           .selectFrom("skills")
           .select(["item_key", "box", "due_at as dueAt"])
-          .where("profile_id", "=", canonical(profileId)),
+          .where(({ and }) => and(owned(profileId, instrument))),
       );
       return new Map(rows.map(({ item_key, box, dueAt }) => [item_key, { box, dueAt }]));
     },
 
     /** Latest runs of each exercise with metronome, oldest first. */
-    tempos(profileId: string): { exerciseId: string; bpm: number; clean: boolean }[] {
+    tempos(
+      profileId: string,
+      instrument: string,
+    ): { exerciseId: string; bpm: number; clean: boolean }[] {
       return run(
         query
           .selectFrom("runs")
           .select(["exercise_id as exerciseId", "bpm", "clean"])
-          .where("profile_id", "=", canonical(profileId))
+          .where(({ and }) => and(owned(profileId, instrument)))
           .orderBy("occurred_at"),
       ).map((row) => ({ ...row, clean: row.clean === 1 }));
     },
 
     /** Where the player left an exercise. */
-    lastStep(profileId: string, exerciseId: string): LastStep | null {
+    lastStep(profileId: string, instrument: string, exerciseId: string): LastStep | null {
       const [row] = run(
         query
           .selectFrom("attempts")
           .innerJoin("events", "events.id", "attempts.event_id")
           .select("events.payload")
           .where("attempts.profile_id", "=", canonical(profileId))
+          .where("attempts.instrument", "=", instrument)
           .where("attempts.exercise_id", "=", exerciseId)
           // A series counts as an attempt too, but it has no place in the exercise.
           .where("events.type", "=", "attempt.recorded")

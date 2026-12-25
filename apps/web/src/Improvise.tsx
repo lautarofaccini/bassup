@@ -47,12 +47,12 @@ export function ImproviseCard(props: { onStart: () => void }) {
         </select>
       </label>
       <label>
-        {t().guitar}
+        {t().backing[settings.instrument]}
         <select
           value={jam().backing}
           onChange={(event) => setSettings("jam", "backing", event.currentTarget.value)}
         >
-          <option value="none">{t().noGuitar}</option>
+          <option value="none">{t().noBacking}</option>
           <option value={RANDOM}>{t().surpriseMe}</option>
           <For each={progressionLibrary}>
             {(each) => <option value={each.id}>{name(each)}</option>}

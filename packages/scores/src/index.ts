@@ -1,10 +1,18 @@
-import { parseTabText, playOrder, type Song, type SongNote, type TabTechnique } from "@bassup/core";
+import {
+  type InstrumentKind,
+  parseTabText,
+  playOrder,
+  type Song,
+  type SongNote,
+  type TabTechnique,
+} from "@bassup/core";
 import { importer, type model, Settings } from "@coderline/alphatab/core";
 
 /** An instrument of a file. */
 export interface Part {
   readonly name: string;
-  readonly isBass: boolean;
+  /** Null for what is neither of them, like a piano. */
+  readonly instrument: InstrumentKind | null;
   readonly song: Song;
 }
 
@@ -15,17 +23,33 @@ export interface ReadScore {
 
 const TICKS = 960;
 const BPM = 120;
-const FIRST_BASS = 32;
-const LAST_BASS = 39;
+/** General MIDI programs, the first and the last one. */
+const PROGRAMS = { guitar: [24, 31], bass: [32, 39] } as const;
 /** A bass has nothing over this open string. */
 const HIGHEST_OPEN = 50;
 
-/** Guitar Pro, MusicXML or plain text. Null when there is nothing to play in it. */
-export function readScore(bytes: Uint8Array, fileName: string): ReadScore | null {
+function instrumentOf(program: number, strings: readonly number[]): InstrumentKind | null {
+  const isOf = (kind: InstrumentKind) =>
+    program >= PROGRAMS[kind][0] && program <= PROGRAMS[kind][1];
+  if (isOf("bass")) return "bass";
+  if (strings.length > 0) return Math.max(...strings) <= HIGHEST_OPEN ? "bass" : "guitar";
+  return isOf("guitar") ? "guitar" : null;
+}
+
+/**
+ * Guitar Pro, MusicXML or plain text, which may not say for what instrument it is.
+ * Null when there is nothing to play in it.
+ */
+export function readScore(
+  bytes: Uint8Array,
+  fileName: string,
+  player: InstrumentKind = "bass",
+): ReadScore | null {
   const name = fileName.replace(/\.[^.]*$/, "");
   if (!isScore(bytes)) {
-    const song = parseTabText(decode(bytes), name);
-    return song && { title: name, parts: [{ name, isBass: true, song }] };
+    const song = parseTabText(decode(bytes), name, player);
+    const instrument = song && instrumentOf(0, song.strings);
+    return song && { title: name, parts: [{ name, instrument, song }] };
   }
   const score = importer.ScoreLoader.loadScoreFromBytes(bytes, new Settings());
   const title = [score.artist, score.title].filter(Boolean).join(" – ") || name;
@@ -34,11 +58,8 @@ export function readScore(bytes: Uint8Array, fileName: string): ReadScore | null
     if (!staff || staff.isPercussion || track.isPercussion) return [];
     const song = songOf(title, score.masterBars, staff);
     if (song.notes.length === 0) return [];
-    const { program } = track.playbackInfo;
-    const isBass =
-      (program >= FIRST_BASS && program <= LAST_BASS) ||
-      (song.strings.length > 0 && Math.max(...song.strings) <= HIGHEST_OPEN);
-    return [{ name: track.name.trim() || `${track.index + 1}`, isBass, song }];
+    const instrument = instrumentOf(track.playbackInfo.program, song.strings);
+    return [{ name: track.name.trim() || `${track.index + 1}`, instrument, song }];
   });
   return parts.length > 0 ? { title, parts } : null;
 }

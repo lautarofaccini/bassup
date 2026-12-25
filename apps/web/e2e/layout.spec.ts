@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { go, withoutMicrophone } from "./app.ts";
+import { returning } from "./returning.ts";
 
 test.use({ locale: "es-AR" });
 
@@ -26,7 +27,20 @@ const measure = (page: Page) =>
     };
   });
 
-test("every exercise fits in the screen, without scrolling", async ({ page }) => {
+for (const [instrument, count] of [
+  ["bass", 10],
+  ["guitar", 11],
+] as const) {
+  test.describe(instrument, () => {
+    test.use({
+      storageState: ({ baseURL }, use) => use(returning(baseURL, false, instrument)),
+    });
+    test("every exercise fits in the screen, without scrolling", ({ page }) =>
+      visitAll(page, count));
+  });
+}
+
+async function visitAll(page: Page, disciplinesOf: number) {
   test.setTimeout(120_000);
   await page.goto("/");
   await withoutMicrophone(page);
@@ -42,8 +56,8 @@ test("every exercise fits in the screen, without scrolling", async ({ page }) =>
     const count = await steps.count();
     for (let step = 0; step < count; step++) await visit(page, step);
   }
-  expect(names).toHaveLength(10);
-});
+  expect(names).toHaveLength(disciplinesOf);
+}
 
 /** Opens a step of the discipline that is open, and measures it in every screen. */
 async function visit(page: Page, step: number) {

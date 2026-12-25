@@ -1,8 +1,10 @@
-import { type DisciplineInfo, disciplineLibrary, type Exercise } from "@bassup/content";
+import type { DisciplineInfo, Exercise } from "@bassup/content";
 import { createSignal, For, Show } from "solid-js";
 import { HelpButton } from "./Help.tsx";
 import { Icon, IconButton } from "./icons.tsx";
+import { moduleName } from "./names.ts";
 import {
+  disciplines,
   exerciseOf,
   isPlayable,
   passedIds,
@@ -29,7 +31,7 @@ const known = (discipline: DisciplineInfo) =>
 export function LevelBar(props: { discipline: DisciplineInfo }) {
   return (
     <div class="level-bar">
-      <h2>{t().modules[props.discipline.id]}</h2>
+      <h2>{moduleName(props.discipline.id)}</h2>
       <Track discipline={props.discipline} />
     </div>
   );
@@ -54,13 +56,12 @@ export function Path(
     onKnown: () => void;
   },
 ) {
-  const [open, setOpen] = createSignal(chosen.discipline);
-  const [picked, setPicked] = createSignal<number | null>(chosen.step);
-  const choose = (discipline: string, step: number | null) => {
-    chosen = { discipline, step };
-    setOpen(discipline);
-    setPicked(step);
+  const open = () => {
+    const found = disciplines().find(({ id }) => id === chosen().discipline);
+    return (found ?? disciplines()[0])?.id;
   };
+  const picked = () => (open() === chosen().discipline ? chosen().step : null);
+  const choose = (discipline: string, step: number | null) => setChosen({ discipline, step });
   const isAssessed = ({ id }: DisciplineInfo) => training().journey.assessed.includes(id);
   const opened = (discipline: DisciplineInfo) => {
     const states = () => levels().statesOf(discipline);
@@ -68,11 +69,11 @@ export function Path(
     const step = () => discipline.steps[at()];
     const exercise = () => exerciseOf(step()?.exercise ?? "");
     const assessName = () =>
-      `${isAssessed(discipline) ? t().assessAgain : t().assessOne}: ${t().modules[discipline.id]}`;
+      `${isAssessed(discipline) ? t().assessAgain : t().assessOne}: ${moduleName(discipline.id)}`;
     return (
       <section class="opened">
         <div class="row">
-          <h2>{t().modules[discipline.id]}</h2>
+          <h2>{moduleName(discipline.id)}</h2>
           <Show when={levels().probesOf(discipline).length > 0}>
             <IconButton
               icon="target"
@@ -125,7 +126,12 @@ export function Path(
     );
   };
   return (
-    <PlaceScreen at="path" onGo={props.onGo} onTune={props.onTune}>
+    <PlaceScreen
+      at="path"
+      onGo={props.onGo}
+      onTune={props.onTune}
+      onInstrument={props.onInstrument}
+    >
       <Show when={pendingDisciplines(training()).length > 0}>
         <button
           type="button"
@@ -138,7 +144,7 @@ export function Path(
         </button>
       </Show>
       <ul class="disciplines">
-        <For each={disciplineLibrary}>
+        <For each={disciplines()}>
           {(discipline, i) => (
             <li>
               <Show
@@ -147,10 +153,10 @@ export function Path(
                   <button
                     type="button"
                     class="closed"
-                    aria-label={`${t().modules[discipline.id]}: ${known(discipline)}`}
+                    aria-label={`${moduleName(discipline.id)}: ${known(discipline)}`}
                     onClick={() => choose(discipline.id, null)}
                   >
-                    {t().modules[discipline.id]}
+                    {moduleName(discipline.id)}
                     <Track discipline={discipline} thick={3 + i() * 0.5} />
                   </button>
                 }
@@ -170,7 +176,7 @@ export function Path(
 }
 
 /** After an exercise it comes back to where it was. */
-let chosen: { discipline: string; step: number | null } = {
-  discipline: disciplineLibrary[0]?.id ?? "",
+const [chosen, setChosen] = createSignal<{ discipline: string; step: number | null }>({
+  discipline: "",
   step: null,
-};
+});

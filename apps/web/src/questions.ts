@@ -27,6 +27,8 @@ const RANDOM = {
   around: [],
   slot: null,
   chord: null,
+  shape: null,
+  rings: false,
   finger: null,
   first: true,
   last: true,

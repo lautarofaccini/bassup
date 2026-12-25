@@ -1,4 +1,4 @@
-import type { TabNote, Tuning } from "@bassup/core";
+import type { InstrumentKind, TabNote, Tuning } from "@bassup/core";
 import { createStore } from "./store.ts";
 
 /** A part of an improvisation that the player chose to keep. */
@@ -8,6 +8,8 @@ export interface Clip {
   /** When it was played, in milliseconds. */
   readonly at: number;
   readonly name: string;
+  /** The first ones, all for bass, do not say it. */
+  readonly instrument?: InstrumentKind | undefined;
   readonly bpm: number;
   readonly bars: number;
   readonly notes: readonly TabNote[];

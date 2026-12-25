@@ -12,6 +12,7 @@ class BassupProcessor extends AudioWorkletProcessor {
     this.input = new Float32Array(exports.memory.buffer, exports.bassup_input(this.stream), BLOCK);
     this.recording = recording ? new Float32Array(recording.samples) : null;
     this.recorded = recording ? new Int32Array(recording.length) : null;
+    this.loops = recording?.loops ?? false;
     this.isRecording = true;
     this.at = 0;
     this.blocks = 0;
@@ -33,7 +34,11 @@ class BassupProcessor extends AudioWorkletProcessor {
     this.nextFrame = currentFrame + BLOCK;
     if (input[0]) this.input.set(input[0]);
     else this.input.fill(0);
-    if (this.recording && this.isRecording && this.at + BLOCK <= this.recording.length) {
+    if (this.recording && this.loops) {
+      // Each moment has its place, so sound that was lost does not move the rest.
+      this.recording.set(this.input, currentFrame % this.recording.length);
+      Atomics.store(this.recorded, 0, this.nextFrame);
+    } else if (this.recording && this.isRecording && this.at + BLOCK <= this.recording.length) {
       this.recording.set(this.input, this.at);
       this.at += BLOCK;
       Atomics.store(this.recorded, 0, this.at);
@@ -51,6 +56,10 @@ class BassupProcessor extends AudioWorkletProcessor {
         clarity: this.dsp.bassup_note_clarity(this.stream),
         level: Math.max(this.level, this.previousLevel),
       });
+    }
+    if (found & 8) {
+      const ago = this.blocks * BLOCK - this.dsp.bassup_attack(this.stream);
+      this.port.postMessage({ type: "attack", attack: (this.nextFrame - ago) / sampleRate });
     }
     if (this.blocks % REPORT_BLOCKS === 0) {
       this.port.postMessage({

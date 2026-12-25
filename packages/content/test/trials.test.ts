@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { expect, test } from "vitest";
-import { trialLibrary, trialsSchema } from "../src/index.ts";
+import { trialLibrary, trialsSchema } from "../src/trials.ts";
 
 test("rejects a trial that cannot be measured", () => {
   const works = (...steps: unknown[]) =>

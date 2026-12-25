@@ -1,3 +1,4 @@
+import { type ChordShape, type FittedChord, fitChord } from "./chords.ts";
 import { type Instrument, midiAt, type Position, positionsOf, type Tuning } from "./instrument.ts";
 import { type Answer, fretsFor, judge, type NeckOptions, neckQuestions } from "./neck-map.ts";
 import { FOURTHS, neckRoute } from "./neck-route.ts";
@@ -35,6 +36,14 @@ export type ExerciseSpec =
     }
   /** The four fingers in order, moving the hand along each string. */
   | { readonly kind: "shifts"; readonly frets: readonly number[] }
+  /** Shapes of the hand: string by string to learn them, and then all at once. */
+  | { readonly kind: "chords"; readonly shapes: readonly ChordShape[] }
+  /** From one chord to the next, one for each bar. The figure is like "x-xx-xxx". */
+  | {
+      readonly kind: "changes";
+      readonly progressions: readonly (readonly ChordShape[])[];
+      readonly figure: string;
+    }
   /** The root is named and the rest only heard. */
   | { readonly kind: "ear"; readonly patterns: readonly Pattern[] }
   /** Names a note by its place from another. Any string and octave is right. */
@@ -77,15 +86,19 @@ export interface Step {
   /** The neck is shown while it is asked. */
   readonly guided: boolean;
   /** What is shown from memory: the note, its degree or nothing. */
-  readonly prompt: "note" | "degree" | "next" | "ear" | "theory";
+  readonly prompt: "note" | "degree" | "next" | "ear" | "theory" | "strum";
   /** Where to play it. */
   readonly at: readonly Position[];
-  /** The rest of the shape. */
-  readonly around: readonly Position[];
+  /** The rest of the shape, with its fingers when they are known. */
+  readonly around: readonly (Position & { readonly finger?: number | null })[];
   /** Place in the figure, counting the rests. Null when there are none. */
   readonly slot: number | null;
   /** Chord it belongs to, without its root. */
   readonly chord: string | null;
+  /** All its strings are played at once. */
+  readonly shape: FittedChord | null;
+  /** Whether the other strings of the shape keep ringing. */
+  readonly rings: boolean;
   /** Finger that presses the string: 1 is the index. */
   readonly finger: number | null;
   readonly first: boolean;
@@ -113,6 +126,8 @@ const step = (draft: Draft): Step => ({
   around: [],
   slot: null,
   chord: null,
+  shape: null,
+  rings: false,
   finger: null,
   first: true,
   last: true,
@@ -147,6 +162,11 @@ function scramble(seed: number): number {
   return (x ^ (x >>> 16)) >>> 0;
 }
 
+/** Chords that are learned together. */
+const SHAPES = 3;
+/** Times that each one is asked from memory. */
+const STRUMS = 2;
+
 /** Up and down, without repeating the turn. */
 const roundTrip = <T>(up: readonly T[]): T[] => [...up, ...up.toReversed().slice(1)];
 
@@ -177,6 +197,21 @@ export function exerciseSteps(
       ? []
       : [{ pitchClass: pitchClassOf(midi), string, midi, finger, at: [at] }];
   };
+
+  /** The shapes that this tuning allows. */
+  const fit = (shapes: readonly ChordShape[]) =>
+    shapes.flatMap((shape) => {
+      const fitted = fitChord(instrument, tuning, shape);
+      return fitted?.places.every(({ string }) => strings.includes(string)) ? [fitted] : [];
+    });
+  const strum = (shape: FittedChord): Draft => ({
+    pitchClass: shape.root,
+    root: shape.root,
+    chord: shape.chord,
+    shape,
+    prompt: "strum",
+    at: shape.places,
+  });
 
   const roots = FOURTHS.filter((root) => wanted(root) && (accidentals || isNatural(root)));
 
@@ -299,6 +334,52 @@ export function exerciseSteps(
       return strings.flatMap((string) =>
         run(frets.flatMap((index) => order.flatMap((finger) => press(string, index, finger)))),
       );
+    }
+    case "chords": {
+      const all = fit(spec.shapes);
+      return Array.from({ length: Math.ceil(all.length / SHAPES) }, (_, i) =>
+        all.slice(i * SHAPES, (i + 1) * SHAPES),
+      ).flatMap((group) => [
+        ...group.flatMap((shape) => {
+          const around = shape.places.map((each, i) => ({
+            ...each,
+            finger: shape.fingers[i] ?? null,
+          }));
+          return shape.places.map(({ string, fret }, i) => {
+            const midi = midiAt(instrument, tuning, { string, fret }) ?? 0;
+            return step({
+              pitchClass: pitchClassOf(midi),
+              string,
+              midi,
+              root: shape.root,
+              chord: shape.chord,
+              finger: shape.fingers[i] ?? null,
+              guided: true,
+              at: [{ string, fret }],
+              around,
+              first: i === 0,
+              rings: true,
+              last: i === shape.places.length - 1,
+            });
+          });
+        }),
+        ...Array.from({ length: STRUMS }, () => group).flatMap((lap) =>
+          lap.map((shape) => step(strum(shape))),
+        ),
+      ]);
+    }
+    case "changes": {
+      const { length } = spec.figure;
+      const slots = [...spec.figure].flatMap((mark, slot) => (mark === "x" ? [slot] : []));
+      return spec.progressions.flatMap((progression) => {
+        const shapes = fit(progression);
+        if (shapes.length < progression.length) return [];
+        return run(
+          shapes.flatMap((shape, bar) =>
+            slots.map((slot) => ({ ...strum(shape), slot: bar * length + slot })),
+          ),
+        );
+      });
     }
     case "ear": {
       const order: Pattern[] = [];

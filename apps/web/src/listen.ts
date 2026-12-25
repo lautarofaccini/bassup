@@ -50,6 +50,8 @@ export interface ListeningSteps {
 
 export interface ListeningOptions {
   readonly recordSeconds: number;
+  /** Keeps the latest sound, to look at it while it is played. */
+  readonly loops?: boolean;
   /** Always asks for a few notes, and keeps the result until the end. */
   readonly fixed: boolean;
   /** Asks for a few notes even if it remembers this microphone. */
@@ -58,7 +60,12 @@ export interface ListeningOptions {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function open(minHz: number, maxHz: number, recordSeconds: number): Promise<AudioInput> {
+async function open(
+  minHz: number,
+  maxHz: number,
+  recordSeconds: number,
+  loops = false,
+): Promise<AudioInput> {
   const input = await (isDesktop() ? openNativeInput : openInput)({
     wasmUrl,
     processorUrl,
@@ -66,6 +73,7 @@ async function open(minHz: number, maxHz: number, recordSeconds: number): Promis
     maxHz,
     deviceId: settings.deviceId,
     recordSeconds,
+    loops,
   });
   if (settings.deviceId) setSettings("deviceId", input.deviceId);
   return input;
@@ -77,11 +85,11 @@ export function openTuner(): Promise<AudioInput> {
 }
 
 export async function startListening(
-  { recordSeconds, fixed, again }: ListeningOptions,
+  { recordSeconds, loops, fixed, again }: ListeningOptions,
   steps: ListeningSteps,
 ): Promise<Listening> {
   const range = detectionRange(instrument(), tuning());
-  const input = await open(range.min, range.max, recordSeconds);
+  const input = await open(range.min, range.max, recordSeconds, loops);
   steps.onOpen(input);
   const before = fixed || again ? undefined : recall(input);
   if (!before) steps.onQuiet();

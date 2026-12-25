@@ -25,6 +25,7 @@ export interface Dsp {
   bassup_note_attack(stream: number): number;
   bassup_note_hz(stream: number): number;
   bassup_hit_attack(stream: number): number;
+  bassup_attack(stream: number): number;
 }
 
 /** Follows the pitch of a recording, about 190 times per second. */

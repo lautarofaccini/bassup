@@ -1,9 +1,9 @@
-import type { Finger, PluckFinger } from "@bassup/core";
-import { stringNumber } from "@bassup/core";
+import { DOWN, type PluckFinger, stringNumber } from "@bassup/core";
 import { For, type JSX, Show } from "solid-js";
+import type { HandsNow } from "./fingering.ts";
 import { Heading } from "./Heading.tsx";
 import { Icon, type IconName } from "./icons.tsx";
-import { t, tuning } from "./settings.ts";
+import { settings, t, tuning } from "./settings.ts";
 
 /** Every exercise is played in this screen: what to do, where, and the neck. */
 export function Stage(props: {
@@ -34,18 +34,18 @@ export function Stage(props: {
 
 const HEIGHTS = [52, 62, 56, 40];
 
-/** A hand, as a bar for each finger. The one to use is filled. */
-function Hand(props: { fingers: number; now: number | null; name: string }) {
+/** A hand, as a bar for each finger. Those to use are filled. */
+function Hand(props: { fingers: number; now: readonly number[]; name: string }) {
   return (
     <div
       class="hand"
       role="img"
-      aria-label={props.now ? `${props.name}: ${props.now}` : props.name}
+      aria-label={props.now.length > 0 ? `${props.name}: ${props.now.join(", ")}` : props.name}
     >
       <div class="fingers" aria-hidden="true">
         <For each={HEIGHTS.slice(0, props.fingers)}>
           {(height, i) => (
-            <span classList={{ on: i() + 1 === props.now }} style={{ "--height": height }}>
+            <span classList={{ on: props.now.includes(i() + 1) }} style={{ "--height": height }}>
               {i() + 1}
             </span>
           )}
@@ -56,10 +56,22 @@ function Hand(props: { fingers: number; now: number | null; name: string }) {
   );
 }
 
-/** What each hand does with the note that is on. */
-export interface Hands {
-  readonly left: Finger | 0 | null;
-  readonly right: PluckFinger | null;
+/** The pick, and where it goes. */
+function Pick(props: { now: PluckFinger; name: string }) {
+  return (
+    <div class="hand" role="img" aria-label={`${props.name}: ${t().strokes[props.now]}`}>
+      <svg
+        class="pick"
+        classList={{ up: props.now !== DOWN }}
+        viewBox="0 0 60 64"
+        aria-hidden="true"
+      >
+        <path d="M30 62C20 50 4 30 4 16C4 6 14 3 30 3S56 6 56 16C56 30 40 50 30 62Z" />
+        <path class="way" d="M30 12v26m-10 -9l10 10l10 -10" />
+      </svg>
+      <small aria-hidden="true">{props.name}</small>
+    </div>
+  );
 }
 
 /** The string to play, and the fingers that make it comfortable. */
@@ -68,7 +80,7 @@ export function Where(props: {
   title: string;
   string: number | null | undefined;
   /** Undefined when the exercise is not about the hands. */
-  hands?: Hands | undefined;
+  hands?: HandsNow | undefined;
 }) {
   const number = () =>
     props.string === null || props.string === undefined
@@ -91,8 +103,25 @@ export function Where(props: {
       <Show when={props.hands}>
         {(hands) => (
           <div class="hands">
-            <Hand fingers={4} now={hands().left || null} name={t().leftHand} />
-            <Hand fingers={2} now={hands().right} name={t().rightHand} />
+            <Hand
+              fingers={4}
+              now={hands().chord ?? (hands().left ? [hands().left ?? 0] : [])}
+              name={t().leftHand}
+            />
+            <Show
+              when={settings.instrument === "guitar"}
+              fallback={
+                <Hand
+                  fingers={2}
+                  now={hands().right === null ? [] : [hands().right ?? 0]}
+                  name={t().rightHand}
+                />
+              }
+            >
+              <Show when={hands().right}>
+                {(stroke) => <Pick now={stroke()} name={t().rightHand} />}
+              </Show>
+            </Show>
           </div>
         )}
       </Show>

@@ -49,8 +49,10 @@ export function itemKey(
     pitchClass,
     pattern,
     semitones,
-  }: Pick<Step, "string" | "pitchClass" | "pattern" | "semitones">,
+    shape,
+  }: Pick<Step, "string" | "pitchClass" | "pattern" | "semitones"> & Partial<Pick<Step, "shape">>,
 ): string {
+  if (shape) return `chord:${shape.root}:${shape.chord}`;
   if (spec.kind === "ear") return `ear:${pattern}:${semitones}`;
   if (spec.kind === "theory") return `theory:${pattern}:${semitones}`;
   if (pattern !== null) return `pattern:${pattern}:${semitones}`;

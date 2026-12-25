@@ -62,16 +62,21 @@ fn audio_record(on: bool, input: State<Input>) {
 }
 
 /// Raw 32 bit samples: as JSON it would take seconds.
+fn raw(samples: Option<Vec<f32>>) -> Response {
+    let samples = samples.unwrap_or_default();
+    let bytes = samples.iter().flat_map(|x| x.to_le_bytes());
+    Response::new(bytes.collect::<Vec<u8>>())
+}
+
 #[command(async)]
 fn audio_recording(input: State<Input>) -> Response {
-    let samples = input.with(|input| input.as_ref().map(Capture::recording));
-    let samples = samples.unwrap_or_default();
-    Response::new(
-        samples
-            .iter()
-            .flat_map(|x| x.to_le_bytes())
-            .collect::<Vec<u8>>(),
-    )
+    raw(input.with(|input| input.as_ref().map(Capture::recording)))
+}
+
+/// The latest sound, between two moments.
+#[command(async)]
+fn audio_sound(from: f64, to: f64, input: State<Input>) -> Response {
+    raw(input.with(|input| input.as_ref().map(|input| input.sound(from, to))))
 }
 
 #[command(async)]
@@ -95,6 +100,7 @@ fn main() {
             audio_gate,
             audio_record,
             audio_recording,
+            audio_sound,
             audio_close,
             update::update_check,
             update::update_download,

@@ -1,5 +1,5 @@
 import { type Progression, progressionLibrary, scaleLibrary, scalesFor } from "@bassup/content";
-import { type Chord, chordRoot, voicing } from "@bassup/core";
+import { type Chord, chordRoot, UNDER_GUITAR, voicing } from "@bassup/core";
 import type { Sounding } from "./cues.ts";
 import { noteName } from "./names.ts";
 import { settings } from "./settings.ts";
@@ -66,11 +66,28 @@ const STRUMS = [
 const ACROSS = 0.012;
 const GUITAR = 0.16;
 
-/** A bar of guitar, in seconds from its start. */
-export function guitarBar(tonic: number, chord: Chord, bpm: number): Sounding[] {
+/** The bass under them, when who plays is a guitar: moment and length, in beats. */
+const BASS = [
+  [0, 1.4],
+  [1.5, 0.45],
+  [2, 1.9],
+] as const;
+const BASS_VOLUME = 0.5;
+const OCTAVE = 12;
+
+/** A bar of what goes with the player, in seconds from its start. */
+export function backingBar(tonic: number, chord: Chord, bpm: number): Sounding[] {
   const beat = 60 / bpm;
-  const notes = voicing(tonic, chord);
-  return STRUMS.flatMap(([at, length, force], turn) =>
+  const isGuitar = settings.instrument === "guitar";
+  const notes = voicing(tonic, chord, isGuitar ? UNDER_GUITAR : undefined);
+  const root = (notes[0] ?? 0) - OCTAVE;
+  const bass = BASS.map(([at, length]) => ({
+    at: at * beat,
+    length: length * beat,
+    midi: root,
+    volume: BASS_VOLUME,
+  }));
+  const strums = STRUMS.flatMap(([at, length, force], turn) =>
     (turn % 2 ? notes.toReversed() : notes).map((midi, i) => ({
       at: at * beat + i * ACROSS,
       length: length * beat,
@@ -78,4 +95,5 @@ export function guitarBar(tonic: number, chord: Chord, bpm: number): Sounding[] 
       volume: GUITAR * force,
     })),
   );
+  return isGuitar ? [...bass, ...strums] : strums;
 }

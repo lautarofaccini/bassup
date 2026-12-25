@@ -1,9 +1,11 @@
-import { type Exercise, tuningLibrary, tuningStrings } from "@bassup/content";
+import { type Exercise, tuningLibrary, tuningStrings, tuningsFor } from "@bassup/content";
 import {
   FASTEST_BPM,
   formatNote,
   HABITS,
+  INSTRUMENTS,
   type Instrument,
+  type InstrumentKind,
   type NeckOptions,
   NOTATIONS,
   type Note,
@@ -37,6 +39,11 @@ const schema = v.object({
   profileId: v.fallback(v.string(), ""),
   deviceId: v.fallback(v.string(), ""),
   cameraId: v.fallback(v.string(), ""),
+  instrument: v.fallback(v.picklist(INSTRUMENTS), "bass"),
+  /** Those that were already prepared. */
+  started: v.fallback(v.array(v.picklist(INSTRUMENTS)), []),
+  /** What the other instruments were left with. */
+  kept: v.fallback(v.record(v.picklist(INSTRUMENTS), v.record(v.string(), v.unknown())), {}),
   tuningId: v.fallback(
     v.picklist([...tuningLibrary.map((t) => t.id), CUSTOM]),
     tuningLibrary[0]?.id ?? "",
@@ -63,6 +70,8 @@ const schema = v.object({
   bassControl: v.fallback(v.boolean(), true),
   /** Going down a string, the same finger of the right hand plays again. */
   rakes: v.fallback(v.boolean(), true),
+  /** A guitar is played with a pick, and not with the fingers. */
+  picks: v.fallback(v.boolean(), true),
   /** What the corrections in the tablatures say about how this player plucks. */
   habits: v.fallback(v.record(v.picklist(HABITS), v.number()), {}),
   /** Without it, the app shows and the player follows. */
@@ -92,16 +101,67 @@ const schema = v.object({
   language: v.fallback(v.picklist(languages), defaultLanguage),
 });
 
-function load() {
-  let saved: unknown = {};
+type Settings = v.InferOutput<typeof schema>;
+
+/** Each instrument has its own. The rest belongs to the player. */
+const OWN = [
+  "tuningId",
+  "customTuning",
+  "frets",
+  "zone",
+  "accidentals",
+  "skippedStrings",
+  "skippedNotes",
+  "habits",
+  "jam",
+] as const satisfies readonly (keyof Settings)[];
+
+/** How each instrument starts. */
+const FIRST: Record<InstrumentKind, Partial<Settings>> = {
+  bass: {},
+  guitar: {
+    tuningId: "guitar-6-e",
+    customTuning: ["E2", "A2", "D3", "G3", "B3", "E4"],
+    frets: 22,
+  },
+};
+
+function read(saved: object): Settings {
+  const found = v.parse(schema, saved);
+  const { instrument, tuningId } = found;
+  const isOwn = tuningId === CUSTOM || tuningsFor(instrument).some(({ id }) => id === tuningId);
+  return isOwn ? found : v.parse(schema, { ...saved, ...FIRST[instrument] });
+}
+
+function load(): Settings {
   try {
-    saved = JSON.parse(localStorage.getItem(KEY) ?? '{ "welcomed": false }');
-  } catch {}
-  const result = v.safeParse(schema, saved);
-  return result.success ? result.output : v.parse(schema, {});
+    return read(JSON.parse(localStorage.getItem(KEY) ?? '{ "welcomed": false }'));
+  } catch {
+    return read({});
+  }
 }
 
 export const [settings, setSettings] = createStore(load());
+
+const copy = (): Record<string, unknown> => JSON.parse(JSON.stringify(settings));
+
+/** Changes the instrument. What was chosen for the other one waits for it. */
+export function useInstrument(instrument: InstrumentKind) {
+  if (instrument === settings.instrument) return;
+  const all = copy();
+  const own = Object.fromEntries(OWN.map((key) => [key, all[key]]));
+  for (const key of OWN) delete all[key];
+  const { kept } = settings;
+  setSettings(
+    read({
+      ...all,
+      ...FIRST[instrument],
+      ...kept[instrument],
+      instrument,
+      kept: { ...kept, [settings.instrument]: own },
+    }),
+  );
+}
 
 /** What goes with the profile to other devices. */
 export function profileSettings(): Record<string, unknown> {
@@ -114,15 +174,15 @@ export function profileSettings(): Record<string, unknown> {
     listens: ______,
     camera: _______,
     ...shared
-  } = settings;
-  return JSON.parse(JSON.stringify(shared));
+  } = copy();
+  return shared;
 }
 
 /** Without settings of its own, the profile takes the current ones. */
 export function useProfile(profileId: string, saved: Readonly<Record<string, unknown>> | null) {
   const { welcomed, offersDesktop, deviceId, cameraId, listens, camera } = settings;
   const here = { welcomed, offersDesktop, profileId, deviceId, cameraId, listens, camera };
-  setSettings(saved ? v.parse(schema, { ...saved, ...here }) : { profileId });
+  setSettings(saved ? read({ ...saved, ...here }) : { profileId });
 }
 
 export function saveSettings() {
@@ -140,7 +200,7 @@ export function saveSettings() {
 export const t = () => texts[settings.language];
 
 export const instrument = (): Instrument => ({
-  kind: "bass",
+  kind: settings.instrument,
   frets: settings.frets,
   handedness: settings.leftHanded ? "left" : "right",
 });

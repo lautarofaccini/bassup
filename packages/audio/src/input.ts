@@ -1,3 +1,4 @@
+import { BLOCK } from "./curve.ts";
 import { listeners } from "./listeners.ts";
 
 export interface HeardNote {
@@ -28,6 +29,8 @@ export interface InputOptions {
   readonly deviceId: string;
   /** Keeps up to this many seconds of sound in memory. 0 records nothing. */
   readonly recordSeconds: number;
+  /** Keeps the latest sound instead of the first. `sound` reads it. */
+  readonly loops?: boolean;
 }
 
 export interface InputReport {
@@ -67,6 +70,8 @@ export interface AudioInput {
   /** While it is off, the recording skips the sound. The clock goes on. */
   record(on: boolean): void;
   onNote(listener: (note: HeardNote) => void): () => void;
+  /** Moment of every pluck, also of many strings at once. It is known before the note. */
+  onAttack(listener: (attack: number) => void): () => void;
   onLevel(listener: (level: number) => void): () => void;
   /** As often as the level. */
   onReading(listener: (reading: Reading) => void): () => void;
@@ -74,7 +79,37 @@ export interface AudioInput {
   onLost(listener: () => void): () => void;
   report(): InputReport;
   recording(): Promise<{ samples: Float32Array; sampleRate: number } | null>;
+  /** What sounded between two moments. Null when it is not kept. */
+  sound(from: number, to: number): Promise<{ samples: Float32Array; sampleRate: number } | null>;
   close(): Promise<void>;
+}
+
+/** Between two looks at the sound that has not arrived, in milliseconds. */
+const ARRIVES = 25;
+const LONGEST_WAIT = 1500;
+
+/** On a slow computer the clock runs ahead of the sound: what is missing is on its way. */
+export async function untilArrives<T>(read: () => T | null | Promise<T | null>): Promise<T | null> {
+  for (let waited = 0; ; waited += ARRIVES) {
+    const found = await read();
+    if (found || waited >= LONGEST_WAIT) return found;
+    await new Promise((done) => setTimeout(done, ARRIVES));
+  }
+}
+
+/** Reads from a loop where each sample is at its place since the start. */
+export function readLoop(
+  loop: Float32Array,
+  end: number,
+  from: number,
+  to: number,
+): Float32Array | null {
+  const [first, last] = [Math.round(from), Math.round(to)];
+  if (first < Math.max(0, end - loop.length + BLOCK) || last > end || last <= first) return null;
+  return Float32Array.from(
+    { length: last - first },
+    (_, i) => loop[(first + i) % loop.length] ?? 0,
+  );
 }
 
 // Same as `Settings::default` in crates/dsp, tuned with a real bass (ADR 0009).
@@ -110,9 +145,10 @@ async function connect(
   context: AudioContext,
   stream: MediaStream,
   module: WebAssembly.Module,
-  { minHz, maxHz, recordSeconds }: InputOptions,
+  { minHz, maxHz, recordSeconds, loops = false }: InputOptions,
 ): Promise<AudioInput> {
   const notes = listeners<HeardNote>();
+  const attacks = listeners<number>();
   const levels = listeners<number>();
   const readings = listeners<Reading>();
   const lost = listeners<void>();
@@ -120,8 +156,11 @@ async function connect(
   const recording =
     recordSeconds > 0 && typeof SharedArrayBuffer !== "undefined"
       ? {
-          samples: new SharedArrayBuffer(4 * Math.ceil(recordSeconds * context.sampleRate)),
+          samples: new SharedArrayBuffer(
+            4 * BLOCK * Math.ceil((recordSeconds * context.sampleRate) / BLOCK),
+          ),
           length: new SharedArrayBuffer(4),
+          loops,
         }
       : null;
   const node = new AudioWorkletNode(context, "bassup", {
@@ -132,6 +171,7 @@ async function connect(
   let gaps = 0;
   node.port.onmessage = ({ data }) => {
     if (data.type === "note") notes.send(data);
+    else if (data.type === "attack") attacks.send(data.attack);
     else {
       gaps = data.gaps;
       levels.send(data.level);
@@ -155,6 +195,7 @@ async function connect(
     setGate: (gate) => node.port.postMessage({ gate, minClarity: MIN_CLARITY, stable: STABLE }),
     record: (on) => node.port.postMessage({ record: on }),
     onNote: notes.add,
+    onAttack: attacks.add,
     onLevel: levels.add,
     onReading: readings.add,
     onLost: lost.add,
@@ -175,10 +216,22 @@ async function connect(
       ),
     }),
     async recording() {
-      if (!recording) return null;
+      if (!recording || loops) return null;
       const length = Atomics.load(new Int32Array(recording.length), 0);
       const samples = new Float32Array(recording.samples, 0, length).slice();
       return { samples, sampleRate: context.sampleRate };
+    },
+    async sound(from, to) {
+      if (!recording || !loops) return null;
+      const { sampleRate } = context;
+      const [length, loop] = [
+        new Int32Array(recording.length),
+        new Float32Array(recording.samples),
+      ];
+      const samples = await untilArrives(() =>
+        readLoop(loop, Atomics.load(length, 0), from * sampleRate, to * sampleRate),
+      );
+      return samples && { samples, sampleRate };
     },
     async close() {
       for (const each of stream.getTracks()) each.stop();

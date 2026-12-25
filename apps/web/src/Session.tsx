@@ -1,9 +1,4 @@
-import {
-  type DisciplineInfo,
-  disciplineLibrary,
-  type Exercise,
-  type Lesson,
-} from "@bassup/content";
+import type { DisciplineInfo, Exercise } from "@bassup/content";
 import {
   type Block,
   blockLength,
@@ -18,16 +13,26 @@ import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { speak } from "./cues.ts";
 import { Follow } from "./Follow.tsx";
 import { HandsFree } from "./HandsFree.tsx";
-import { markSeen, newLesson, readingTime } from "./Help.tsx";
+import { type Lesson, markSeen, newLesson, readingTime } from "./Help.tsx";
 import { IconButton } from "./icons.tsx";
 import { type Listening, whenStill } from "./listen.ts";
+import { moduleName } from "./names.ts";
 import { LevelBar } from "./Path.tsx";
 import { Practice } from "./Practice.tsx";
-import { exerciseOf, goalsOf, passedIds, pendingDisciplines, readLevels, week } from "./plan.ts";
+import {
+  disciplines,
+  exerciseOf,
+  goalsOf,
+  passedIds,
+  pendingDisciplines,
+  readLevels,
+  week,
+} from "./plan.ts";
 import { BUILD, platform } from "./platform.ts";
 import { history, loadPast, type Past, refresh, saveLevel, training } from "./progress.ts";
 import type { Limit, Result } from "./questions.ts";
 import { settings, t } from "./settings.ts";
+import { listenPlay } from "./strumming.ts";
 import { Tempo } from "./Tempo.tsx";
 
 /** Time to read what comes next, and to get ready. */
@@ -64,7 +69,7 @@ export interface SessionSummaryData {
 
 const knownSteps = (): Map<string, number> => {
   const { doneOf } = readLevels(passedIds(training()));
-  return new Map(disciplineLibrary.map((each) => [each.id, doneOf(each)]));
+  return new Map(disciplines().map((each) => [each.id, doneOf(each)]));
 };
 
 /** Looks for the level of a discipline, starting near that of the others. */
@@ -73,7 +78,7 @@ function startLadder(discipline: DisciplineInfo) {
   const probes = probesOf(discipline);
   const passed = passedIds(training());
   const unknown = probes.findIndex((step) => !isStepDone(step, passed));
-  const others = disciplineLibrary
+  const others = disciplines()
     .filter(({ id }) => id !== discipline.id && training().journey.assessed.includes(id))
     .map((each) => doneOf(each) / each.steps.length);
   const start =
@@ -233,11 +238,10 @@ export function Session(props: {
       goOn = resolve;
       if (!text || !listening) return;
       // Any note tells that it was read.
-      cancels.push(
-        listening.input.onNote(() => {
-          if (performance.now() - start > INTRO) resolve();
-        }),
-      );
+      const read = () => {
+        if (performance.now() - start > INTRO) resolve();
+      };
+      cancels.push(listening.input.onNote(read), listenPlay(listening.input, read));
     });
     for (const cancel of cancels) cancel();
     setLeft(0);
@@ -270,7 +274,7 @@ export function Session(props: {
       fallback={
         <main class="stage poster">
           <header>
-            <span>{coming() ? t().modules[coming()?.module ?? "fretboard"] : "\u00a0"}</span>
+            <span>{coming() ? moduleName(coming()?.module ?? "fretboard") : "\u00a0"}</span>
             <IconButton icon="close" label={t().stop} onClick={finish} />
           </header>
           <section class="prompt" aria-live="polite">
@@ -300,7 +304,7 @@ export function Session(props: {
     >
       <Match when={playing()} keyed>
         {({ exercise, past, limit, bpm }) => {
-          const title = t().modules[exercise.module];
+          const title = moduleName(exercise.module);
           const onVerdict = (passed: boolean, result: Result) =>
             judge(exercise, bpm, passed, result);
           const isAssessment = plan.kind === "assess";
@@ -354,10 +358,10 @@ export function SessionSummary(props: {
   const levels = () => readLevels(passedIds(training()));
   const raised = () =>
     plan.kind === "daily"
-      ? disciplineLibrary.filter((each) => levels().doneOf(each) > (before.get(each.id) ?? 0))
+      ? disciplines().filter((each) => levels().doneOf(each) > (before.get(each.id) ?? 0))
       : [];
   const found = () =>
-    assessed.flatMap(({ discipline }) => disciplineLibrary.filter(({ id }) => id === discipline));
+    assessed.flatMap(({ discipline }) => disciplines().filter(({ id }) => id === discipline));
   /** To find out where an evaluation went wrong. */
   const report = () =>
     JSON.stringify(
@@ -365,6 +369,7 @@ export function SessionSummary(props: {
         test: "level",
         platform: platform(),
         build: BUILD,
+        instrument: settings.instrument,
         tuning: settings.tuningId,
         minutes: Math.round(ms / 6000) / 10,
         disciplines: assessed,
@@ -384,7 +389,7 @@ export function SessionSummary(props: {
       <For each={raised()}>
         {(each) => (
           <p class="news">
-            {t().levelUp(t().modules[each.id], levels().doneOf(each), each.steps.length)}
+            {t().levelUp(moduleName(each.id), levels().doneOf(each), each.steps.length)}
           </p>
         )}
       </For>
