@@ -10,6 +10,7 @@ import {
   stringNumber,
 } from "@bassup/core";
 import { createResource, createSignal, For, type JSX, Show } from "solid-js";
+import { reconcile } from "solid-js/store";
 import { isCalibrated } from "./calibration.ts";
 import { Check, Choice } from "./fields.tsx";
 import { LANGUAGES, type Language } from "./i18n.ts";
@@ -364,6 +365,11 @@ export function Gear(
             ]}
             onChange={(how) => setSettings("rakes", how === "rake")}
           />
+          <Show when={Object.keys(settings.habits).length > 0}>
+            <button type="button" onClick={() => setSettings("habits", reconcile({}))}>
+              {t().forgetFingers}
+            </button>
+          </Show>
           <Choice
             label={t().a4}
             value={settings.a4Hz}

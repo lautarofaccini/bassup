@@ -11,7 +11,6 @@ import {
   judgeTempo,
   nextTempo,
   pitchClassOf,
-  positionsOf,
   SLOWEST_BPM,
   type Step,
   seriesOf,
@@ -20,7 +19,6 @@ import {
   tempoAfter,
 } from "@bassup/core";
 import { createSignal, onCleanup, Show } from "solid-js";
-import { sight } from "./camera.ts";
 import { createCues } from "./cues.ts";
 import { Instead, Panel, type PanelState, Stage, Steps, Where } from "./Exercise.tsx";
 import { fingersOf } from "./fingering.ts";
@@ -36,6 +34,7 @@ import { listenOrders } from "./orders.ts";
 import { type Past, startSession } from "./progress.ts";
 import { createClock, type Limit, type Result } from "./questions.ts";
 import { Series, seriesHeading, seriesHint } from "./Series.tsx";
+import { FINGER_STAYS, otherFinger, seenAt } from "./seen.ts";
 import { instrument, neckOptions, settings, t, tuning } from "./settings.ts";
 import { TempoChoice } from "./TempoChoice.tsx";
 import { Timeline } from "./Timeline.tsx";
@@ -123,6 +122,8 @@ export function Tempo(props: {
   const [wrong, setWrong] = createSignal<{ played: string; asked: string } | null>(null);
   /** Right notes that the camera saw on another string. */
   const [other, setOther] = createSignal(0);
+  /** Those with a finger that is not the comfortable one. */
+  const [fingers, setFingers] = createSignal(0);
   /** Who never played it sees first how it goes. */
   let isShown = Boolean(props.assess) || past.passed || past.runs.length > 0;
   let played: { attack: number; midi: number }[] = [];
@@ -244,15 +245,19 @@ export function Tempo(props: {
     const finish = () => {
       const run = judgeTempo(asked, played, spacing);
       if (soundWasLost(before, input.report()) && !isEnough(run)) return prepare();
-      const strings = run.notes.map(({ right, lateMs }, i) => {
+      const seen = run.notes.map(({ right, lateMs }, i) => {
         const place = steps[i]?.at[0];
         const midi = steps[i] && pitchOf(steps[i]);
-        if (!right || !place || midi == null) return false;
+        if (!right || !place || midi == null) return null;
         const attack = (asked[i]?.at ?? 0) + run.offset + (lateMs ?? 0) / 1000;
-        const touch = sight()?.touch(attack, positionsOf(instrument(), tuned, midi));
-        return Boolean(touch) && touch?.string !== place.string;
+        const touch = seenAt(attack, midi);
+        if (touch && touch.string !== place.string) return "string";
+        const stays =
+          (asked[i + 1]?.at ?? Number.POSITIVE_INFINITY) - (asked[i]?.at ?? 0) >= FINGER_STAYS;
+        return stays && otherFinger(attack, place, handsOf(steps[i])?.left) ? "finger" : null;
       });
-      setOther(strings.filter(Boolean).length);
+      setOther(seen.filter((each) => each === "string").length);
+      setFingers(seen.filter((each) => each === "finger").length);
       judge(run, bpm);
     };
     follow();
@@ -432,6 +437,7 @@ export function Tempo(props: {
     if (run.right > 2 && run.driftMs < -drift) parts.push(t().rushes);
     if (!isGood(run) && run.extra > 0) parts.push(t().extraNotes(run.extra));
     if (other() > 0) parts.push(t().otherStrings(other()));
+    if (fingers() > 0) parts.push(t().otherFingers(fingers()));
     return parts.join(" · ");
   };
 

@@ -67,9 +67,11 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - La notación elegida se usa en toda la app, y también si las alteraciones se muestran como sostenidos o como bemoles.
 - Los dedos de la mano izquierda se nombran con números: 1 es el índice y 4 el meñique. La app enseña con cuál va cada nota.
 - La mano derecha también se enseña: dedos 1 y 2, índice y mayor, rasguido y lo que siga.
-- La digitación de la mano derecha tiene que ser cómoda, no solo alternada: al bajar de cuerda sigue el mismo dedo, al subir toca el otro, y un riff termina de manera que la vuelta siguiente empiece con los mismos dedos. No hay un algoritmo fijo, depende de cada uno. En las tablaturas se deduce y se puede corregir. En los ejercicios generales tiene que estar bien, porque enseña. En las notas al azar no hace falta.
+- La digitación de la mano derecha se decide mirando toda la secuencia, no con una regla por nota. Una negra entre corcheas o un ligado corto no cambian el dedo, para no perder el orden. Bajar de cuerda con el mismo dedo es cómodo, pero también lo da vuelta. El mismo pasaje no se toca siempre igual, y depende de cada uno: la app aprende de lo que se corrige. En las tablaturas se deduce y se puede corregir. En los ejercicios generales tiene que estar bien, porque enseña. En las notas al azar no hace falta.
 - Los ejercicios con metrónomo toleran errores: el metrónomo se oye, y una nota corrida no arruina la vuelta.
 - Una cuerda que sigue sonando no es una nota equivocada.
+- La cámara tiene que servir para enseñar los dedos, no solo la cuerda y el traste.
+- Lo que dice el dueño sobre cómo se toca es un punto de partida. Hay que pensar los demás escenarios, no aplicarlo al pie de la letra.
 - El afinador sigue midiendo una cuerda aunque ya esté afinada.
 - Lo que se puede hacer desde el bajo se tiene que ver mientras se toca.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.

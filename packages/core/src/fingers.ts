@@ -1,11 +1,17 @@
 import type { Step } from "./exercise.ts";
+import {
+  type Habits,
+  type Lap,
+  learnHabits,
+  type PluckFinger,
+  type PluckOptions,
+  pluck,
+  type Stroke,
+} from "./plucking.ts";
 import type { PlacedNote, SongBar } from "./song.ts";
 
 /** Left hand: 1 is the index and 4 the little finger. */
 export type Finger = 1 | 2 | 3 | 4;
-/** Right hand: 1 is the index and 2 the middle finger. */
-export type PluckFinger = 1 | 2;
-
 /** What each hand does with a note. Null when it does nothing, or nobody can tell. */
 export interface Fingering {
   /** 0 for an open string. */
@@ -13,15 +19,13 @@ export interface Fingering {
   readonly right: PluckFinger | null;
 }
 
-export interface FingerOptions {
-  /** Going down to the next string, the finger that rests on it plays it too. */
-  readonly rakes: boolean;
-}
-
 /** A note as the hands see it. */
 export interface HandNote {
   /** In seconds, as fast as it will be played. */
   readonly at: number;
+  /** In beats, from the beginning and from the start of its bar. */
+  readonly beat: number;
+  readonly inBar: number;
   readonly string: number;
   /** Null for a muted hit. */
   readonly fret: number | null;
@@ -31,6 +35,7 @@ export interface HandNote {
   readonly right?: PluckFinger | undefined;
 }
 
+/** Two notes at once: the index on the lower one. */
 const PLUCK: readonly PluckFinger[] = [1, 2];
 const FINGERS: readonly Finger[] = [1, 2, 3, 4];
 /** With this time between two notes the hand is in a hurry, in seconds. */
@@ -41,137 +46,7 @@ const LEGATO: ReadonlySet<string | undefined> = new Set(["hammer", "pull", "slid
 
 const hurry = (seconds: number) => Math.min(2, HURRY / Math.max(0.01, seconds));
 
-/** How uncomfortable it is to pluck a note after another. */
-function pluckCost(
-  from: HandNote,
-  to: HandNote,
-  [a, b]: readonly [PluckFinger, PluckFinger],
-  seconds: number,
-  { rakes }: FingerOptions,
-): number {
-  const rush = hurry(seconds);
-  const up = to.string - from.string;
-  const again = 6 * rush;
-  // The index reaches the low strings, and the middle finger the high ones.
-  const crossed = 0.6 * rush;
-  if (up === 0) return a === b ? again : 0;
-  if (up > 0) return a === b ? again : a === 2 ? crossed : 0;
-  if (up === -1 && rakes) return a === b ? 0 : 2 * rush + (a === 1 ? crossed : 0);
-  return a === b ? again : a === 1 ? crossed : 0;
-}
-
-interface Way {
-  readonly fingers: readonly PluckFinger[];
-  readonly cost: number;
-}
-
-/** The best way through a bar for each first and last finger. */
-function waysOf(notes: readonly HandNote[], options: FingerOptions): Way[] {
-  const allowed = ({ right }: HandNote, finger: PluckFinger) => !right || right === finger;
-  const [first] = notes;
-  if (!first) return [];
-  return PLUCK.filter((finger) => allowed(first, finger)).flatMap((start) => {
-    let ways: Way[] = [{ fingers: [start], cost: 0 }];
-    for (const [i, note] of notes.entries()) {
-      const before = notes[i - 1];
-      if (!before) continue;
-      ways = PLUCK.filter((finger) => allowed(note, finger)).flatMap((finger) => {
-        const ends = ways.map(({ fingers, cost }) => ({
-          fingers: [...fingers, finger],
-          cost:
-            cost +
-            pluckCost(before, note, [fingers.at(-1) ?? 1, finger], note.at - before.at, options),
-        }));
-        return ends.toSorted((a, b) => a.cost - b.cost).slice(0, 1);
-      });
-    }
-    return ways;
-  });
-}
-
 const round = (value: number) => Math.round(value * 100);
-
-/**
- * Fingers of the right hand. The same bar is always played with the same ones,
- * so a riff does not turn around the next time.
- */
-function pluckBars(
-  bars: readonly (readonly HandNote[])[],
-  loops: boolean,
-  options: FingerOptions,
-): PluckFinger[][] {
-  const filled = bars.map((notes, bar) => ({ notes, bar })).filter(({ notes }) => notes.length > 0);
-  const keyOf = (notes: readonly HandNote[]) =>
-    notes
-      .map(({ at, string, right }) => `${round(at - (notes[0]?.at ?? 0))}/${string}/${right ?? ""}`)
-      .join(" ");
-  const kinds = new Map<string, Way[]>();
-  for (const { notes } of filled) {
-    const key = keyOf(notes);
-    if (!kinds.has(key)) kinds.set(key, waysOf(notes, options));
-  }
-  const all = filled.map(({ notes, bar }) => ({ notes, bar, key: keyOf(notes) }));
-  /** After the last bar it may start over, as soon as another bar would. */
-  const joints = all.flatMap((now, i) => {
-    const next = all[i + 1] ?? (loops ? all[0] : undefined);
-    const last = now.notes.at(-1);
-    const first = next?.notes[0];
-    if (!next || !last || !first) return [];
-    const inside = last.at - (now.notes[0]?.at ?? 0);
-    const usual = now.notes.length > 1 ? inside / (now.notes.length - 1) : HURRY;
-    const seconds = first.at > last.at ? first.at - last.at : usual;
-    return [{ from: now.key, to: next.key, last, first, seconds }];
-  });
-  /** A finger that ends a bar and starts the next one is the hardest to notice. */
-  const jointCost = (a: Way, b: Way, { last, first, seconds }: (typeof joints)[number]) => {
-    const fingers = [a.fingers.at(-1) ?? 1, b.fingers[0] ?? 1] as const;
-    const isAgain = fingers[0] === fingers[1] && last.string === first.string;
-    return pluckCost(last, first, fingers, seconds, options) + (isAgain ? 1 : 0);
-  };
-  const count = new Map<string, number>();
-  for (const { key } of all) count.set(key, (count.get(key) ?? 0) + 1);
-  type Choice = ReadonlyMap<string, Way>;
-  const costOf = (choice: Choice) => {
-    let cost = choice.get(all[0]?.key ?? "")?.fingers[0] === 2 ? 0.3 : 0;
-    for (const [key, way] of choice) {
-      cost += (way.cost + (way.fingers[0] === 2 ? 0.1 : 0)) * (count.get(key) ?? 0);
-    }
-    for (const joint of joints) {
-      const [a, b] = [choice.get(joint.from), choice.get(joint.to)];
-      if (a && b) cost += jointCost(a, b, joint);
-    }
-    return cost;
-  };
-  /** Changes one bar at a time while it gets better. */
-  const improve = (start: Choice) => {
-    let best = { choice: start, cost: costOf(start) };
-    for (let found = true; found; ) {
-      found = false;
-      for (const [key, ways] of kinds) {
-        for (const way of ways) {
-          const choice = new Map(best.choice).set(key, way);
-          const cost = costOf(choice);
-          if (cost >= best.cost - 1e-9) continue;
-          best = { choice, cost };
-          found = true;
-        }
-      }
-    }
-    return best;
-  };
-  const starts = [0, 1, 2, 3].map(
-    (i) =>
-      new Map(
-        [...kinds].flatMap(([key, ways]) =>
-          ways[i % ways.length] ? [[key, ways[i % ways.length] as Way] as const] : [],
-        ),
-      ),
-  );
-  const [best] = starts.map(improve).toSorted((a, b) => a.cost - b.cost);
-  const result: PluckFinger[][] = bars.map(() => []);
-  for (const { bar, key } of all) result[bar] = [...(best?.choice.get(key)?.fingers ?? [])];
-  return result;
-}
 
 /** The fingers so far, from the last one to the first. */
 interface Trail {
@@ -259,26 +134,36 @@ function pressBars(bars: readonly (readonly HandNote[])[], loops: boolean): Fing
   );
 }
 
+/** What the right hand has to do with each note. */
+function strokesOf(notes: readonly HandNote[]): Stroke[] {
+  return notes.map((note, i) => {
+    const isNear = (other: HandNote | undefined) =>
+      other !== undefined && Math.abs(other.at - note.at) < TOGETHER;
+    return {
+      ...note,
+      plucked: !LEGATO.has(note.how) && !isNear(notes[i - 1]) && !isNear(notes[i + 1]),
+    };
+  });
+}
+
 /**
  * A comfortable way to play some bars with both hands: what the player chose is kept,
  * and the rest is worked out around it.
  */
 export function fingerBars(
   bars: readonly (readonly HandNote[])[],
-  loops: boolean,
-  options: FingerOptions,
+  lap: Lap | null,
+  options: PluckOptions,
 ): Fingering[][] {
   const all = bars.flat();
+  const strokes = strokesOf(all);
+  const isPlucked = (note: HandNote) => !LEGATO.has(note.how);
   const together = (note: HandNote) => all.filter((each) => Math.abs(each.at - note.at) < TOGETHER);
   const isAlone = (note: HandNote) => together(note).length === 1;
-  const isPlucked = (note: HandNote) => !LEGATO.has(note.how);
-  const plucks = bars.map((notes) => notes.filter((note) => isPlucked(note) && isAlone(note)));
   const right = new Map<HandNote, PluckFinger>();
-  for (const [bar, fingers] of pluckBars(plucks, loops, options).entries()) {
-    for (const [i, finger] of fingers.entries()) {
-      const note = plucks[bar]?.[i];
-      if (note) right.set(note, finger);
-    }
+  for (const [i, finger] of pluck(strokes, lap, options).fingers.entries()) {
+    const note = all[i];
+    if (note && finger) right.set(note, finger);
   }
   for (const note of all) {
     if (!isPlucked(note) || isAlone(note)) continue;
@@ -289,7 +174,7 @@ export function fingerBars(
     if (finger) right.set(note, finger);
   }
   const left = new Map<HandNote, Finger>();
-  for (const [bar, fingers] of pressBars(bars, loops).entries()) {
+  for (const [bar, fingers] of pressBars(bars, lap !== null).entries()) {
     const pressed = bars[bar]?.filter(({ fret }) => fret !== null && fret > 0) ?? [];
     for (const [i, note] of pressed.entries()) {
       const finger = fingers[i];
@@ -312,9 +197,8 @@ const BEATS = 4;
 export function fingerSeries(
   series: readonly Step[],
   notesPerBeat: number,
-  options: FingerOptions,
+  options: PluckOptions,
 ): Fingering[] {
-  const spacing = 60 / GOAL_BPM / notesPerBeat;
   const places = BEATS * notesPerBeat;
   const hasBars = series.some(({ slot }) => slot !== null);
   const bars: HandNote[][] = [];
@@ -328,12 +212,16 @@ export function fingerSeries(
     at.push([bar, notes.length]);
     notes.push({
       ...place,
-      at: (slot ?? i) * spacing,
+      at: ((slot ?? i) / notesPerBeat) * (60 / GOAL_BPM),
+      beat: (slot ?? i) / notesPerBeat,
+      inBar: ((slot ?? i) / notesPerBeat) % BEATS,
       ...(finger !== null && { left: finger as Finger }),
     });
   }
   // Only what has bars goes around: the rest ends, and is counted in again.
-  const found = fingerBars(bars, hasBars, options);
+  const beats = bars.length * BEATS;
+  const lap = hasBars ? { beats, seconds: (beats * 60) / GOAL_BPM } : null;
+  const found = fingerBars(bars, lap, options);
   return at.map(([bar, i]) => found[bar]?.[i] ?? { left: null, right: null });
 }
 
@@ -352,43 +240,62 @@ const notesByBar = ({ bars, notes }: Bars) =>
       .toSorted((a, b) => a.at - b.at || a.string - b.string),
   );
 
-/** Names each note by its bar and its place in it: equal bars share what the player chose. */
-export function fingerKeys(song: Bars): Map<PlacedNote, string> {
+/** Names for a note: `alike` is the same one in equal bars, and `here` only this one. */
+export interface FingerKeys {
+  readonly here: string;
+  readonly alike: string;
+}
+
+/** Names each note by its bar and its place in it. */
+export function fingerKeys(song: Bars): Map<PlacedNote, FingerKeys> {
   return new Map(
     notesByBar(song).flatMap((notes, bar) => {
       const start = song.bars[bar]?.at ?? 0;
       const key = notes
         .map(({ at, string, fret, how }) => [round(at - start), string, fret, how].join("/"))
         .join(" ");
-      return notes.map((note, i) => [note, `${key}#${i}`] as const);
+      return notes.map((note, i) => {
+        const alike = `${key}#${i}`;
+        return [note, { here: `${bar}@${alike}`, alike }] as const;
+      });
     }),
   );
 }
 
-/** Fingers for every note of a song, at its own tempo. */
-export function fingerSong(
-  song: Bars,
-  options: FingerOptions,
-  chosen: ReadonlyMap<PlacedNote, ChosenFingers> = new Map(),
-): Map<PlacedNote, Fingering> {
+/** The notes of a song as the hands see them, bar by bar, at its own tempo. */
+function handsOn(song: Bars, chosen: ReadonlyMap<PlacedNote, ChosenFingers>) {
   let seconds = 0;
   const byBar = notesByBar(song);
-  const written = song.bars.map(({ at, beats, bpm }, bar) => {
+  return song.bars.map(({ at, beats, bpm }, bar) => {
     const start = seconds;
     seconds += (beats * 60) / bpm;
-    return (byBar[bar] ?? []).map((note) => ({ note, at: start + ((note.at - at) * 60) / bpm }));
-  });
-  const found = fingerBars(
-    written.map((bar) =>
-      bar.map(({ note, at }) => ({
-        at,
-        string: note.string,
-        fret: note.fret,
-        how: note.how,
+    return (byBar[bar] ?? []).map((note) => {
+      const inBar = note.at - at;
+      const { string, fret, how } = note;
+      const hand: HandNote = {
+        at: start + (inBar * 60) / bpm,
+        beat: note.at,
+        inBar,
+        string,
+        fret,
+        how,
         ...chosen.get(note),
-      })),
-    ),
-    false,
+      };
+      return { note, hand };
+    });
+  });
+}
+
+/** Fingers for every note of a song. */
+export function fingerSong(
+  song: Bars,
+  options: PluckOptions,
+  chosen: ReadonlyMap<PlacedNote, ChosenFingers> = new Map(),
+): Map<PlacedNote, Fingering> {
+  const written = handsOn(song, chosen);
+  const found = fingerBars(
+    written.map((bar) => bar.map(({ hand }) => hand)),
+    null,
     options,
   );
   return new Map(
@@ -400,3 +307,35 @@ export function fingerSong(
     ),
   );
 }
+
+/** Bars around a correction that explain it. */
+const AROUND = 2;
+
+/** The habits of the player after choosing a finger of the right hand for a note. */
+export function learnFromSong(
+  song: Bars,
+  options: PluckOptions,
+  chosen: ReadonlyMap<PlacedNote, ChosenFingers>,
+  note: PlacedNote,
+  finger: PluckFinger,
+): Habits {
+  const written = handsOn(song, new Map([...chosen].filter(([each]) => each !== note)));
+  const bar = written.findIndex((notes) => notes.some((each) => each.note === note));
+  const near = written.slice(Math.max(0, bar - AROUND), bar + AROUND + 1).flat();
+  const at = near.findIndex((each) => each.note === note);
+  const { habits = {}, rakes } = options;
+  const strokes = strokesOf(near.map(({ hand }) => hand));
+  // Whoever reads from the left corrects the first one that is wrong: those before were fine.
+  const wanted = new Map<number, PluckFinger>();
+  for (const [i, kept] of pluck(strokes, null, options).fingers.slice(0, at).entries()) {
+    if (kept) wanted.set(i, kept);
+  }
+  return learnHabits(habits, strokes, wanted.set(at, finger), { rakes });
+}
+
+/** The camera takes a finger for the one next to it. Two away, it was never wrong. */
+const CERTAIN = 2;
+
+/** Whether the finger that the camera saw is surely not the one asked. */
+export const isOtherFinger = (seen: number, asked: number) =>
+  asked > 0 && Math.abs(seen - asked) >= CERTAIN;

@@ -3,6 +3,7 @@ import {
   type Finger,
   fingerKeys,
   fitSong,
+  learnFromSong,
   type PlacedNote,
   type PluckFinger,
   songPlace,
@@ -10,11 +11,11 @@ import {
 } from "@bassup/core";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { createCues, type Sounding, soundOf } from "./cues.ts";
-import { songFingers } from "./fingering.ts";
+import { fingerOptions, songFingers } from "./fingering.ts";
 import { Icon, Segments } from "./icons.tsx";
 import { Inner } from "./Shell.tsx";
 import { SongTab } from "./SongTab.tsx";
-import { instrument, t, tuning } from "./settings.ts";
+import { instrument, setSettings, t, tuning } from "./settings.ts";
 import {
   FULL_SPEED,
   type KeptSong,
@@ -49,14 +50,38 @@ export function SongScreen(props: {
   const [chosen, setChosen] = createSignal<PlacedNote | null>(null);
   const keys = fingerKeys(fitted);
   const fingers = createMemo(() => songFingers(fitted, corrected()));
-  const own = (note: PlacedNote) => corrected()[keys.get(note) ?? ""];
+  const isHere = (note: PlacedNote) => (keys.get(note)?.here ?? "") in corrected();
+  const own = (note: PlacedNote) => {
+    const { here = "", alike = "" } = keys.get(note) ?? {};
+    return corrected()[here] ?? corrected()[alike];
+  };
+  /** Whether the finger goes only in this bar, or in every one like it. */
+  const [onlyHere, setOnlyHere] = createSignal(false);
   const place = (): SongPlace => ({ from: from(), to: to(), speed: speed(), fingers: corrected() });
-  const choose = (note: PlacedNote) => setChosen((now) => (now === note ? null : note));
-  /** Every bar like this one changes, and the notes around adapt to it. */
+  function choose(note: PlacedNote) {
+    setOnlyHere(isHere(note));
+    setChosen((now) => (now === note ? null : note));
+  }
+  /** The notes around adapt to it, and the next passages learn from it. */
   function correct(note: PlacedNote, fingers: ChosenFingers) {
-    const { [keys.get(note) ?? ""]: _, ...others } = corrected();
+    const { here = "", alike = "" } = keys.get(note) ?? {};
+    const { right } = fingers;
+    if (right && right !== own(note)?.right) {
+      const kept = new Map(
+        fitted.notes.flatMap((each) => {
+          const chosen = own(each);
+          return chosen ? [[each, chosen] as const] : [];
+        }),
+      );
+      setSettings("habits", learnFromSong(fitted, fingerOptions(), kept, note, right));
+    }
+    const { [here]: _, ...others } = corrected();
     const isEmpty = !fingers.left && !fingers.right;
-    setCorrected(isEmpty ? others : { ...others, [keys.get(note) ?? ""]: fingers });
+    if (onlyHere()) setCorrected({ ...others, [here]: fingers });
+    else {
+      const { [alike]: __, ...rest } = others;
+      setCorrected(isEmpty ? rest : { ...rest, [alike]: fingers });
+    }
     props.onKeep(place());
   }
   const cues = createCues();
@@ -198,6 +223,20 @@ export function SongScreen(props: {
               value={own(note)?.right ?? null}
               options={[[null, t().autoFinger] as const, ...RIGHT.map(numbered)]}
               onChange={(right) => correct(note, { ...own(note), right: right ?? undefined })}
+            />
+            <Segments
+              label={t().whereFinger}
+              shown
+              value={onlyHere() ? "here" : "alike"}
+              options={[
+                ["alike", t().inEqualBars],
+                ["here", t().onlyHere],
+              ]}
+              onChange={(where) => {
+                const fingers = own(note) ?? {};
+                setOnlyHere(where === "here");
+                correct(note, fingers);
+              }}
             />
           </section>
         )}

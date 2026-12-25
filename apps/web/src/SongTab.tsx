@@ -108,6 +108,22 @@ export function SongTab(props: {
                     /** The fingers of a chord go side by side. */
                     const together = bar.notes.filter(({ at }) => at === note.at);
                     const side = (together.indexOf(note) - (together.length - 1) / 2) * 10;
+                    const isAlone = together.length === 1;
+                    /** It takes the room up to the notes at its sides, and as long as it sounds. */
+                    const room = Math.min(
+                      0.5,
+                      ...bar.notes.flatMap(({ at }) =>
+                        at === note.at ? [] : [Math.abs(at - note.at)],
+                      ),
+                    );
+                    const next = Math.min(
+                      ...bar.notes.flatMap(({ at }) => (at > note.at ? [at] : [])),
+                      bar.at + bar.beats,
+                    );
+                    const end = Math.max(
+                      note.at + room / 2,
+                      Math.min(note.at + note.length, next) - room / 2,
+                    );
                     const choose = () => props.onChoose?.(note);
                     return (
                       // biome-ignore lint/a11y/noStaticElementInteractions: it is a button when it can be chosen.
@@ -146,10 +162,10 @@ export function SongTab(props: {
                         <Show when={props.onChoose}>
                           <rect
                             class="touch"
-                            x={x(note.at) - BEAT / 4}
-                            y={y(note.string) - LANE / 2}
-                            width={BEAT / 2}
-                            height={LANE}
+                            x={x(note.at) - (room * BEAT) / 2}
+                            y={isAlone ? 0 : y(note.string) - LANE / 2}
+                            width={(end - note.at + room / 2) * BEAT}
+                            height={isAlone ? lines() + BOTTOM : LANE}
                           />
                         </Show>
                         <text class="value" x={x(note.at)} y={y(note.string) + 6}>

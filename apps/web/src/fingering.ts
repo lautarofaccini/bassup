@@ -15,7 +15,7 @@ import type { SongFingers } from "./songs.ts";
 const LOOSE = new Set(["random", "note", "unison", "ear", "theory"]);
 const NOTES_PER_BEAT = 2;
 
-export const fingerOptions = () => ({ rakes: settings.rakes });
+export const fingerOptions = () => ({ rakes: settings.rakes, habits: settings.habits });
 
 /** Comfortable fingers for each step. Without any when the exercise is about something else. */
 export function fingersOf(
@@ -46,8 +46,8 @@ export function songFingers(
   song: FittedSong,
   chosen: SongFingers = {},
 ): ReadonlyMap<PlacedNote, Fingering> {
-  const kept = [...fingerKeys(song)].flatMap(([note, key]) => {
-    const own = chosen[key];
+  const kept = [...fingerKeys(song)].flatMap(([note, { here, alike }]) => {
+    const own = chosen[here] ?? chosen[alike];
     return own ? [[note, own] as const] : [];
   });
   return fingerSong(song, fingerOptions(), new Map(kept));

@@ -41,6 +41,7 @@ import {
   type Progress,
   type Result,
 } from "./questions.ts";
+import { otherFinger, seenAt } from "./seen.ts";
 import { instrument, settings, t, tuning } from "./settings.ts";
 
 const REVEAL_AFTER = 8000;
@@ -106,6 +107,7 @@ export function Practice(props: {
   const bass = instrument();
   const tuned = tuning();
   const questions = createQuestions(props.exercise, props.past, props.assess ? "never" : "auto");
+  const handsOf = fingersOf(props.exercise, questions.steps);
   const clock = createClock();
   const progress = new Map<string, ItemProgress>();
   const session = startSession(props.exercise, props.listening);
@@ -136,6 +138,9 @@ export function Practice(props: {
   /** A right note waits for the camera. */
   let looking: { settle: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
   let doubts = 0;
+  /** The note was right, with a finger that is not the comfortable one. */
+  const [finger, setFinger] = createSignal<{ seen: number; asked: number } | null>(null);
+  let fingerTimer: ReturnType<typeof setTimeout> | undefined;
   let recorded = false;
   let heardSomething = false;
   let silent = 0;
@@ -180,7 +185,7 @@ export function Practice(props: {
   /** Where the camera saw the note, when it is not where it was asked. */
   function otherPlace(asked: Step, { attack }: HeardNote, midi: number): Position | null {
     if (asked.string === null || doubts >= DOUBTS) return null;
-    const touch = sight()?.touch(attack, positionsOf(bass, tuned, midi));
+    const touch = seenAt(attack, midi);
     return touch && touch.string !== asked.string ? touch : null;
   }
 
@@ -402,6 +407,18 @@ export function Practice(props: {
     later(SKIP_AFTER, askNext);
   }
 
+  /** The answer does not wait for this: it is said during the next question. */
+  function lookAtFinger(step: Step, { attack }: HeardNote) {
+    clearTimeout(fingerTimer);
+    setFinger(null);
+    const asked = handsOf(step)?.left;
+    if (!asked || props.assess) return;
+    fingerTimer = setTimeout(() => {
+      const seen = otherFinger(attack, step.at[0], asked);
+      setFinger(seen && { seen, asked });
+    }, LOOK);
+  }
+
   function accept(asked: Step, note: HeardNote, midi: number) {
     settleDoubt(true);
     if (phase() === "missed") return;
@@ -409,6 +426,7 @@ export function Practice(props: {
     record("right", note);
     if (asked.semitones !== null) root ??= midi - asked.semitones;
     ringing = midi;
+    lookAtFinger(asked, note);
     setHits((now) => now + 1);
     const latest = offsets.get(asked.string) ?? [];
     latest.push(100 * (hzToMidi(note.hz, tuned.a4Hz) - midi));
@@ -487,6 +505,7 @@ export function Practice(props: {
   );
   onCleanup(() => {
     clearTimeout(looking?.timer);
+    clearTimeout(fingerTimer);
     settleDoubt(true);
     clearTimeout(timer);
     stopVoice();
@@ -496,7 +515,6 @@ export function Practice(props: {
 
   const shown = () => phase() !== "paused" && (question().guided || phase() === "revealed");
   const solved = () => phase() === "right" || phase() === "revealed";
-  const handsOf = fingersOf(props.exercise, questions.steps);
   /** The left hand would tell where it is. */
   const hands = () => {
     const fingers = phase() === "paused" ? undefined : handsOf(question());
@@ -545,6 +563,8 @@ export function Practice(props: {
     const wrong = mistake();
     if (phase() === "paused") return t().pausedHint;
     if (phase() === "missed") return t().another;
+    const other = finger();
+    if (other && !wrong && phase() !== "revealed") return t().otherFinger(other.seen, other.asked);
     if (phase() === "right") return muting() ? t().mute : undefined;
     if (phase() === "revealed") return t().reveal;
     if (wrong?.place) {

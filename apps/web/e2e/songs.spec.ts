@@ -33,6 +33,16 @@ test("a tablature is opened, practised in parts and kept", async ({ baseURL }, i
     await expect(page.locator(".measure .now")).toBeAttached();
     await page.getByRole("button", { name: "Parar" }).click();
 
+    const note = page.locator(".measure").first().getByRole("button").nth(1);
+    await note.click();
+    const right = page.getByRole("group", { name: "Derecha" });
+    await right.getByRole("button", { name: "1", exact: true }).click();
+    await expect(right.getByRole("button", { name: "1", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await note.click();
+
     await page.getByLabel("Hasta el compás").selectOption({ label: "1" });
     await page.getByRole("button", { name: "Más rápido" }).click();
     await page.getByRole("button", { name: "Practicar 1 compás" }).click();

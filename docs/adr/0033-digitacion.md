@@ -5,19 +5,48 @@
 
 ## Contexto
 
-Alternar siempre los dedos de la mano derecha no es cómodo. Al bajar de cuerda, el dedo que quedó apoyado sigue; al subir, toca el otro. Si un riff empieza y termina con el mismo dedo, la vuelta siguiente sale con los dedos cambiados. No hay una única digitación buena: depende de cada bajista.
+Con qué dedo pulsar depende de toda la frase. Alternar siempre no es cómodo, y una lista de reglas por nota se contradice: repetir el dedo al bajar de cuerda es cómodo, pero da vuelta el orden de los que siguen.
+
+Entre bajistas tampoco hay acuerdo. Unos [practican la alternancia estricta](https://bassmusicianmagazine.com/2007/12/alternate-fingering-and-the-plucking-hand/) y rasguean según la situación. Otros [cortan la alternancia en los silencios, rasguean siempre o eligen el dedo por lo que viene después](https://forum.bassbuzz.com/t/are-you-plucking-the-wrong-way-bass-technique-showdown/24830).
 
 ## Decisión
 
-- **Se busca la digitación de menor costo** (`packages/core/src/fingers.ts`), en lugar de aplicar una regla. Cuesta repetir dedo en la misma cuerda o al subir, y cruzar los dedos. Cuesta más cuanto más rápido va.
-- **Los compases iguales se tocan igual.** Los dedos de cada compás se eligen junto con los de sus vecinos, y también con la vuelta al comienzo si la serie se repite. Por eso un riff no se da vuelta.
-- **La mano izquierda** cubre un traste por dedo y se mueve lo menos posible.
-- **El rasguido al bajar es configurable** en Mi equipo. Viene activado.
-- **En las tablaturas se corrige tocando la nota.** Lo elegido se guarda con la canción, vale para todos los compases iguales y el resto se acomoda alrededor.
-- **En las notas al azar no se indican dedos de la derecha**: no enseñan una secuencia.
+**La mano derecha mantiene un pulso** (`packages/core/src/plucking.ts`). El pulso es el valor más corto que se repite alrededor, contando lo que toca la mano izquierda. Cada nota ocupa sus lugares en él:
+
+| Caso                                    | Resultado                              |
+| --------------------------------------- | -------------------------------------- |
+| Negra entre corcheas                    | Dos lugares: sigue el mismo dedo       |
+| Negra con puntillo                      | Tres lugares: cambia                   |
+| Silencio de corchea                     | Ocupa su lugar                         |
+| Hammer-on o pull-off de una corchea     | Pulsar y ligar son dos lugares: repite |
+| Hammer-on o pull-off que dura una negra | Tres lugares: cambia                   |
+| Shuffle                                 | Un dedo en el pulso y el otro afuera   |
+| Ir y volver entre dos cuerdas           | Cada dedo se queda en la suya          |
+
+**Eso compite con lo demás.** Se busca el recorrido de menor costo para la frase entera, con estos costos:
+
+- repetir un dedo, que crece con el cubo de la velocidad: un galope lento repite y uno rápido alterna;
+- bajar de cuerda sin rasguear, que crece con la velocidad;
+- cruzar los dedos;
+- perder el lugar en el pulso, tocar a contramano del compás y dar vuelta el orden;
+- empezar con el mayor.
+
+Los números son un criterio inicial, no una medición.
+
+**Nada obliga a que dos compases iguales se toquen igual.** Suele salir así porque es cómodo; si se llega de otro lado, puede cambiar.
+
+**Aprende de cada bajista.** Al corregir un dedo de la derecha en una tablatura, se comparan el recorrido propuesto y el corregido, y cambia el peso de lo que los distingue. Las frases siguientes ya salen con ese criterio, en todas las tablaturas y ejercicios. Una corrección vale para los compases iguales o para uno solo. En Mi equipo se puede olvidar lo aprendido.
+
+**La mano izquierda** cubre un traste por dedo y se mueve lo menos posible.
+
+**En las notas al azar no se indican dedos de la derecha.**
+
+**Los ejercicios calculan los dedos a 120 BPM**, para que no cambien mientras se aprenden.
+
+**La cámara comprueba la mano izquierda.** Avisa solo si el dedo que vio está a dos o más del pedido. En las tres corridas en vivo acertó 59 de 72, y los 13 errores fueron con el dedo vecino: con uno de diferencia no dice nada. En ese caso tampoco hay falsas alarmas conocidas, pero son pocas muestras. No mira las notas que duran menos de 0,3 segundos, porque la mano ya se movió. El dedo nunca hace que una nota cuente como mal.
 
 ## Límites
 
-- Los costos salen de lo que cuenta el dueño del producto, no de mediciones. Se ajustan con las correcciones que haga en sus tablaturas.
-- La app enseña los dedos, pero no comprueba con cuál se tocó.
+- **La mano derecha todavía no se comprueba.** Falta medirlo: la prueba «Cámara: dedos de la mano derecha» del testeo graba notas con dedo conocido.
+- Una frase con acentos escritos se trata igual que una sin ellos.
 - Solo índice y mayor. Quedan afuera el pulgar, el anular y la púa.

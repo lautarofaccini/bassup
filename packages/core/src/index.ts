@@ -12,6 +12,7 @@ export * from "./notation.ts";
 export * from "./note.ts";
 export { hzToMidi, midiToHz } from "./pitch.ts";
 export * from "./plan.ts";
+export * from "./plucking.ts";
 export * from "./repeats.ts";
 export * from "./skill.ts";
 export * from "./song.ts";

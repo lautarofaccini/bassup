@@ -6,7 +6,7 @@ Están en **Tocar**. Se hace con el bajo, en la PC y en el celular.
 2. Practicar 4 compases a una velocidad cómoda, lo mejor posible, tres vueltas.
 3. Repetir la sección con un silencio, una vez apagando la cuerda y otra dejándola sonar.
 4. Pasar a la parte siguiente con tres toques al aire de la cuerda más aguda.
-5. Abrir «Seek and Destroy» y mirar los dedos del riff: arriba la mano izquierda, abajo la derecha. Tocarlo varias vueltas. Donde no sea cómodo, tocar la nota y elegir otro dedo.
+5. Abrir «Seek and Destroy» y mirar los dedos del riff: arriba la mano izquierda, abajo la derecha. Tocarlo varias vueltas. Donde no sea cómodo, tocar la nota y elegir otro dedo. Ver si lo que sigue mejora solo.
 
 Anotar los dedos que hubo que cambiar.
 

@@ -118,6 +118,8 @@ const PARENT: Partial<Record<Screen["at"], "path" | "play" | "gear" | "trials">>
 };
 /** An exercise only needs what the camera saw a moment ago. */
 const CAMERA_SECONDS = 20;
+/** The same for a whole pass of a tablature. */
+const SONG_SECONDS = 600;
 /** Leaving these by mistake would lose what was played. */
 const PLAYING = new Set<Screen["at"]>([
   "session",
@@ -234,7 +236,10 @@ export function App() {
         closeCamera = useCamera(() => listening.input.now(), JAM_SECONDS, 2);
         return move({ at: "jam", plan: request.plan, listening });
       }
-      if (request.kind === "song") return move({ at: "songRun", song: request.song, listening });
+      if (request.kind === "song") {
+        closeCamera = useCamera(() => listening.input.now(), SONG_SECONDS);
+        return move({ at: "songRun", song: request.song, listening });
+      }
       if (request.kind === "ampTest") return move({ at: "test", listening });
       if (request.kind === "trial") return move({ at: "trial", trial: request.trial, listening });
       if (request.kind === "session") return move({ at: "session", plan: request.plan, listening });

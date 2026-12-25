@@ -1,28 +1,34 @@
 import { expect, test } from "vitest";
 import {
-  type FingerOptions,
   fingerBars,
   fingerKeys,
   fingerSong,
   type HandNote,
+  isOtherFinger,
+  type Lap,
+  learnFromSong,
   type PlacedNote,
+  type PluckOptions,
 } from "../src/index.ts";
 
-const COMFORTABLE: FingerOptions = { rakes: true };
+const COMFORTABLE: PluckOptions = { rakes: true };
 /** Quick notes, written as string and fret: "0/5". */
-const play = (text: string, start = 0, spacing = 0.15): HandNote[] =>
+const SPACING = 0.15;
+const play = (text: string, start = 0): HandNote[] =>
   text.split(" ").flatMap((each, i) => {
     if (each === "-") return [];
     const [string = 0, fret = 0] = each.split("/").map(Number);
-    return [{ at: start + i * spacing, string, fret }];
+    const inBar = i / 4;
+    const at = start + i * SPACING;
+    return [{ at, beat: at / SPACING / 4, inBar, string, fret }];
   });
-const right = (notes: HandNote[], loops = false, options = COMFORTABLE) =>
-  fingerBars([notes], loops, options)
+const right = (notes: HandNote[], lap: Lap | null = null, options = COMFORTABLE) =>
+  fingerBars([notes], lap, options)
     .flat()
     .map((each) => each.right)
     .join("");
 const left = (notes: HandNote[]) =>
-  fingerBars([notes], false, COMFORTABLE)
+  fingerBars([notes], null, COMFORTABLE)
     .flat()
     .map((each) => each.left)
     .join("");
@@ -34,36 +40,14 @@ test("on the same string the fingers alternate", () => {
 test("down a string the same finger goes on, and up a string it is the other one", () => {
   expect(right(play("3/5 2/5 1/5 0/5"))).toBe("1111");
   expect(right(play("0/5 1/5 2/5 3/5"))).toBe("1212");
-  expect(right(play("3/5 2/5 1/5 0/5"), false, { rakes: false })).toMatch(/^(1212|2121)$/);
-});
-
-test("a riff always starts with the same finger, and repeats one where there is time", () => {
-  const riff = play("0/0 0/0 0/0 - - 0/0 0/3");
-  const bars = [0, 1, 2, 3].map((bar) =>
-    riff.map((note) => ({ ...note, at: note.at + bar * 8 * 0.15 })),
-  );
-  const all = fingerBars(bars, true, COMFORTABLE).map((bar) => bar.map((each) => each.right));
-  for (const bar of all) expect(bar).toEqual(all[0]);
-  expect(all[0]?.at(-1)).not.toBe(all[0]?.[0]);
-  expect(all[0]?.slice(0, 3)).toEqual([1, 2, 1]);
-});
-
-test("two bars that take turns are solved together", () => {
-  const texts = ["1/5 0/5 0/5", "0/3 0/3 0/3 1/5"];
-  const bars = Array.from({ length: 6 }, (_, i) =>
-    play(texts[i % 2] ?? "", Math.floor(i / 2) * 1.05 + (i % 2) * 0.45),
-  );
-  const all = fingerBars(bars, true, COMFORTABLE).map((bar) =>
-    bar.map((each) => each.right).join(""),
-  );
-  expect(new Set(all)).toEqual(new Set(["112", "1212"]));
+  expect(right(play("3/5 2/5 1/5 0/5"), null, { rakes: false })).toMatch(/^(1212|2121)$/);
 });
 
 test("only what is plucked needs the right hand", () => {
   const [first, second, third] = play("2/5 2/7 2/5");
   if (!first || !second || !third) throw new Error("missing");
   const notes = [first, { ...second, how: "hammer" as const }, { ...third, how: "pull" as const }];
-  expect(fingerBars([notes], false, COMFORTABLE)[0]?.map((each) => each.right)).toEqual([
+  expect(fingerBars([notes], null, COMFORTABLE)[0]?.map((each) => each.right)).toEqual([
     1,
     null,
     null,
@@ -113,6 +97,34 @@ test("equal bars are played alike, and share what the player chose", () => {
   const all = [...fingerSong({ bars, notes }, COMFORTABLE).values()].map((each) => each.left);
   expect(all.slice(0, 2)).toEqual(all.slice(4));
   const keys = [...fingerKeys({ bars, notes }).values()];
-  expect(keys[1]).toBe(keys[5]);
-  expect(new Set(keys).size).toBe(4);
+  expect(keys[1]?.alike).toBe(keys[5]?.alike);
+  expect(new Set(keys.map(({ alike }) => alike)).size).toBe(4);
+  expect(new Set(keys.map(({ here }) => here)).size).toBe(6);
+});
+
+test("a finger next to the one asked may be a mistake of the camera", () => {
+  expect(isOtherFinger(4, 1)).toBe(true);
+  expect(isOtherFinger(2, 1)).toBe(false);
+  // An open string has no finger.
+  expect(isOtherFinger(3, 0)).toBe(false);
+});
+
+test("a correction in a song changes how the rest of it is played", () => {
+  const notes: PlacedNote[] = [0, 1, 1.5, 2, 3, 3.5].map((at) => ({
+    at,
+    length: 0.5,
+    midi: 33,
+    string: 0,
+    fret: 5,
+    place: null,
+  }));
+  const song = { bars: [{ at: 0, beats: 4, bpm: 120 }], notes };
+  const second = notes[1] as PlacedNote;
+  const before = fingerSong(song, COMFORTABLE).get(second)?.right;
+  expect(before).toBe(1);
+  let habits = {};
+  for (let i = 0; i < 4; i++) {
+    habits = learnFromSong(song, { ...COMFORTABLE, habits }, new Map(), second, 2);
+  }
+  expect(fingerSong(song, { ...COMFORTABLE, habits }).get(second)?.right).toBe(2);
 });

@@ -27,6 +27,7 @@ import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { listenOrders } from "./orders.ts";
 import { SongTab } from "./SongTab.tsx";
+import { FINGER_STAYS, otherFinger, seenAt } from "./seen.ts";
 import { instrument, settings, t, tuning } from "./settings.ts";
 import { FULL_SPEED, type KeptSong, SLOWEST_SPEED, type SongPlace } from "./songs.ts";
 import { TempoChoice } from "./TempoChoice.tsx";
@@ -69,6 +70,8 @@ export function SongRun(props: {
   const [beat, setBeat] = createSignal(0);
   const [now, setNow] = createSignal<number | null>(null);
   const [result, setResult] = createSignal<SongResult | null>(null);
+  /** Notes that the camera saw on another string, and with another finger. */
+  const [seen, setSeen] = createSignal({ strings: 0, fingers: 0 });
   const [marks, setMarks] = createSignal<ReadonlyMap<PlacedNote, SongMark>>(new Map());
   let asked: readonly AskedMoment[] = [];
   let played: { attack: number; midi: number; end: number }[] = [];
@@ -152,6 +155,7 @@ export function SongRun(props: {
     silent = 0;
     setNow(null);
     setResult(run);
+    setSeen(look(first, notes, run));
     setMarks(
       new Map(notes.flatMap((group, i) => group.map((note) => [note, run.marks[i] ?? "free"]))),
     );
@@ -162,6 +166,28 @@ export function SongRun(props: {
     setPhase("result");
     if (settings.sounds) deafUntil = input.now() + cues.play(run.clean ? "right" : "wrong");
     timer = setTimeout(prepare, RESULT);
+  }
+
+  /** What the camera has to say about the notes that went well. */
+  function look(first: number, notes: readonly PlacedNote[][], run: SongResult) {
+    const found = { strings: 0, fingers: 0 };
+    for (const [i, group] of notes.entries()) {
+      const attack = run.attacks[i];
+      const [note] = group;
+      if (attack == null || !note || group.length > 1 || note.fret === null) continue;
+      const { string, fret, midi } = note;
+      const touch = midi === null ? null : seenAt(first + attack, midi);
+      if (touch && touch.string !== string) {
+        found.strings++;
+        continue;
+      }
+      const next = run.attacks.slice(i + 1).find((each) => each !== null);
+      if (next != null && next - attack < FINGER_STAYS) continue;
+      if (otherFinger(first + attack, { string, fret }, fingers.get(note)?.left)) {
+        found.fingers++;
+      }
+    }
+    return found;
   }
 
   /** The next section, as long as this one. After the last one, the first. */
@@ -245,6 +271,8 @@ export function SongRun(props: {
       return count > 0 ? [t().songTroubles[kind](count)] : [];
     });
     if (run.extra > 0) parts.push(t().extraNotes(run.extra));
+    if (seen().strings > 0) parts.push(t().otherStrings(seen().strings));
+    if (seen().fingers > 0) parts.push(t().otherFingers(seen().fingers));
     return parts.join(" · ") || undefined;
   };
 

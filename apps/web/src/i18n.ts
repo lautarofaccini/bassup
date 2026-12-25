@@ -29,6 +29,13 @@ const es = {
   goesDown: { rake: "El mismo dedo", alternate: "Alternar" },
   chooseFinger: "Elegí una nota para cambiar sus dedos",
   autoFinger: "Automático",
+  whereFinger: "Dónde",
+  inEqualBars: "Compases iguales",
+  onlyHere: "Solo acá",
+  forgetFingers: "Olvidar lo que aprendió de mis dedos",
+  otherFinger: (seen: number, asked: number) => `Fue con el dedo ${seen}. Va con el ${asked}.`,
+  otherFingers: (notes: number) =>
+    notes === 1 ? "1 nota con otro dedo" : `${notes} notas con otro dedo`,
   songs: "Tablaturas",
   openSong: "Abrir una tablatura",
   readingSong: "Leyendo…",
@@ -122,7 +129,7 @@ const es = {
   withoutMicrophone: "Practicar sin micrófono",
   notListening: "Sin micrófono: suma a tu racha, pero no sube tu nivel.",
   withCameraHint:
-    "Comprueba en qué cuerda y traste tocás. Tiene que ver el mástil, desde la cejuela hasta el traste 12.",
+    "Comprueba en qué cuerda y traste tocás, y con qué dedo pisás. Tiene que ver el mástil, desde la cejuela hasta el traste 12.",
   lookingNeck: "Buscando el mástil",
   seesNeck: "Veo el mástil",
   otherPlace: (string: number, fret: number, asked: number) =>
@@ -442,6 +449,13 @@ const en: typeof es = {
   goesDown: { rake: "The same finger", alternate: "Alternate" },
   chooseFinger: "Choose a note to change its fingers",
   autoFinger: "Automatic",
+  whereFinger: "Where",
+  inEqualBars: "Equal bars",
+  onlyHere: "Only here",
+  forgetFingers: "Forget what it learned from my fingers",
+  otherFinger: (seen, asked) => `That was finger ${seen}. It goes with ${asked}.`,
+  otherFingers: (notes) =>
+    notes === 1 ? "1 note with another finger" : `${notes} notes with another finger`,
   songs: "Tablatures",
   openSong: "Open a tablature",
   readingSong: "Reading…",
@@ -533,7 +547,7 @@ const en: typeof es = {
   withoutMicrophone: "Practise without a microphone",
   notListening: "Without a microphone: it adds to your streak, but does not raise your level.",
   withCameraHint:
-    "It checks the string and fret that you play. It has to see the neck, from the nut to fret 12.",
+    "It checks the string and fret that you play, and the finger that presses. It has to see the neck, from the nut to fret 12.",
   lookingNeck: "Looking for the neck",
   seesNeck: "I see the neck",
   otherPlace: (string, fret, asked) =>

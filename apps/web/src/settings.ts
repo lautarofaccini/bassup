@@ -2,6 +2,7 @@ import { type Exercise, tuningLibrary, tuningStrings } from "@bassup/content";
 import {
   FASTEST_BPM,
   formatNote,
+  HABITS,
   type Instrument,
   type NeckOptions,
   NOTATIONS,
@@ -59,6 +60,8 @@ const schema = v.object({
   bassControl: v.fallback(v.boolean(), true),
   /** Going down a string, the same finger of the right hand plays again. */
   rakes: v.fallback(v.boolean(), true),
+  /** What the corrections in the tablatures say about how this player plucks. */
+  habits: v.fallback(v.record(v.picklist(HABITS), v.number()), {}),
   /** Without it, the app shows and the player follows. */
   listens: v.fallback(v.boolean(), true),
   /** The camera checks where each note is played. */

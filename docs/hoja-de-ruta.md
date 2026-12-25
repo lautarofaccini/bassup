@@ -45,7 +45,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [ ] Medir el seguimiento en vivo, y con celular.
 - [ ] Distinguir mejor el dedo, sobre todo el medio.
 - [x] Los ejercicios comprueban la cuerda ([ADR 0030](adr/0030-seguir-sin-apagar.md)).
-- [ ] Ejercicios de técnica que comprueban el dedo.
+- [x] Los ejercicios y las tablaturas avisan si el dedo de la izquierda es otro ([ADR 0033](adr/0033-digitacion.md)).
+- [ ] Comprobar los dedos de la mano derecha. Falta la grabación de la prueba.
 - [ ] Ejercicios con cuerda libre y revisión de la digitación.
 
 ## 5. Entender la técnica

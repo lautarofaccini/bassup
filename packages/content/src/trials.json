@@ -460,5 +460,315 @@
         ]
       }
     ]
+  },
+  {
+    "id": "right-hand",
+    "version": 1,
+    "name": {
+      "es": "Cámara: dedos de la mano derecha",
+      "en": "Camera: fingers of the right hand"
+    },
+    "steps": [
+      {
+        "kind": "film",
+        "id": "neck",
+        "name": {
+          "es": "Cámara",
+          "en": "Camera"
+        },
+        "say": {
+          "es": "Que se vean el mástil entero y la mano derecha.",
+          "en": "The whole neck and the right hand have to be in sight."
+        }
+      },
+      {
+        "kind": "play",
+        "id": "only-index",
+        "name": {
+          "es": "Índice",
+          "en": "Index"
+        },
+        "seconds": 16,
+        "expected": 8,
+        "say": {
+          "es": "Traste 5 de la cuerda más aguda: ocho notas, todas con el dedo 1.",
+          "en": "Fret 5 of the highest string: eight notes, all with finger 1."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          }
+        ]
+      },
+      {
+        "kind": "play",
+        "id": "only-middle",
+        "name": {
+          "es": "Mayor",
+          "en": "Middle"
+        },
+        "seconds": 16,
+        "expected": 8,
+        "say": {
+          "es": "La misma nota: ocho veces, todas con el dedo 2.",
+          "en": "The same note: eight times, all with finger 2."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          }
+        ]
+      },
+      {
+        "kind": "play",
+        "id": "taking-turns",
+        "name": {
+          "es": "Alternar",
+          "en": "Taking turns"
+        },
+        "seconds": 16,
+        "expected": 8,
+        "say": {
+          "es": "La misma nota: 1, 2, 1, 2, ocho veces.",
+          "en": "The same note: 1, 2, 1, 2, eight times."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          }
+        ]
+      },
+      {
+        "kind": "play",
+        "id": "changing-string",
+        "name": {
+          "es": "Cambiar de cuerda",
+          "en": "Changing strings"
+        },
+        "seconds": 16,
+        "expected": 8,
+        "say": {
+          "es": "Traste 5: el dedo 1 en la segunda cuerda y el 2 en la primera. Ocho notas.",
+          "en": "Fret 5: finger 1 on the second string and 2 on the first one. Eight notes."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.4,
+            "string": -2,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.4,
+            "string": -2,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.4,
+            "string": -2,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.4,
+            "string": -2,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3.5,
+            "length": 0.4,
+            "string": -1,
+            "fret": 5,
+            "how": "pluck"
+          }
+        ]
+      }
+    ]
   }
 ]
