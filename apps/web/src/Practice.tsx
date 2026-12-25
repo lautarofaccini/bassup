@@ -10,6 +10,7 @@ import {
   type Gesture,
   gestureOf,
   type HeardChord,
+  type HeardNotes,
   hzToMidi,
   type ItemProgress,
   isOutOfTune,
@@ -23,6 +24,7 @@ import {
   positionsOf,
   recordAnswer,
   type Step,
+  silentNotes,
   stringNumber,
 } from "@bassup/core";
 import { createSignal, For, onCleanup, Show } from "solid-js";
@@ -83,6 +85,8 @@ const REPLAY = 1200;
 const SAME_PLUCK = 0.25;
 /** Quieter than this next to the right note, it is the hand leaving the string. */
 const LEAVING = 0.3;
+/** Times in a row that a string of a chord does not sound before it is told. */
+const SILENCES = 2;
 /** The chord before may still ring, and answer a noise with the same, in seconds. */
 const CHORD_RINGS = 2;
 /** How long the hand takes to go to the next place, in seconds. */
@@ -161,6 +165,11 @@ export function Practice(props: {
   let doubts = 0;
   /** The note was right, with a finger that is not the comfortable one. */
   const [finger, setFinger] = createSignal<{ seen: number; asked: number } | null>(null);
+  /** Strings of a chord that did not sound, and how many times in a row. */
+  const silences = new Map<string, number>();
+  const [silentString, setSilentString] = createSignal<{ string: number; chord: string } | null>(
+    null,
+  );
   let fingerTimer: ReturnType<typeof setTimeout> | undefined;
   let recorded = false;
   let heardSomething = false;
@@ -487,8 +496,24 @@ export function Practice(props: {
     later(PRAISE, askNext);
   }
 
+  /** Told from the second time: once may be a mistake of the app. */
+  function lookForSilence(asked: Step, notes: HeardNotes) {
+    const { at, shape } = asked;
+    if (!shape) return;
+    const chord = chordTitle(shape.root, shape.chord);
+    const midis = at.map(({ string, fret }) => (tuned.strings[string]?.midi ?? 0) + fret);
+    const silent = new Set(silentNotes(notes, midis).map((i) => at[i]?.string));
+    // Each finger of each chord fails for its own reasons: other chords do not count.
+    const times = (string: number) => silences.get(`${chord}:${string}`) ?? 0;
+    for (const { string } of at) {
+      silences.set(`${chord}:${string}`, silent.has(string) ? times(string) + 1 : 0);
+    }
+    const again = at.find(({ string }) => times(string) >= SILENCES);
+    setSilentString(again ? { string: again.string, chord } : null);
+  }
+
   /** All the strings of a chord at once. */
-  function hearStrum({ attack, sound }: PlayedStrum) {
+  function hearStrum({ attack, sound, notes }: PlayedStrum) {
     const asked = question();
     if (!asked.shape || attack <= shownAt) return;
     if (attack >= deaf.from && attack <= deaf.to) return;
@@ -505,7 +530,10 @@ export function Practice(props: {
     heardSomething = true;
     silent = 0;
     const { heard } = verdict;
-    if (verdict.right) return acceptChord(asked.shape, attack);
+    if (verdict.right) {
+      if (notes) lookForSilence(asked, notes);
+      return acceptChord(asked.shape, attack);
+    }
     const before = strummed;
     if (
       before &&
@@ -522,9 +550,12 @@ export function Practice(props: {
   }
   listenStrums(input, () => question().prompt === "strum", hearStrum);
 
-  /** A string of a chord, while the others ring. */
+  /**
+   * What was picked on a guitar, also while other strings ring. It takes longer than the
+   * detector, which is only believed when the note is right.
+   */
   function hearPick(attack: number, midi: number | undefined) {
-    if (!question().rings || attack <= shownAt) return;
+    if (attack <= shownAt) return;
     if (attack >= deaf.from && attack <= deaf.to) return;
     if (phase() !== "asking" && phase() !== "revealed") return;
     if (midi === undefined) {
@@ -532,19 +563,22 @@ export function Practice(props: {
       return;
     }
     // What the detector hears in a chord may look like an order: here only a pick is.
-    const gesture = orderOf(midi, attack);
+    const gesture = question().rings ? orderOf(midi, attack) : null;
     if (gesture) {
       settleDoubt(false);
       return obey(gesture);
     }
     if (midi === ringing) return;
+    const isMoving = accepted && attack < accepted.attack + MOVING;
+    if (isMoving && judgeStep(bass, tuned, question(), midi, root) !== "right") return;
     played();
     consider(
       { attack, confirmed: input.now(), hz: midiToHz(midi, tuned.a4Hz), level: 0, clarity: 1 },
       midi,
     );
   }
-  listenPicks(input, () => question().rings, hearPick);
+  const isGuitar = settings.instrument === "guitar";
+  listenPicks(input, () => isGuitar && question().prompt !== "strum", hearPick);
 
   onCleanup(
     listenPlay(input, (attack) => {
@@ -629,6 +663,8 @@ export function Practice(props: {
       if (doubt && gestureOf(tuned, midi) === null) settleDoubt(true);
       played();
       if (phase() === "paused") return askOnceMuted(question());
+      const isDoubtful = isGuitar && !isSimple;
+      if (isDoubtful && judgeStep(bass, tuned, question(), midi, root) !== "right") return;
       consider(note, midi);
     }),
   );
@@ -709,6 +745,10 @@ export function Practice(props: {
     if (phase() === "missed") return t().another;
     const other = finger();
     if (other && !wrong && phase() !== "revealed") return t().otherFinger(other.seen, other.asked);
+    const silence = silentString();
+    if (silence && !wrong && phase() !== "revealed") {
+      return t().silentString(stringNumber(tuned, silence.string), silence.chord);
+    }
     if (phase() === "right") return muting() ? t().mute : undefined;
     if (phase() === "revealed") return t().reveal;
     if (wrong?.place) {

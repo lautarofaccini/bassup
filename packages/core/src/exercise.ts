@@ -44,6 +44,13 @@ export type ExerciseSpec =
       readonly progressions: readonly (readonly ChordShape[])[];
       readonly figure: string;
     }
+  /** The strings of a chord one by one, while the hand holds it. One bar for each. */
+  | {
+      readonly kind: "arpeggios";
+      readonly progressions: readonly (readonly ChordShape[])[];
+      /** Which of its strings: 0 is the lowest, and -1 the highest. */
+      readonly order: readonly number[];
+    }
   /** The root is named and the rest only heard. */
   | { readonly kind: "ear"; readonly patterns: readonly Pattern[] }
   /** Names a note by its place from another. Any string and octave is right. */
@@ -204,6 +211,26 @@ export function exerciseSteps(
       const fitted = fitChord(instrument, tuning, shape);
       return fitted?.places.every(({ string }) => strings.includes(string)) ? [fitted] : [];
     });
+  /** One string of a shape that is held whole. */
+  const pluck = (shape: FittedChord, index: number): Draft[] => {
+    const at = shape.places.at(index);
+    const midi = at && midiAt(instrument, tuning, at);
+    if (!at || midi === null || midi === undefined) return [];
+    const around = shape.places.map((each, i) => ({ ...each, finger: shape.fingers[i] ?? null }));
+    return [
+      {
+        pitchClass: pitchClassOf(midi),
+        string: at.string,
+        midi,
+        root: shape.root,
+        chord: shape.chord,
+        finger: shape.fingers.at(index) ?? null,
+        at: [at],
+        around,
+        rings: true,
+      },
+    ];
+  };
   const strum = (shape: FittedChord): Draft => ({
     pitchClass: shape.root,
     root: shape.root,
@@ -340,29 +367,13 @@ export function exerciseSteps(
       return Array.from({ length: Math.ceil(all.length / SHAPES) }, (_, i) =>
         all.slice(i * SHAPES, (i + 1) * SHAPES),
       ).flatMap((group) => [
-        ...group.flatMap((shape) => {
-          const around = shape.places.map((each, i) => ({
-            ...each,
-            finger: shape.fingers[i] ?? null,
-          }));
-          return shape.places.map(({ string, fret }, i) => {
-            const midi = midiAt(instrument, tuning, { string, fret }) ?? 0;
-            return step({
-              pitchClass: pitchClassOf(midi),
-              string,
-              midi,
-              root: shape.root,
-              chord: shape.chord,
-              finger: shape.fingers[i] ?? null,
-              guided: true,
-              at: [{ string, fret }],
-              around,
-              first: i === 0,
-              rings: true,
-              last: i === shape.places.length - 1,
-            });
-          });
-        }),
+        ...group.flatMap((shape) =>
+          shape.places
+            .flatMap((_, i) => pluck(shape, i))
+            .map((draft, i, all) =>
+              step({ ...draft, guided: true, first: i === 0, last: i === all.length - 1 }),
+            ),
+        ),
         ...Array.from({ length: STRUMS }, () => group).flatMap((lap) =>
           lap.map((shape) => step(strum(shape))),
         ),
@@ -381,6 +392,12 @@ export function exerciseSteps(
         );
       });
     }
+    case "arpeggios":
+      return spec.progressions.flatMap((progression) => {
+        const shapes = fit(progression);
+        if (shapes.length < progression.length) return [];
+        return run(shapes.flatMap((shape) => spec.order.flatMap((index) => pluck(shape, index))));
+      });
     case "ear": {
       const order: Pattern[] = [];
       return Array.from({ length: EAR_LAPS * roots.length }, (_, i) => i).flatMap((i) => {

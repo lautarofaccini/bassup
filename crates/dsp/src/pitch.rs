@@ -11,6 +11,13 @@ const WINDOW_PERIODS: f32 = 2.3;
 const MAX_LAG: f32 = 0.6;
 /// The first peak this close to the highest one marks the period.
 const PEAK_RATIO: f32 = 0.9;
+/// Over this pitch a real guitar often repeats best every two or three periods,
+/// so less is enough. A bass reaches it too, but through a small microphone it
+/// may have no fundamental, and that would find an overtone.
+const TREBLE_HZ: f32 = 230.0;
+/// An instrument that starts over this is a guitar, also with seven strings.
+const GUITAR_FROM_HZ: f32 = 50.0;
+const TREBLE_RATIO: f32 = 0.7;
 /// Below this level there is only silence.
 const MIN_RMS: f32 = 1e-4;
 
@@ -24,6 +31,8 @@ pub struct Pitch {
 pub struct PitchDetector {
     sample_rate: f32,
     max_hz: f32,
+    /// How close to the highest peak the first one has to be, over `TREBLE_HZ`.
+    treble_ratio: f32,
     window: usize,
     /// Samples in the current frame, up to `window`.
     len: usize,
@@ -58,6 +67,11 @@ impl PitchDetector {
         Self {
             sample_rate,
             max_hz,
+            treble_ratio: if min_hz > GUITAR_FROM_HZ {
+                TREBLE_RATIO
+            } else {
+                PEAK_RATIO
+            },
             window,
             len: 0,
             fft_len,
@@ -136,7 +150,14 @@ impl PitchDetector {
                 .filter(|&i| n[i] > 0.0 && n[i] >= n[i - 1] && n[i] > n[i + 1])
         };
         let best = peaks().map(|i| n[i]).fold(0.0, f32::max);
-        let i = peaks().find(|&i| n[i] >= PEAK_RATIO * best)?;
+        let ratio = |i: usize| {
+            if self.sample_rate / i as f32 > TREBLE_HZ {
+                self.treble_ratio
+            } else {
+                PEAK_RATIO
+            }
+        };
+        let i = peaks().find(|&i| n[i] >= ratio(i) * best)?;
         // Parabola through the peak, for precision below one sample.
         let (a, b, c) = (n[i - 1], n[i], n[i + 1]);
         let shift = 0.5 * (a - c) / (a - 2.0 * b + c);

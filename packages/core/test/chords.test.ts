@@ -107,7 +107,7 @@ test("hears when each chord is strummed, and which one it is", () => {
   for (const [i, each] of [em, am, c, e].entries()) strum(sound, 0.5 + i, notes(each));
   strum(sound, 4.5, [57]);
   const chords = [em, am, c].map((each) => fitChord(guitar, standard, each) ?? expect.fail());
-  const heard = hearStrums(sound, RATE, 440, chords);
+  const heard = hearStrums(sound, RATE, 440, chords, [0.5, 1.5, 2.5, 3.5, 4.5]);
   expect(heard.map(({ at }) => Math.round(10 * at) / 10)).toEqual([0.5, 1.5, 2.5, 3.5, 4.5]);
   // E is not E minor, and a string alone is no chord.
   expect(heard.map(({ chord }) => chord)).toEqual([0, 1, 2, null, null]);
@@ -119,5 +119,18 @@ test("a click over the strings that ring is not a strum", () => {
   for (let i = 0; i < 0.03 * RATE; i++) {
     sound[RATE + i] = (sound[RATE + i] ?? 0) + 0.2 * Math.sin((2 * Math.PI * 2093 * i) / RATE);
   }
-  expect(hearStrums(sound, RATE, 440, [])).toHaveLength(1);
+  expect(hearStrums(sound, RATE, 440, [], [0.2, 1])).toHaveLength(1);
+});
+
+test("an arpeggio plays the strings of each chord one by one, and they keep ringing", () => {
+  const spec: ExerciseSpec = {
+    kind: "arpeggios",
+    progressions: [[em, am], [e]],
+    order: [0, -3, -2, -1],
+  };
+  const steps = exerciseSteps(spec, guitar, standard, options);
+  expect(steps.slice(0, 8).map(({ midi }) => midi)).toEqual([40, 55, 59, 64, 45, 57, 60, 64]);
+  expect(steps.slice(0, 8).filter(({ first }) => first)).toHaveLength(1);
+  expect(steps.every(({ rings, shape }) => rings && !shape)).toBe(true);
+  expect(steps[4]?.around).toHaveLength(5);
 });

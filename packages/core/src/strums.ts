@@ -1,50 +1,58 @@
 import { chromaOf, type HeardChord, judgeChord } from "./chords.ts";
 
-/** The sound is looked at in pieces of this length, in seconds. */
-const FRAME = 0.005;
-/** How much sharper than just before the sound gets when the pick crosses the strings. */
-const SHARPER = 1.35;
-/** Pieces before a strum that it is compared with, and after it to see that it stays. */
-const BEFORE = 8;
-const STAYS_FROM = 12;
-const STAYS_TO = 18;
-/** Quieter than this, next to the sharpest moment, it is noise. */
-const FLOOR = 0.02;
+/** What is compared, in seconds: just before the pluck, and once a click of the metronome is over. */
+const BEFORE = [-0.06, -0.005] as const;
+const AFTER = [0.04, 0.1] as const;
+/** Quieter than this, next to the loudest moments, it is noise. */
+const FLOOR = 0.12;
+/** Pieces to look for the loudest moments, in seconds, and how many are louder. */
+const PIECE = 0.1;
+const LOUDEST = 0.05;
 /** The pick takes a while to cross the strings, in seconds. */
-const CROSSING = 0.1;
+const CROSSING = 0.08;
+/** Before the next strum, in seconds. */
+const MARGIN = 0.005;
 
 /**
- * When many strings are played at once, in seconds from the start. They have no single
- * note, but the pick always brings back the high frequencies that fade first.
+ * Which of the plucks that the detector noticed were strings, alone or many at once, and
+ * not a click nor strings that beat against each other. In seconds from the start.
  */
-export function findStrums(samples: Float32Array, sampleRate: number): number[] {
-  const size = Math.round(FRAME * sampleRate);
-  const sharpness = Array.from({ length: Math.floor((samples.length - 2) / size) }, (_, frame) => {
+export function findStrums(
+  samples: Float32Array,
+  sampleRate: number,
+  attacks: readonly number[],
+): number[] {
+  const loudness = (from: number, to: number) => {
+    const start = Math.max(0, Math.round(from * sampleRate));
+    const end = Math.min(samples.length, Math.round(to * sampleRate));
     let sum = 0;
-    for (let i = 2 + frame * size; i < 2 + (frame + 1) * size; i++) {
-      const bend = (samples[i] ?? 0) - 2 * (samples[i - 1] ?? 0) + (samples[i - 2] ?? 0);
-      sum += bend * bend;
-    }
-    return Math.sqrt(sum / size);
-  });
-  const most = sharpness.reduce((max, each) => Math.max(max, each), 0);
+    for (let i = start; i < end; i++) sum += (samples[i] ?? 0) ** 2;
+    return Math.sqrt(sum / Math.max(1, end - start));
+  };
+  const count = Math.floor(samples.length / sampleRate / PIECE);
+  const pieces = Array.from({ length: count }, (_, i) => loudness(i * PIECE, (i + 1) * PIECE));
+  const loud = pieces.toSorted((a, b) => b - a)[Math.floor(LOUDEST * count)] ?? 0;
   const found: number[] = [];
-  for (const [i, now] of sharpness.entries()) {
-    const before = Math.max(0, ...sharpness.slice(Math.max(0, i - BEFORE), i));
-    if (now <= FLOOR * most || now <= SHARPER * before) continue;
-    const at = i * FRAME;
+  for (const at of attacks) {
     if (at - (found.at(-1) ?? Number.NEGATIVE_INFINITY) < CROSSING) continue;
-    // A click of the metronome is over by then.
-    if (Math.max(0, ...sharpness.slice(i + STAYS_FROM, i + STAYS_TO)) <= before) continue;
-    found.push(at);
+    const after = loudness(at + AFTER[0], at + AFTER[1]);
+    if (after > FLOOR * loud && after > loudness(at + BEFORE[0], at + BEFORE[1])) found.push(at);
   }
   return found;
 }
 
-/** The strum itself is noise. A chord is clear from here, in seconds. */
-export const CHORD_FROM = 0.05;
-/** Listening for longer does not tell more. */
-export const CHORD_LENGTH = 0.35;
+/** At home a pick takes long to cross the strings: a chord is clear from here, in seconds. */
+const CHORD_FROM = 0.2;
+export const CHORD_TO = 0.45;
+/** A quick strum is heard from earlier, to have at least this much of it. */
+const CHORD_EARLIEST = 0.05;
+const CHORD_ENOUGH = 0.2;
+
+/** The part of a strum that tells its chord, in seconds from it, when another one follows. */
+export function clearPart(next = Number.POSITIVE_INFINITY): readonly [number, number] {
+  const to = Math.min(CHORD_TO, next - MARGIN);
+  return [Math.min(CHORD_FROM, Math.max(CHORD_EARLIEST, to - CHORD_ENOUGH)), to];
+}
 
 export interface Strum {
   readonly at: number;
@@ -58,12 +66,12 @@ export function hearStrums(
   sampleRate: number,
   a4Hz: number,
   chords: readonly HeardChord[],
+  attacks: readonly number[],
 ): Strum[] {
-  const all = findStrums(samples, sampleRate);
+  const all = findStrums(samples, sampleRate, attacks);
   return all.map((at, i) => {
-    const from = at + CHORD_FROM;
-    const to = Math.min(from + CHORD_LENGTH, (all[i + 1] ?? Number.POSITIVE_INFINITY) - FRAME);
-    const piece = samples.subarray(from * sampleRate, to * sampleRate);
+    const [from, to] = clearPart((all[i + 1] ?? Number.POSITIVE_INFINITY) - at);
+    const piece = samples.subarray((at + from) * sampleRate, (at + to) * sampleRate);
     const chroma = chromaOf(piece, sampleRate, a4Hz);
     const [best] = chords
       .flatMap((chord, index) => {

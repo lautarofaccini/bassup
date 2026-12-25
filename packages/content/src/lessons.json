@@ -388,6 +388,18 @@
     "exercises": ["strumming"]
   },
   {
+    "id": "arpeggios",
+    "title": {
+      "es": "Arpegios",
+      "en": "Arpeggios"
+    },
+    "text": {
+      "es": "Poné el acorde entero y tocá sus cuerdas de a una, sin soltarlo: cada nota sigue sonando sobre las demás. Primero la más grave y después las tres más agudas. Al cambiar de acorde, el primer dedo que llega es el de la cuerda que toca primero.",
+      "en": "Hold the whole chord and play its strings one at a time, without letting go: each note keeps ringing over the others. First the lowest and then the three highest. When the chord changes, the first finger to land is the one on the string that plays first."
+    },
+    "exercises": ["arpeggio-slow", "arpeggio-eighths"]
+  },
+  {
     "id": "picking",
     "title": {
       "es": "Púa alternada",

@@ -97,11 +97,14 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 
 - [x] Elegir instrumento, con progreso, camino y ajustes propios ([ADR 0037](adr/0037-guitarra.md)).
 - [x] Acordes, cambios, rasguido, púa alternada y riffs.
-- [ ] Medirla con [una guitarra](pruebas/guitarra.md), y sumar grabaciones a la medición de precisión.
-- [ ] Decir qué cuerda de un acorde no sonó.
+- [x] Entrenar y medir con grabaciones de guitarras ([ADR 0038](adr/0038-guitarras-de-verdad.md)).
+- [x] Decir qué cuerda de un acorde no sonó.
+- [x] Arpegios.
+- [ ] Medirla con [una guitarra](pruebas/guitarra.md) y el micrófono de quien la usa.
+- [ ] Medirla con distorsión.
 - [ ] Comprobar la dirección de la púa.
 - [ ] Medidas de la guitarra para la cámara.
-- [ ] Arpegios con los dedos, ligados y bends.
+- [ ] Los dedos de la mano derecha en los arpegios, ligados y bends.
 
 ## 10. Publicación
 

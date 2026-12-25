@@ -47,6 +47,7 @@
         "!dist/assets/CameraTrial-*.js",
         "!dist/assets/{sight,move,techniques,neck-worker}-*.js",
         "!dist/assets/scores-*.js",
+        "!dist/assets/hearing-*.js",
         "!dist/assets/songScreens-*.js",
         "!dist/assets/gearScreens-*.js"
       ],

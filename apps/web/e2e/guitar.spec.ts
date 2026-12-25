@@ -5,6 +5,8 @@ import { returning } from "./returning.ts";
 
 const EM = [40, 47, 52, 55, 59, 64];
 const AM = [45, 52, 57, 60, 64];
+/** Without its fifth string. */
+const EM_SILENT = [40, 52, 55, 59, 64];
 const E = [40, 47, 52, 56, 59, 64];
 const TAB = `e|-----0---------|
 B|---1---1-------|
@@ -66,7 +68,9 @@ test("hears each string of a chord while the others ring, and then the strums", 
   test.setTimeout(90_000);
   const wav = info.outputPath("chords.wav");
   const calibration = CALIBRATION.map((note) => ({ ...note, midi: 45 }));
-  const strums = [EM, AM, E, EM, AM, E].flatMap((midis, i) => chord(32 + 2 * i, midis, 0.012, 1.8));
+  const strums = [EM_SILENT, AM, E, EM_SILENT, AM, E].flatMap((midis, i) =>
+    chord(32 + 2 * i, midis, 0.012, 1.8),
+  );
   writeBass(
     wav,
     [
@@ -84,7 +88,8 @@ test("hears each string of a chord while the others ring, and then the strums", 
     async (page) => {
       await practise(page, "Acordes", "Primeros acordes");
       await expect(page.getByText("Todas sus cuerdas juntas")).toBeVisible({ timeout: 40_000 });
-      await page.waitForTimeout(14_000);
+      await expect(page.getByText("no sonó la cuerda 5")).toBeVisible({ timeout: 12_000 });
+      await page.waitForTimeout(6_000);
       await page.getByRole("button", { name: "Terminar" }).click();
       // Two laps of three chords, and nothing that was not played.
       await expect(page.getByRole("heading", { name: "6 de 6 a la primera" })).toBeVisible();
@@ -105,6 +110,11 @@ test("a series of chords follows the metronome", async ({ browser, baseURL }) =>
   await practise(page, "Cambios y rasguido", "De un acorde a otro");
   await expect(page.locator(".neck")).toBeAttached();
   await expect(page.locator(".pick").first()).toBeVisible();
+  await page.getByRole("button", { name: "Terminar" }).click();
+  // An arpeggio goes through the strings of the chord: the sixth and then the third.
+  await practise(page, "Cambios y rasguido", "Arpegio, una nota por tiempo");
+  await expect(page.locator(".series li").first()).toContainText("6");
+  await expect(page.locator(".series li").nth(1)).toContainText("3");
   await page.close();
 });
 

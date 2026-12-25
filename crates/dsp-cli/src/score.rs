@@ -31,14 +31,27 @@ pub fn listen_with(
     high: i32,
     a4_hz: f32,
 ) -> Vec<Heard> {
+    listen_all(settings, sound, rate, low, high, a4_hz).0
+}
+
+/// The notes, and the sample of every pluck, whatever it turned out to be.
+pub fn listen_all(
+    settings: Settings,
+    sound: &[f32],
+    rate: f32,
+    low: i32,
+    high: i32,
+    a4_hz: f32,
+) -> (Vec<Heard>, Vec<u64>) {
     let tuned = a4_hz / 440.0;
     let hz = |midi: i32| tuned * midi_to_hz(midi as f32);
     let mut stream = Stream::new(rate, hz(low - 1), hz(high + 1));
     stream.configure(settings);
-    let mut heard = Vec::new();
+    let (mut heard, mut attacks) = (Vec::new(), Vec::new());
     for block in sound.as_chunks::<BLOCK>().0 {
         stream.input().copy_from_slice(block);
         stream.push();
+        attacks.extend(stream.attack());
         if let Some(note) = stream.note() {
             heard.push(Heard {
                 attack: note.attack,
@@ -48,7 +61,7 @@ pub fn listen_with(
             });
         }
     }
-    heard
+    (heard, attacks)
 }
 
 #[derive(Default, Debug)]
