@@ -59,8 +59,10 @@ export type Hearing = (
 const LONG = 0.24;
 const LEAK = 0.01;
 
-export function createHearing({ layers }: HearingModel): Hearing {
-  const answer = (inputs: Float32Array): readonly number[] =>
+/** Asks a network. */
+export const answerOf =
+  ({ layers }: HearingModel) =>
+  (inputs: Float32Array): readonly number[] =>
     layers.reduce<ArrayLike<number>>((values, { weights, biases }, layer) => {
       const isLast = layer === layers.length - 1;
       return weights.map((row, i) => {
@@ -73,6 +75,8 @@ export function createHearing({ layers }: HearingModel): Hearing {
       });
     }, inputs) as readonly number[];
 
+export function createHearing(model: HearingModel): Hearing {
+  const answer = answerOf(model);
   return (before, after, sampleRate, a4Hz) => {
     const now = spectrumOf(after, sampleRate, a4Hz);
     const loudest = now.reduce((max, x) => Math.max(max, x), 0);

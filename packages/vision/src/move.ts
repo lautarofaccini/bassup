@@ -55,6 +55,31 @@ export function seePlace(
   return touch && touch.distance <= NEAR ? touch : null;
 }
 
+/** What it saw of a note: the place that a finger pressed, and where the hand was. */
+export function seeNote(
+  frames: readonly HandsFrame[],
+  at: number,
+  places: readonly Position[],
+): { place: Position | null; hand: number | null } {
+  // That no finger is near does not tell that a string is open: it may be hidden.
+  const place = seePlace(
+    frames,
+    at,
+    places.filter(({ fret }) => fret > 0),
+  );
+  return { place, hand: seeHand(frames, at) ?? handNear(frames, at) };
+}
+
+/** A slow computer sees less than one picture for each note: the hand was not far. */
+const LATELY = 0.7;
+
+function handNear(frames: readonly HandsFrame[], at: number): number | null {
+  const near = frames
+    .filter((frame) => frame.hands.length > 0 && Math.abs(frame.at - at) <= LATELY)
+    .toSorted((a, b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0];
+  return near ? Math.min(...near.hands.map(meanFret)) : null;
+}
+
 /** Whether the hand that plucks played this note on the neck. */
 export function isTapped(
   frames: readonly HandsFrame[],

@@ -4,7 +4,7 @@ import {
   type AskedMoment,
   askSong,
   BEFORE_PICK,
-  CLEAN_RUNS,
+  CALM,
   chromaOf,
   clearPart,
   findStrums,
@@ -248,7 +248,7 @@ export function SongRun(props: {
       new Map(notes.flatMap((group, i) => group.map((note) => [note, run.marks[i] ?? "free"]))),
     );
     setLevel((level) => {
-      const next = nextTempo(level, run.clean);
+      const next = nextTempo(level, run);
       return { ...next, bpm: Math.min(FULL_SPEED, next.bpm) };
     });
     setPhase("result");
@@ -387,8 +387,8 @@ export function SongRun(props: {
         <>
           <TempoChoice text={`${level().bpm} %`} by={STEP} onChange={change} />
           <Steps
-            label={t().streak(Math.max(0, level().streak), CLEAN_RUNS)}
-            total={CLEAN_RUNS}
+            label={t().streak(Math.max(0, level().streak), CALM.clean)}
+            total={CALM.clean}
             done={Array(Math.max(0, level().streak)).fill(true)}
           />
         </>

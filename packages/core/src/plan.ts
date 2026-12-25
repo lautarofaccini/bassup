@@ -43,6 +43,9 @@ const LEFT_BEHIND = 1.5;
 const SOLID_DAYS = 2;
 const SOLID_MISSES = 0.1;
 
+/** How much less wanted a discipline is, each time that it was practised in the session. */
+const SEEN = 0.5;
+
 /** How much an exercise needs practice, whatever was just played. */
 function need({ passed, current, past }: Candidate, now: number): number {
   // Known from an evaluation and never practised: it was just checked.
@@ -69,7 +72,11 @@ export function chooseNext(
     const times = done.filter(({ id }) => id === each.id).length;
     let value = need(each, now) * 0.4 ** times;
     if (!last) return value;
-    if (each.module === last.module) value *= 0.5;
+    // A session goes through as many kinds of skill as it can, and to review is another thing.
+    const alike = done.filter(
+      (block) => block.module === each.module && (block === last || block.passed === each.passed),
+    );
+    value *= SEEN ** alike.length;
     if (last.hard) value *= each.passed ? 3 : 0.5;
     else if (each.passed === last.passed) value *= 0.6;
     return value;

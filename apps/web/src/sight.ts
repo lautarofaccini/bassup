@@ -63,6 +63,10 @@ export function openSight(now: () => number, seconds: number, hands: 1 | 2 = 1):
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
+  // A browser pauses a video that leaves the page, and here it goes on when its picture is hidden.
+  video.addEventListener("pause", () => {
+    if (!closed && video.srcObject) video.play().catch(console.warn);
+  });
   let view: NeckView | null = null;
   let seen: HandsFrame[] = [];
   let closed = false;

@@ -146,3 +146,22 @@ test("what is solid waits longer than what is shaky, but comes back", () => {
   expect(chooseNext([solid(3), shaky(1)], [], NOW)?.id).toBe("shaky");
   expect(chooseNext([solid(8), shaky(1)], [], NOW)?.id).toBe("solid");
 });
+
+test("a session goes through every kind of skill before it repeats one", () => {
+  const kinds = ["neck", "tempo", "ear", "scales"];
+  const all: Candidate[] = kinds.flatMap((module) =>
+    [1, 2].map((i) => ({
+      id: `${module}-${i}`,
+      module,
+      passed: false,
+      current: i === 1,
+      past: undefined,
+    })),
+  );
+  const done: Block[] = [];
+  for (let i = 0; i < kinds.length; i++) {
+    const next = chooseNext(all, done, NOW);
+    if (next) done.push({ ...next, hard: false });
+  }
+  expect(new Set(done.map(({ module }) => module))).toEqual(new Set(kinds));
+});

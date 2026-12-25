@@ -37,7 +37,7 @@ async function run(
     });
     await page.goto("/");
     await go(page, "Mi equipo");
-    await page.getByText("Más opciones").click();
+    await page.getByRole("button", { name: "Más opciones" }).click();
     await page.getByRole("button", { name: "Testeo" }).click();
     if (part) {
       const trial = page.locator(".actions", { has: page.getByRole("button", { name }) });
@@ -58,8 +58,11 @@ async function run(
       new RegExp(`^bassup-${report.test}-web-bass-4-e-[\\d-]+\\.txt$`),
     );
     await expect(page.getByText("Guardado en las descargas")).toBeVisible();
-    await page.getByRole("button", { name: "Volver" }).click();
-    await page.getByRole("button", { name: "Volver" }).click();
+    // From the trial to the list, to the options and to the gear.
+    for (const place of ["Testeo", "Más opciones", "Mi equipo"]) {
+      await page.getByRole("button", { name: "Volver" }).click();
+      await expect(page.getByRole("heading", { name: place, exact: true })).toBeVisible();
+    }
     await go(page, "Camino");
     await page.getByRole("button", { name: "Lo que sé" }).click();
     // A trial is not practice.

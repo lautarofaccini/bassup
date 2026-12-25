@@ -62,16 +62,21 @@ test("every screen can be used with any size, a keyboard or a screen reader", as
   await heading("Improvisar");
   await look(page, "play");
   await go(page, "Mi equipo");
-  await page.getByText("Más opciones").click();
   await look(page, "gear");
-  for (const name of ["Perfil", "Testeo", "Licencias"]) {
-    const button = page.getByRole("button", { name, exact: true });
-    if (!(await button.isVisible())) await page.getByText("Más opciones").click();
-    await button.click();
+  await press("Perfil");
+  await heading("Perfil");
+  await look(page, "profile");
+  await press("Volver");
+  await press("Más opciones");
+  await heading("Más opciones");
+  await look(page, "options");
+  for (const name of ["Testeo", "Licencias"]) {
+    await press(name);
     await heading(name);
     await look(page, name);
     await press("Volver");
   }
+  await press("Volver");
   await withoutMicrophone(page);
   await practise(page, "Mástil", "Notas al azar");
   await expect(page.locator(".neck")).toBeAttached();

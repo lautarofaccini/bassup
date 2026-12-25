@@ -129,29 +129,49 @@ export interface TempoLevel {
 export const SLOWEST_BPM = 40;
 export const FASTEST_BPM = 200;
 const STEP_BPM = 5;
-export const CLEAN_RUNS = 3;
-const FAILED_RUNS = 5;
+const inSteps = (bpm: number) =>
+  Math.min(FASTEST_BPM, Math.max(SLOWEST_BPM, STEP_BPM * Math.round(bpm / STEP_BPM)));
 
-/**
- * Three clean runs speed it up. A failed one only takes back another, and it
- * slows down after many in a row.
- */
-export function nextTempo({ bpm, streak }: TempoLevel, clean: boolean): TempoLevel {
-  const now = clean ? Math.max(0, streak) + 1 : streak - 1;
-  if (now < CLEAN_RUNS && now > -FAILED_RUNS) return { bpm, streak: now };
-  const next = bpm + (clean ? STEP_BPM : -STEP_BPM);
-  return { bpm: Math.min(FASTEST_BPM, Math.max(SLOWEST_BPM, next)), streak: 0 };
+/** Who starts goes slowly. Who already plays gets bored: the tempo looks for the limit. */
+export interface Pace {
+  /** Clean runs that speed it up, and failed ones in a row that slow it down. */
+  readonly clean: number;
+  readonly failed: number;
+  /** How much faster, as a part of the tempo. The least is a step. */
+  readonly jump: number;
+  /** A run without any mistake is enough. */
+  readonly skips: boolean;
+  /** Of the tempo of the exercise, the first time. */
+  readonly start: number;
+}
+export const CALM: Pace = { clean: 3, failed: 5, jump: 0, skips: false, start: 1 };
+export const QUICK: Pace = { clean: 2, failed: 3, jump: 0.15, skips: true, start: 1.35 };
+
+/** A failed run only takes back a clean one, and it slows down after many in a row. */
+export function nextTempo(
+  { bpm, streak }: TempoLevel,
+  { clean, perfect = false }: { readonly clean: boolean; readonly perfect?: boolean },
+  pace: Pace = CALM,
+): TempoLevel {
+  if (clean) {
+    const now = Math.max(0, streak) + 1;
+    if (now < pace.clean && !(perfect && pace.skips)) return { bpm, streak: now };
+    return { bpm: inSteps(bpm + Math.max(STEP_BPM, pace.jump * bpm)), streak: 0 };
+  }
+  const now = streak - 1;
+  return now > -pace.failed ? { bpm, streak: now } : { bpm: inSteps(bpm - STEP_BPM), streak: 0 };
 }
 
 /** Where to continue after the runs of other days, oldest first. */
 export function tempoAfter(
   bpm: number,
   runs: readonly { readonly bpm: number; readonly clean: boolean }[],
+  pace: Pace = CALM,
 ): TempoLevel {
   return runs.reduce<TempoLevel>(
     (level, run) =>
-      nextTempo(run.bpm === level.bpm ? level : { bpm: run.bpm, streak: 0 }, run.clean),
-    { bpm, streak: 0 },
+      nextTempo(run.bpm === level.bpm ? level : { bpm: run.bpm, streak: 0 }, run, pace),
+    { bpm: runs.length > 0 ? bpm : inSteps(bpm * pace.start), streak: 0 },
   );
 }
 

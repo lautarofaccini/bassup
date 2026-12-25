@@ -58,3 +58,12 @@ Anotar si en algún momento la app y vos quedaron en posiciones distintas, y si 
 2. Escuchar lo tocado y la tablatura, corregir una nota y guardar una parte.
 
 Anotar cuántas notas quedaron mal, si los golpes muteados aparecen como **x** donde iban y si todo quedó corrido respecto del pulso.
+
+Con la cámara, anotar también en cuántas notas dice que vio la mano, y si la cuerda es la que tocaste.
+
+## 11. Ejercicios con metrónomo
+
+1. Hacer un ejercicio de técnica fácil para vos, y uno que cambie de nota.
+2. Tocar mal una nota a propósito y después corregirla.
+
+Anotar si el tempo sube a un ritmo que te interese, si ves el cambio de nota a tiempo y si el aviso se va cuando corregís.

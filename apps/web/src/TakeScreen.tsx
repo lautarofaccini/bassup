@@ -1,28 +1,58 @@
 import {
   barsOf,
+  changeEqual,
   changeNote,
+  equalNotes,
   positionsOf,
   SLOTS_PER_BAR,
+  stringNumber,
   type TabNote,
   type TabTechnique,
+  tabLabel,
   tabText,
+  writeFret,
 } from "@bassup/core";
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import { type Clip, clips } from "./clips.ts";
 import { createCues, type Sounding, soundOf } from "./cues.ts";
 import { Check } from "./fields.tsx";
 import { type FileToSave, timestamp } from "./files.ts";
-import { Icon, IconButton } from "./icons.tsx";
+import { Icon } from "./icons.tsx";
 import { SaveFiles } from "./SaveFiles.tsx";
 import { Inner } from "./Shell.tsx";
 import { instrument, settings, t, tuning } from "./settings.ts";
 import { Tab, type TabPlace } from "./Tab.tsx";
-import { barSeconds, barsFor, cutSound, readSound, type Take, writeTab } from "./take.ts";
+import {
+  barSeconds,
+  barsFor,
+  cutSound,
+  readSound,
+  type SeenTake,
+  type Take,
+  writeTab,
+} from "./take.ts";
 
 /** Sound kept before the first bar, in seconds: the first note may be early. */
 const EARLY = 0.1;
 const WAIT = 0.15;
-const TECHNIQUES: readonly TabTechnique[] = ["hammer", "pull", "slide", "bend", "vibrato", "tap"];
+/** Between the two digits of a fret, in milliseconds. */
+const TYPING = 900;
+/** By the key of each one. */
+const TECHNIQUES: Readonly<Record<string, TabTechnique>> = {
+  h: "hammer",
+  p: "pull",
+  s: "slide",
+  b: "bend",
+  v: "vibrato",
+  t: "tap",
+};
+/** Sixteenths across, and strings up. */
+const ARROWS: Readonly<Record<string, readonly [0 | 1 | -1, 0 | 1 | -1]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+};
 
 interface Sound {
   readonly samples: Float32Array<ArrayBuffer>;
@@ -52,9 +82,9 @@ export function TakeScreen(props: {
   const [bars, setBars] = createSignal(1);
   const [from, setFrom] = createSignal(0);
   const [to, setTo] = createSignal(1);
-  const [chosen, setChosen] = createSignal<TabNote | null>(null);
   const [name, setName] = createSignal(clip?.name ?? t().takeName(new Date(at)));
   const [withSound, setWithSound] = createSignal(clip ? clip.audio !== null : true);
+  const [sight, setSight] = createSignal<SeenTake | null>(null);
   const [failed, setFailed] = createSignal(false);
   /** As it was kept the last time. */
   const [saved, setSaved] = createSignal(clip);
@@ -67,11 +97,13 @@ export function TakeScreen(props: {
         setNotes(source.clip.notes);
         setBars(source.clip.bars);
         setTo(source.clip.bars);
+        if (source.clip.notes[0]) goTo(source.clip.notes[0].slot, source.clip.notes[0].string);
         if (audio) setSound({ ...(await readSound(audio)), lead });
       } else {
         const { take } = source;
         const { samples, sampleRate } = take;
-        const { notes, delay } = await writeTab(take);
+        const { notes, delay, sight } = await writeTab(take);
+        setSight(sight);
         const heard = Math.floor((samples.length / sampleRate - take.lead - delay) / bar);
         const all = Math.max(barsFor(notes), heard, 1);
         const first = notes[0] ? Math.floor(notes[0].slot / SLOTS_PER_BAR) : 0;
@@ -80,6 +112,7 @@ export function TakeScreen(props: {
         setBars(all);
         setFrom(first);
         setTo(barsFor(notes));
+        if (notes[0]) goTo(notes[0].slot, notes[0].string);
       }
       setState("ready");
     } catch (error) {
@@ -133,26 +166,86 @@ export function TakeScreen(props: {
     setFiles(null);
     halt();
   }
+  /** The notes before each change, the latest last. */
+  const [past, setPast] = createSignal<readonly (readonly TabNote[])[]>([]);
+  function write(next: readonly TabNote[]): boolean {
+    if (next === notes()) return false;
+    touched();
+    setPast([...past(), notes()]);
+    setNotes(next);
+    return true;
+  }
+  function undo() {
+    const before = past().at(-1);
+    if (!before) return;
+    touched();
+    setPast(past().slice(0, -1));
+    setNotes(before);
+    setMoved(null);
+  }
+
+  /** Where the next fret is written. */
+  const [cursor, setCursor] = createSignal({ slot: 0, string: 0 });
+  const chosen = () =>
+    notes().find(({ slot, string }) => slot === cursor().slot && string === cursor().string);
+  /** The last note that went to another place, and the place where it was. */
+  const [moved, setMoved] = createSignal<{ from: TabNote; to: TabNote } | null>(null);
+  const others = () => {
+    const last = moved();
+    return last ? equalNotes(notes(), last.from).length : 0;
+  };
+  let typed = { digits: "", at: 0 };
+
+  function goTo(slot: number, string: number) {
+    typed = { digits: "", at: 0 };
+    setMoved(null);
+    setCursor({
+      slot: Math.min(bars() * SLOTS_PER_BAR - 1, Math.max(0, slot)),
+      string: Math.min(tuned.strings.length - 1, Math.max(0, string)),
+    });
+  }
+  /** The next note, on any string. */
+  function goToNote(by: 1 | -1) {
+    const { slot } = cursor();
+    const next =
+      by > 0 ? notes().find((note) => note.slot > slot) : notes().findLast((n) => n.slot < slot);
+    if (next) goTo(next.slot, next.string);
+  }
   function change(change: Partial<TabNote>) {
     const note = chosen();
-    if (!note) return;
-    const next = changeNote(notes(), note, change, bars());
-    if (next === notes()) return;
-    touched();
-    setChosen(next.find((each) => !notes().includes(each)) ?? null);
-    setNotes(next);
+    if (!note || !write(changeNote(notes(), note, change, bars()))) return;
+    const to = { ...note, ...change };
+    setCursor({ slot: to.slot, string: to.string });
+    setMoved("string" in change ? { from: note, to } : null);
   }
-  function choose({ note, slot, string }: TabPlace) {
-    if (note || chosen()) return setChosen(note === chosen() ? null : note);
-    touched();
-    const added: TabNote = { slot, length: 1, string, fret: 0 };
-    setNotes(changeNote(notes(), added, {}, bars()));
-    setChosen(notes().find((each) => each.slot === slot && each.string === string) ?? null);
+  function setFret(fret: number | null, isMore = false) {
+    const before = chosen();
+    if (!write(writeFret(notes(), cursor(), fret, bars()))) return;
+    const to = chosen();
+    const from = isMore ? moved()?.from : before;
+    setMoved(from && to && from.fret !== to.fret ? { from, to } : null);
+  }
+  /** Two digits one after the other are a single fret. */
+  function type(digit: string) {
+    const isMore = performance.now() - typed.at < TYPING && Number(typed.digits) > 0;
+    const both = typed.digits + digit;
+    const digits = isMore && Number(both) <= instrument().frets ? both : digit;
+    typed = { digits, at: performance.now() };
+    setFret(Number(digits), digits === both && isMore);
+  }
+  function setHow(how: TabTechnique) {
+    const note = chosen();
+    if (note && note.fret !== null) change({ how: note.how === how ? undefined : how });
   }
   function remove() {
-    touched();
-    setNotes(notes().filter((each) => each !== chosen()));
-    setChosen(null);
+    const note = chosen();
+    if (note) write(notes().filter((each) => each !== note));
+    setMoved(null);
+  }
+  function changeOthers() {
+    const last = moved();
+    if (last) write(changeEqual(notes(), last.from, last.to));
+    setMoved(null);
   }
   /** The same note on the next string where it exists. */
   function changeString(by: 1 | -1) {
@@ -168,14 +261,56 @@ export function TakeScreen(props: {
     );
     if (place) change({ ...place });
   }
+  const shiftNote = (by: 1 | -1) => change({ slot: cursor().slot + by });
+  const lengthen = (by: 1 | -1) => change({ length: (chosen()?.length ?? 0) + by });
+
+  /** What each key does. Returns false for those that are not of the tablature. */
+  function press({ key, ctrlKey, metaKey, shiftKey }: KeyboardEvent): boolean {
+    const isHeld = ctrlKey || metaKey;
+    const { slot, string } = cursor();
+    const arrow = ARROWS[key];
+    if (arrow) {
+      const [across, up] = arrow;
+      if (isHeld) across ? shiftNote(across) : up && changeString(up);
+      else if (shiftKey && across) goToNote(across);
+      else goTo(slot + across, string + up);
+      return true;
+    }
+    if (isHeld) {
+      if (key.toLowerCase() !== "z") return false;
+      undo();
+      return true;
+    }
+    const how = TECHNIQUES[key.toLowerCase()];
+    if (/^[0-9]$/.test(key)) type(key);
+    else if (key.toLowerCase() === "x") setFret(null);
+    else if (key === "Delete" || key === "Backspace") remove();
+    else if (key === "+") lengthen(1);
+    else if (key === "-") lengthen(-1);
+    else if (how) setHow(how);
+    else if (key === "Enter" && others() > 0) changeOthers();
+    else if (key === " ") now() === null ? play(sound() ? "sound" : "tab") : halt();
+    else return false;
+    return true;
+  }
+  const onKey = (event: KeyboardEvent) => {
+    const at = event.target as HTMLElement | null;
+    if (state() !== "ready" || event.altKey || at?.closest("input, select, dialog")) return;
+    // A button that has the focus answers to its own keys.
+    if ((event.key === " " || event.key === "Enter") && at?.closest("button")) return;
+    if (press(event)) event.preventDefault();
+  };
+  document.addEventListener("keydown", onKey);
+  onCleanup(() => document.removeEventListener("keydown", onKey));
+
+  const choose = ({ note, slot, string }: TabPlace) => goTo(note?.slot ?? slot, string);
   /** Everything a sixteenth earlier or later. */
   function shift(by: 1 | -1) {
     const last = bars() * SLOTS_PER_BAR;
-    const moved = notes().map((note) => ({ ...note, slot: note.slot + by }));
-    if (moved.some(({ slot, length }) => slot < 0 || slot + length > last)) return;
-    touched();
-    setChosen(null);
-    setNotes(moved);
+    const next = notes().map((note) => ({ ...note, slot: note.slot + by }));
+    if (next.some(({ slot, length }) => slot < 0 || slot + length > last)) return;
+    write(next);
+    setCursor({ ...cursor(), slot: Math.max(0, cursor().slot + by) });
     setSound((now) => now && { ...now, lead: now.lead - by * slot });
   }
 
@@ -204,7 +339,9 @@ export function TakeScreen(props: {
       setSaved(kept);
       const title = `bassup-${timestamp(new Date(at))}`;
       const names = tuned.strings.map(({ letter, accidental }) => letter + accidental);
-      const text = `${kept.name} · ${bpm} BPM\n\n${tabText(kept.notes, names)}\n`;
+      const saw = sight();
+      const camera = saw ? `\n${t().cameraSaw(saw.seen, saw.all)}\n` : "";
+      const text = `${kept.name} · ${bpm} BPM\n\n${tabText(kept.notes, names)}\n${camera}`;
       setFiles([
         { name: `${title}.txt`, blob: new Blob([text], { type: "text/plain" }) },
         ...(audio ? [{ name: `${title}.wav`, blob: audio }] : []),
@@ -222,47 +359,69 @@ export function TakeScreen(props: {
       {sign}
     </button>
   );
-  const editor = (note: TabNote) => (
-    <section class="editor">
-      <div>
-        <span>{t().fretLabel}</span>
-        {move(t().lowerFret, "−", () => change({ fret: (note.fret ?? 0) - 1 }))}
-        {move(t().higherFret, "+", () => {
-          if ((note.fret ?? -1) < instrument().frets) change({ fret: (note.fret ?? -1) + 1 });
-        })}
-      </div>
-      <div>
-        <span>{t().whichString}</span>
-        {move(t().lowerString, "↓", () => changeString(-1))}
-        {move(t().higherString, "↑", () => changeString(1))}
-      </div>
-      <div>
-        <span>{t().moment}</span>
-        {move(t().earlier, "←", () => change({ slot: note.slot - 1 }))}
-        {move(t().later, "→", () => change({ slot: note.slot + 1 }))}
-      </div>
-      <div>
-        <span>{t().duration}</span>
-        {move(t().shorter, "−", () => change({ length: note.length - 1 }))}
-        {move(t().longer, "+", () => change({ length: note.length + 1 }))}
-      </div>
-      <select
-        aria-label={t().technique}
-        value={note.fret === null ? "muted" : (note.how ?? "")}
-        onChange={(event) => {
-          const how = event.currentTarget.value;
-          if (how === "muted") change({ fret: null, how: undefined });
-          else
-            change({ fret: note.fret ?? 0, how: (how || undefined) as TabTechnique | undefined });
-        }}
-      >
-        <option value="">{t().plucked}</option>
-        <option value="muted">{t().mutedHit}</option>
-        <For each={TECHNIQUES}>
-          {(how) => <option value={how}>{t().tabTechniques[how]}</option>}
+  /** Each one tells its key. */
+  const tool = (label: string, sign: JSX.Element, key: string, action: () => void) => (
+    <button type="button" aria-label={label} title={`${label} (${key})`} onClick={action}>
+      {sign}
+    </button>
+  );
+  const editor = () => (
+    <section class="editor" aria-label={t().correct}>
+      <div class="frets">
+        <For each={Array.from({ length: instrument().frets + 1 }, (_, fret) => fret)}>
+          {(fret) => (
+            <button
+              type="button"
+              aria-label={`${t().fretLabel} ${fret}`}
+              aria-pressed={chosen()?.fret === fret}
+              onClick={() => setFret(fret)}
+            >
+              {fret}
+            </button>
+          )}
         </For>
-      </select>
-      <IconButton icon="trash" label={t().deleteNote} onClick={remove} />
+      </div>
+      <div class="tools">
+        {tool(t().mutedHit, "x", "X", () => setFret(null))}
+        <For each={Object.entries(TECHNIQUES)}>
+          {([key, how]) => (
+            <button
+              type="button"
+              aria-pressed={chosen()?.how === how}
+              title={`${t().tabTechniques[how]} (${key.toUpperCase()})`}
+              onClick={() => setHow(how)}
+            >
+              {t().tabTechniques[how]}
+            </button>
+          )}
+        </For>
+        <span>{t().duration}</span>
+        {tool(t().shorter, "−", "−", () => lengthen(-1))}
+        {tool(t().longer, "+", "+", () => lengthen(1))}
+        <span>{t().moveNote}</span>
+        {tool(t().earlier, "←", "Ctrl ←", () => shiftNote(-1))}
+        {tool(t().later, "→", "Ctrl →", () => shiftNote(1))}
+        {tool(t().lowerString, "↓", "Ctrl ↓", () => changeString(-1))}
+        {tool(t().higherString, "↑", "Ctrl ↑", () => changeString(1))}
+        {tool(t().deleteNote, <Icon name="trash" />, t().deleteKey, remove)}
+        <button type="button" disabled={past().length === 0} title="Ctrl Z" onClick={undo}>
+          {t().undo}
+        </button>
+        <Show when={others() > 0}>
+          <button type="button" class="primary" title="Enter" onClick={changeOthers}>
+            {t().changeOthers(others())}
+          </button>
+        </Show>
+      </div>
+      <p class="keys">{t().editKeys}</p>
+      <p class="hidden-text" role="status">
+        {t().cursorAt(
+          Math.floor(cursor().slot / SLOTS_PER_BAR) + 1,
+          (cursor().slot % SLOTS_PER_BAR) + 1,
+          t().stringLabel(stringNumber(tuned, cursor().string)),
+          chosen() ? tabLabel(chosen() as TabNote) : t().empty,
+        )}
+      </p>
     </section>
   );
 
@@ -332,9 +491,8 @@ export function TakeScreen(props: {
             {move(t().allLater, "→", () => shift(1))}
           </div>
         </div>
-        <Show when={chosen()} keyed fallback={<p class="editor">{t().editHint}</p>}>
-          {editor}
-        </Show>
+        <Show when={sight()}>{(saw) => <p>{t().cameraSaw(saw().seen, saw().all)}</p>}</Show>
+        {editor()}
         <Tab
           notes={notes()}
           bars={bars()}
@@ -342,64 +500,66 @@ export function TakeScreen(props: {
           from={from()}
           to={to()}
           now={now()}
-          chosen={chosen()}
+          cursor={cursor()}
           onChoose={choose}
         />
-        <label>
-          {t().nameLabel}
-          <input
-            type="text"
-            maxLength={60}
-            value={name()}
-            onInput={(event) => {
-              setFiles(null);
-              setName(event.currentTarget.value);
-            }}
-          />
-        </label>
-        <Show when={sound()}>
-          <Check
-            label={t().keepSound}
-            checked={withSound()}
-            onChange={(on) => {
-              setFiles(null);
-              setWithSound(on);
-            }}
-          />
-        </Show>
-        <Show
-          when={files()}
-          fallback={
-            <button type="button" class="primary" onClick={() => void save()}>
-              {t().saveBars(to() - from())}
+        <div class="keep">
+          <label>
+            {t().nameLabel}
+            <input
+              type="text"
+              maxLength={60}
+              value={name()}
+              onInput={(event) => {
+                setFiles(null);
+                setName(event.currentTarget.value);
+              }}
+            />
+          </label>
+          <Show when={sound()}>
+            <Check
+              label={t().keepSound}
+              checked={withSound()}
+              onChange={(on) => {
+                setFiles(null);
+                setWithSound(on);
+              }}
+            />
+          </Show>
+          <Show
+            when={files()}
+            fallback={
+              <button type="button" class="primary" onClick={() => void save()}>
+                {t().saveBars(to() - from())}
+              </button>
+            }
+          >
+            {(ready) => (
+              <div class="actions">
+                <p role="status">{t().takeSaved}</p>
+                <Show when={saved()}>
+                  {(kept) => (
+                    <button type="button" onClick={() => props.onPractice(kept())}>
+                      {t().practiseTake}
+                    </button>
+                  )}
+                </Show>
+                <SaveFiles files={ready} />
+              </div>
+            )}
+          </Show>
+          <Show when={!clip && !files()}>
+            <button type="button" onClick={() => props.onDone()}>
+              <Icon name="trash" />
+              {t().discardTake}
             </button>
-          }
-        >
-          {(ready) => (
-            <div class="actions">
-              <p role="status">{t().takeSaved}</p>
-              <Show when={saved()}>
-                {(kept) => (
-                  <button type="button" onClick={() => props.onPractice(kept())}>
-                    {t().practiseTake}
-                  </button>
-                )}
-              </Show>
-              <SaveFiles files={ready} />
-            </div>
-          )}
-        </Show>
+          </Show>
+        </div>
         <Show when={failed()}>
           <p class="error" role="alert">
             {t().saveFailed}
           </p>
         </Show>
-      </Show>
-      <Show when={!clip && !files()}>
-        <button type="button" onClick={() => props.onDone()}>
-          <Icon name="trash" />
-          {t().discardTake}
-        </button>
       </Show>
     </Inner>
   );

@@ -168,8 +168,8 @@
       "en": "The pulse"
     },
     "text": {
-      "es": "El pulso es el latido parejo de la música. Suenan cuatro tiempos y después lo llevás vos. Importa más ser parejo que ser rápido: con tres series limpias sube el tempo.",
-      "en": "The pulse is the steady beat of music. Four beats sound and then you keep it. Being steady matters more than being fast: three clean series raise the tempo."
+      "es": "El pulso es el latido parejo de la música. Suenan cuatro tiempos y después lo llevás vos. Importa más ser parejo que ser rápido: con series limpias sube el tempo.",
+      "en": "The pulse is the steady beat of music. Four beats sound and then you keep it. Being steady matters more than being fast: clean series raise the tempo."
     },
     "exercises": ["tempo-pulse"]
   },

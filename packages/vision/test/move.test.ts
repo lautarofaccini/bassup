@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type HandsFrame, isTapped, seeMove, seeStretch, wentTo } from "../src/index.ts";
+import { type HandsFrame, isTapped, seeMove, seeNote, seeStretch, wentTo } from "../src/index.ts";
 
 /** A hand with one finger per fret. */
 const hand = (fret: number, string = 3) =>
@@ -107,5 +107,24 @@ describe("the same note on another string", () => {
         high,
       ),
     ).toBeNull();
+  });
+});
+
+describe("what was seen of a note", () => {
+  it("is the place under a finger", () => {
+    const frames = film(() => [hand(5, 1)]);
+    const places = [
+      { string: 1, fret: 5 },
+      { string: 0, fret: 10 },
+    ];
+    expect(seeNote(frames, 1, places).place).toMatchObject({ string: 1, fret: 5 });
+  });
+
+  it("is at least where the hand was, also with one picture per second", () => {
+    const frames = [0.4, 1.4].map((at) => ({ at, hands: [hand(5)] }));
+    const { place: pressed, hand: near } = seeNote(frames, 1, place(12));
+    expect(pressed).toBeNull();
+    expect(near).toBeCloseTo(6.1);
+    expect(seeNote(frames, 3, place(12)).hand).toBeNull();
   });
 });

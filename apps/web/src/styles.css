@@ -650,6 +650,121 @@ a.button:active {
   }
 }
 
+/*
+ * A window with more width than height, as most notebooks: the places go to the side, and
+ * each screen fits without scrolling.
+ */
+@media (min-width: 40rem) and (max-height: 50rem) and (min-aspect-ratio: 1) {
+  :root {
+    --side: 5.75rem;
+  }
+  .places {
+    inset: 0 auto 0 0;
+    flex-direction: column;
+    width: var(--side);
+  }
+  .places button {
+    flex: 0 1 5.5rem;
+    flex-direction: column;
+    gap: 0.3rem;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+  }
+  .place {
+    max-width: calc(66rem + var(--side));
+    padding: 0 0 0 var(--side);
+  }
+  .hero,
+  .title {
+    height: 4.5rem;
+  }
+  .hero > svg {
+    display: none;
+  }
+  .hero .bar {
+    height: 100%;
+    padding-top: 0;
+  }
+  .hero h1 {
+    position: absolute;
+    inset: 0 auto 0 9rem;
+    align-items: center;
+    font-size: 2.6rem;
+  }
+  .hero h1 span {
+    max-width: none;
+    padding: 0;
+    font-size: 1.1rem;
+  }
+  .place .body {
+    gap: clamp(0.5rem, 2vh, 1rem) 2rem;
+    padding-block: clamp(0.5rem, 2vh, 1rem);
+  }
+  .goals li {
+    min-height: clamp(2.75rem, 9vh, 3.9rem);
+  }
+  .card {
+    gap: clamp(0.35rem, 1.2vh, 0.9rem);
+  }
+  .path .body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .path .body > * {
+    grid-column: 1 / -1;
+  }
+  .path .body > .wide {
+    grid-column: auto;
+    margin-top: 0;
+  }
+  .path .disciplines {
+    order: 1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(0.1rem, 1vh, 0.75rem) 2rem;
+  }
+  .gear .body {
+    row-gap: clamp(0.3rem, 1.2vh, 1rem);
+  }
+  .opened {
+    gap: 0.3rem;
+    padding-block: 0.5rem 0.7rem;
+  }
+  .bass:first-child {
+    margin-top: 0;
+  }
+  .device {
+    padding-bottom: 0.3rem;
+  }
+  .hero,
+  .title {
+    height: clamp(3.75rem, 11vh, 4.5rem);
+  }
+  .stage .tuning-strings {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    width: min(100%, 52rem);
+  }
+  .stage .tuning-strings button {
+    display: flex;
+    gap: 0.5rem;
+    padding-inline: 0.3rem;
+    white-space: nowrap;
+  }
+  .stage .tuning-strings i {
+    display: none;
+  }
+}
+
+@media (min-width: 40rem) and (max-height: 36rem) and (min-aspect-ratio: 1) {
+  .card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .card > :not(label) {
+    grid-column: 1 / -1;
+  }
+}
+
 .segments,
 .toggles {
   min-width: 0;
@@ -1034,6 +1149,57 @@ dialog[open] {
   gap: 1rem;
 }
 dialog p,
+/* What is taught, seen before it is read. */
+.lesson-picture {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 1rem;
+  width: min(100%, 60rem);
+  padding: 0.8rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+.setup .lesson-picture {
+  border: 4px solid var(--ink);
+}
+.lesson-picture p {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.4rem;
+  height: 100%;
+  padding: 0.4rem;
+  background: var(--red);
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.lesson-picture b {
+  font-family: var(--big);
+  font-size: clamp(2.8rem, 9vmin, 5.5rem);
+  font-weight: 400;
+  line-height: 1;
+}
+.lesson-picture .neck {
+  width: 100%;
+  height: auto;
+  max-height: 38vh;
+}
+.setup.teaching {
+  max-width: 60rem;
+}
+@media (max-width: 40rem) {
+  .lesson-picture {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lesson-picture p {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+}
 .lesson {
   font-size: 1.15rem;
   line-height: 1.5;
@@ -1246,6 +1412,35 @@ dialog::backdrop {
 .instead s {
   font-size: 0.7em;
   text-decoration-thickness: 0.09em;
+}
+.panel.ask .instead b {
+  background: var(--ink);
+  color: var(--paper);
+}
+.instead span {
+  font-size: 0.8em;
+}
+.count-in {
+  display: flex;
+  gap: 0.5rem;
+}
+.count-in b {
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+}
+.count-in .on {
+  background: var(--ink);
+  color: var(--paper);
+}
+.changed {
+  padding: 0.1em 0.5em;
+  background: var(--ink);
+  color: var(--paper);
+  text-transform: uppercase;
 }
 .instead b {
   padding: 0 0.1em 0.05em;
@@ -1702,19 +1897,6 @@ dialog::backdrop {
   background: var(--red);
   color: var(--ink);
 }
-@media (max-height: 30rem) {
-  .tuning-strings {
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    width: min(100%, 46rem);
-  }
-  .tuning-strings button {
-    display: flex;
-  }
-  .tuning-strings i {
-    display: none;
-  }
-}
 .needle {
   position: relative;
   width: min(100%, 36rem);
@@ -1798,11 +1980,50 @@ dialog::backdrop {
   gap: 0.6rem 1rem;
 }
 .editor {
-  min-height: 5.4rem;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
+  gap: 0.5rem;
   padding: 0.6rem 0;
   background: var(--paper);
   font-weight: 700;
+}
+/* Any fret is one press away. */
+.editor .frets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(2.2rem, 1fr));
+  gap: 0.25rem;
+}
+.editor .tools {
+  flex-wrap: wrap;
+}
+.editor :is(.frets, .tools) button {
+  min-width: 2.2rem;
+  min-height: 2.4rem;
+  padding: 0 0.6rem;
+}
+.editor .frets button {
+  padding: 0;
+}
+.editor [aria-pressed="true"] {
+  background: var(--red);
+}
+.editor .keys {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+/* The keys are for who has them. */
+@media (hover: none) {
+  .editor .keys {
+    display: none;
+  }
+}
+.measure .cursor {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 3;
 }
 @media (min-width: 60rem) {
   /* At hand while the tablature scrolls. */
@@ -2189,6 +2410,22 @@ dialog::backdrop {
     font-size: 0.9rem;
     line-height: 1.15;
   }
+  /* The new note has to be seen whole: what is said goes at its side. */
+  .exercise .panel:has(.changed) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .exercise .panel:has(.changed) .big {
+    height: 100%;
+    font-size: min(62cqh, 60cqw / var(--letters, 2));
+  }
+  .exercise .panel:has(.changed) .big h1 {
+    font-size: min(62cqh, 60cqw / var(--letters, 2));
+  }
+  .exercise .panel:has(.changed) .feedback {
+    max-width: 9.5rem;
+    padding-bottom: 0;
+  }
   .camera-dialog[open] {
     grid-template-columns: auto auto;
     align-items: center;
@@ -2241,5 +2478,136 @@ dialog::backdrop {
   .practice .ordinal b,
   .practice .neck .spot {
     animation: none;
+  }
+}
+
+/* The rest of the screens, in the same low and wide windows. */
+@media (min-width: 40rem) and (max-height: 62rem) and (min-aspect-ratio: 1) {
+  .setup {
+    gap: clamp(0.5rem, 1.8vh, 1.1rem);
+    padding-block: clamp(0.6rem, 2vh, 1.25rem);
+  }
+  .setup:has(> .list),
+  .setup.options {
+    max-width: 62rem;
+  }
+  .setup > .list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+  }
+  .options form {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: clamp(0.5rem, 1.8vh, 1rem) 1.5rem;
+  }
+  .options .toggles {
+    grid-column: 1 / -1;
+  }
+  .options form {
+    margin: 0;
+  }
+  .options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+  .options > :not(:nth-last-child(-n + 2)) {
+    grid-column: 1 / -1;
+  }
+  .switches [role="status"]:empty {
+    min-height: 0;
+  }
+  .welcome {
+    max-width: 62rem;
+  }
+  .welcome .body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: clamp(0.4rem, 1.5vh, 1rem) 2rem;
+    padding-block: clamp(0.4rem, 1.5vh, 1.25rem);
+  }
+  .welcome .instruments svg {
+    height: 13vh;
+  }
+  .welcome .instruments span {
+    min-height: 2.2rem;
+  }
+  .setup.teaching {
+    max-width: 76rem;
+  }
+  .teaching .lesson-picture {
+    width: 100%;
+  }
+  .teaching .lesson-picture .neck {
+    max-height: 46vh;
+  }
+  .teaching .lesson {
+    max-width: none;
+    font-size: clamp(1.15rem, 3vh, 1.6rem);
+  }
+  :is(.teaching, .welcome .body, .setup:has(> .list)) > .actions {
+    display: flex;
+    flex-direction: row-reverse;
+    gap: 1rem;
+  }
+  :is(.teaching, .welcome .body, .setup:has(> .list)) > .actions button {
+    flex: 1;
+  }
+  .welcome .body > :is(h2, p, .instruments, .actions) {
+    grid-column: 1 / -1;
+  }
+}
+
+.keep {
+  display: grid;
+  gap: 0.9rem;
+}
+/* With many bars only the tablature moves: the tools and the way to keep it stay in sight. */
+@media (min-width: 40rem) and (max-height: 62rem) and (min-aspect-ratio: 1) {
+  .setup.take {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding-bottom: 0.8rem;
+  }
+  .take > * {
+    flex-shrink: 0;
+  }
+  .take > .tab {
+    flex: 0 1 auto;
+    min-height: 7rem;
+    overflow-y: auto;
+  }
+  .take .player {
+    gap: 0.4rem 0.8rem;
+  }
+  .take .player label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .take .editor {
+    padding: 0;
+  }
+  .keep {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem 1rem;
+  }
+  .keep > label:first-child {
+    flex: 1 1 14rem;
+  }
+  .keep > .actions {
+    display: flex;
+    align-items: center;
+  }
+}
+@media (min-width: 40rem) and (max-height: 38rem) and (min-aspect-ratio: 1) {
+  .editor .keys {
+    display: none;
+  }
+  .editor :is(.frets, .tools) button {
+    min-height: 2.1rem;
   }
 }
