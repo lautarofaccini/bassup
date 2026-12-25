@@ -14,7 +14,7 @@ import {
   stepStates,
   streak,
 } from "@bassup/core";
-import { history, type Training } from "./progress.ts";
+import { history, type Training, training } from "./progress.ts";
 import { instrument, neckOptions, settings, tuning } from "./settings.ts";
 
 const DAY = 86_400_000;
@@ -81,6 +81,14 @@ export function pendingDisciplines(training: Training): DisciplineInfo[] {
       !assessed.includes(each.id) &&
       !each.needs.some(({ discipline }) => isUnknown(discipline)),
   );
+}
+
+/** Steps known, of any discipline, of who is not new to the instrument. */
+const EXPERIENCED = 4;
+
+export function isExperienced(): boolean {
+  const { doneOf } = readLevels(passedIds(training()));
+  return disciplines().reduce((sum, each) => sum + doneOf(each), 0) >= EXPERIENCED;
 }
 
 export const passedIds = ({ journey }: Training) =>

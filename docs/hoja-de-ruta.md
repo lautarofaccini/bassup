@@ -73,7 +73,9 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [x] Guía opcional: tónica y dibujo de la escala.
 - [x] Tablatura de lo tocado, que se puede corregir.
 - [x] Escuchar la toma, elegir qué parte guardar y descartar lo demás.
-- [ ] Medirlo con el bajo y con el celular.
+- [x] Medirlo con un riff rápido del dueño ([ADR 0040](adr/0040-escribir-lo-que-se-toco.md)).
+- [ ] Escribir menos notas de más, y no perder las más graves.
+- [ ] Medirlo con el celular y con otra música.
 - [ ] Más estilos de acompañamiento.
 
 ## 7. Tablaturas

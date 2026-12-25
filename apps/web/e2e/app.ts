@@ -25,6 +25,7 @@ export async function practise(page: Page, discipline: string, name: string) {
   await choose(page, discipline, name);
   await page.getByRole("button", { name: `Practicar: ${name}`, exact: true }).click();
   // The first time, its concept is explained.
+  await page.locator(".teaching, .stage").first().waitFor();
   const start = page.getByRole("button", { name: "Empezar" });
   if (await start.isVisible()) await start.click();
 }
@@ -75,4 +76,40 @@ export async function openWith(
   } finally {
     await browser?.close();
   }
+}
+
+/** Usual windows of a computer, with the bars of the browser and of the system. */
+const WINDOWS = [
+  { width: 1279, height: 650 },
+  { width: 1366, height: 650 },
+  { width: 1536, height: 730 },
+  { width: 1920, height: 960 },
+  { width: 1024, height: 600 },
+];
+
+/** Nobody has to scroll on a computer: neither the page nor a part of it. */
+export async function fits(page: Page, name: string) {
+  const before = page.viewportSize();
+  for (const size of WINDOWS) {
+    await page.setViewportSize(size);
+    const hidden = () =>
+      page.evaluate(() =>
+        [document.documentElement, ...document.querySelectorAll("main, main *")].flatMap((each) => {
+          const { overflowY } = getComputedStyle(each);
+          const isPage = each === document.documentElement;
+          if (!isPage && overflowY !== "auto" && overflowY !== "scroll") return [];
+          const more = each.scrollHeight - each.clientHeight;
+          return more > 1
+            ? [`${isPage ? "page" : each.className || each.tagName}: ${more} px`]
+            : [];
+        }),
+      );
+    await expect
+      .soft(
+        async () => expect(await hidden()).toEqual([]),
+        `${name} in ${size.width}x${size.height}`,
+      )
+      .toPass({ timeout: 3000 });
+  }
+  if (before) await page.setViewportSize(before);
 }

@@ -1,5 +1,5 @@
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
-import { choose, go, withoutMicrophone } from "./app.ts";
+import { choose, fits, go, withoutMicrophone } from "./app.ts";
 import { backup, load } from "./backup.ts";
 import { CALIBRATION, writeBass } from "./bass.ts";
 import { returning } from "./returning.ts";
@@ -96,8 +96,8 @@ test("each discipline goes on by itself, and goals review what is known", async 
   await go(page, "Camino");
   await expect(page.locator(".opened .done")).toHaveCount(2);
   await expect(page.locator(".chosen-step")).toContainText("Una nota por todo el mástil");
-  // Enough to start with intervals, and not with technique: it also needs the pulse.
-  await expect(page.locator(".track .open")).toHaveCount(6);
+  // Enough to start with intervals and scales, and not with technique: it also needs the pulse.
+  await expect(page.locator(".track .open")).toHaveCount(8);
   await page.close();
 });
 
@@ -141,6 +141,11 @@ test("a minute of practice ends by itself and counts", async ({ baseURL }, info)
     await expect(page.getByRole("button", { name: "Listo" })).toBeVisible({ timeout: 110_000 });
     await expect(page.locator(".list")).toContainText(/Cuerdas al aire \d+\/\d+/);
     await expect(page.getByText("Racha: 1 día")).toBeVisible();
+    // A long practice has many exercises.
+    await page.locator(".list").evaluate((list) => {
+      for (let i = 0; i < 11; i++) list.append(list.children[0]?.cloneNode(true) ?? "");
+    });
+    await fits(page, "summary of a session");
   });
 });
 

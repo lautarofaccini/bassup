@@ -1,5 +1,5 @@
 import { SLOTS_PER_BAR, SLOTS_PER_BEAT, type TabNote, type Tuning, tabLabel } from "@bassup/core";
-import { createMemo, For, Index, Show } from "solid-js";
+import { createEffect, createMemo, For, Index, on, Show } from "solid-js";
 import { t } from "./settings.ts";
 
 const SLOT = 26;
@@ -24,7 +24,7 @@ export function Tab(props: {
   to: number;
   /** Bar that sounds now, with its fraction. */
   now: number | null;
-  chosen: TabNote | null;
+  cursor: Omit<TabPlace, "note">;
   onChoose: (place: TabPlace) => void;
 }) {
   const strings = () => props.tuning.strings.length;
@@ -35,7 +35,10 @@ export function Tab(props: {
     for (const note of props.notes) bars[Math.floor(note.slot / SLOTS_PER_BAR)]?.push(note);
     return bars;
   });
-  const x = ({ slot }: TabNote) => ((slot % SLOTS_PER_BAR) + 0.5) * SLOT;
+  const isAt = ({ slot, string }: TabNote) =>
+    slot === props.cursor.slot && string === props.cursor.string;
+  const isHere = (bar: number) => Math.floor(props.cursor.slot / SLOTS_PER_BAR) === bar;
+  const x = ({ slot }: Pick<TabNote, "slot">) => ((slot % SLOTS_PER_BAR) + 0.5) * SLOT;
 
   function choose(event: MouseEvent, bar: number, notes: readonly TabNote[]) {
     const box = (event.currentTarget as Element).getBoundingClientRect();
@@ -57,8 +60,17 @@ export function Tab(props: {
     props.onChoose({ slot, string, note: near ?? null });
   }
 
+  let list: HTMLDivElement | undefined;
+  const inSight = createMemo(() =>
+    Math.floor(props.now === null ? props.cursor.slot / SLOTS_PER_BAR : props.now),
+  );
+  createEffect(
+    on(inSight, (bar) => list?.children[bar]?.scrollIntoView({ block: "nearest" }), {
+      defer: true,
+    }),
+  );
   return (
-    <div class="tab">
+    <div class="tab" ref={list}>
       <Index each={byBar()}>
         {(notes, bar) => (
           <button
@@ -90,7 +102,7 @@ export function Tab(props: {
               </For>
               <For each={notes()}>
                 {(note) => (
-                  <g classList={{ chosen: note === props.chosen }}>
+                  <g classList={{ chosen: isAt(note) }}>
                     <line
                       class="long"
                       x1={x(note)}
@@ -112,6 +124,15 @@ export function Tab(props: {
                   </g>
                 )}
               </For>
+              <Show when={isHere(bar)}>
+                <rect
+                  class="cursor"
+                  x={x(props.cursor) - SLOT / 2}
+                  y={y(props.cursor.string) - LANE / 2}
+                  width={SLOT}
+                  height={LANE}
+                />
+              </Show>
               <Show when={props.now !== null && Math.floor(props.now) === bar}>
                 <line
                   class="now"

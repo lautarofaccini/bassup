@@ -24,7 +24,7 @@ Ningún clic que se oiga bien por parlantes deja de confundir al detector.
 - **El resultado llega al final de la serie.** Es el modo diferido del ADR 0007.
 - **Se mide la regularidad.** El retraso del equipo no se conoce, así que cada serie se compara con su propio retraso habitual, entre −120 y 400 ms. Tocar siempre igual de tarde no se marca como error.
 - **Serie limpia:** todas las notas, ninguna de más y cada una a menos del 20 % de su duración del pulso (entre 40 y 90 ms).
-- **Tres limpias seguidas** suben 5 bpm; tres falladas bajan 5. Entre 40 y 200 bpm. La serie cambia al salir limpia o después de tres intentos.
+- **Tres limpias seguidas** (dos, o una sin ningún error, para quien ya sabe cuatro pasos: sube un 15 % y arranca más rápido) suben 5 bpm; tres falladas bajan 5. Entre 40 y 200 bpm. La serie cambia al salir limpia o después de tres intentos.
 - Los tres toques de control no funcionan durante la serie: pueden ser parte del ejercicio.
 
 ## Decisión: oído

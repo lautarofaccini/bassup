@@ -1,7 +1,5 @@
-import { isDesktop, nativeDevices } from "@bassup/audio";
 import { STRING_COUNTS, tuningLibrary } from "@bassup/content";
 import {
-  isNatural,
   NOTATIONS,
   type Note,
   parseNote,
@@ -9,61 +7,15 @@ import {
   SPELLINGS,
   stringNumber,
 } from "@bassup/core";
-import { createResource, createSignal, For, type JSX, Show } from "solid-js";
-import { reconcile } from "solid-js/store";
+import { createSignal, For, type JSX, Show } from "solid-js";
 import { isCalibrated } from "./calibration.ts";
 import { Download } from "./Download.tsx";
-import { Check, Choice } from "./fields.tsx";
-import { LANGUAGES, type Language } from "./i18n.ts";
+import { Choice } from "./fields.tsx";
 import { Icon, IconButton, type IconName, Segments } from "./icons.tsx";
 import { thickness } from "./Neck.tsx";
-import { noteName, openName, shortName, tuningOptions } from "./names.ts";
+import { openName, shortName, tuningOptions } from "./names.ts";
 import { type Moves, PlaceScreen } from "./Shell.tsx";
-import {
-  A4,
-  CUSTOM,
-  FRETS,
-  setCustomTuning,
-  setSettings,
-  settings,
-  t,
-  tuning,
-  ZONES,
-} from "./settings.ts";
-import { VersionInfo } from "./Update.tsx";
-import { PlaysWith } from "./Welcome.tsx";
-
-/** Turns each one on or off. Keeps the ones that are off. */
-function Toggles(props: {
-  label: string;
-  options: readonly (readonly [number, string])[];
-  skipped: readonly number[];
-  onChange: (skipped: number[]) => void;
-}) {
-  const isOff = (value: number) => props.skipped.includes(value);
-  return (
-    <fieldset class="toggles">
-      <legend>{props.label}</legend>
-      <For each={props.options}>
-        {([value, text]) => (
-          <button
-            type="button"
-            aria-pressed={!isOff(value)}
-            onClick={() =>
-              props.onChange(
-                isOff(value)
-                  ? props.skipped.filter((each) => each !== value)
-                  : [...props.skipped, value],
-              )
-            }
-          >
-            {text}
-          </button>
-        )}
-      </For>
-    </fieldset>
-  );
-}
+import { CUSTOM, setCustomTuning, setSettings, settings, t, tuning } from "./settings.ts";
 
 /** Lowest and highest open string. */
 const OPEN = { bass: [21, 55], guitar: [28, 67] } as const;
@@ -129,16 +81,6 @@ function CustomTuning() {
       </For>
     </>
   );
-}
-
-/** Names are only known after the permission was given once. */
-async function inputDevices(): Promise<[string, string][]> {
-  if (isDesktop()) return (await nativeDevices()).map(({ id, name }) => [id, name]);
-  const all = (await navigator.mediaDevices?.enumerateDevices()) ?? [];
-  return all
-    .filter((d) => d.kind === "audioinput" && d.label && d.deviceId !== "default")
-    .filter((d) => d.deviceId !== "communications")
-    .map((d) => [d.deviceId, d.label]);
 }
 
 const tuningName = () => {
@@ -233,22 +175,9 @@ export function Gear(
     onCalibrate: () => void;
     onCamera: () => void;
     onProfile: () => void;
-    onTrials: () => void;
-    onLicenses: () => void;
+    onMore: () => void;
   },
 ): JSX.Element {
-  const [devices] = createResource(inputDevices, { initialValue: [] });
-  const strings = () =>
-    tuning()
-      .strings.map(
-        (note, string) =>
-          [string, `${stringNumber(tuning(), string)} · ${openName(note)}`] as const,
-      )
-      .toReversed();
-  const notes = () =>
-    Array.from({ length: 12 }, (_, note) => note)
-      .filter((note) => settings.accidentals || isNatural(note))
-      .map((note) => [note, noteName(note)] as const);
   const inUse = (on: boolean) => (on ? t().isOn : t().isOff);
   /** The name of the switch that was pressed last: an icon alone may not be enough. */
   const [told, setTold] = createSignal<string | null>(null);
@@ -322,90 +251,10 @@ export function Gear(
         <Icon name="user" />
         {t().profile}
       </button>
-      <details>
-        <summary>{t().more}</summary>
-        <form onSubmit={(event) => event.preventDefault()}>
-          <Toggles
-            label={t().strings}
-            options={strings()}
-            skipped={settings.skippedStrings}
-            onChange={(skipped) => setSettings("skippedStrings", skipped)}
-          />
-          <Toggles
-            label={t().notes}
-            options={notes()}
-            skipped={settings.skippedNotes}
-            onChange={(skipped) => setSettings("skippedNotes", skipped)}
-          />
-          <Choice
-            label={t().zone}
-            value={settings.zone}
-            options={ZONES.map((fret) => [fret, String(fret)] as const)}
-            onChange={(zone) => setSettings("zone", zone)}
-          />
-          <Check
-            label={t().accidentals}
-            checked={settings.accidentals}
-            onChange={(on) => setSettings("accidentals", on)}
-          />
-          <Show when={devices().length > 0}>
-            <Choice
-              label={t().soundInput}
-              value={settings.deviceId}
-              options={[["", t().systemDefault], ...devices()]}
-              onChange={(id) => setSettings("deviceId", id)}
-            />
-          </Show>
-          <Show when={settings.instrument === "bass"} fallback={<PlaysWith />}>
-            <Segments
-              label={t().goingDown}
-              shown
-              value={settings.rakes ? "rake" : "alternate"}
-              options={[
-                ["rake", t().goesDown.rake],
-                ["alternate", t().goesDown.alternate],
-              ]}
-              onChange={(how) => setSettings("rakes", how === "rake")}
-            />
-          </Show>
-          <Show when={Object.keys(settings.habits).length > 0}>
-            <button type="button" onClick={() => setSettings("habits", reconcile({}))}>
-              {t().forgetFingers}
-            </button>
-          </Show>
-          <Choice
-            label={t().a4}
-            value={settings.a4Hz}
-            options={A4.map((hz) => [hz, `${hz} Hz`] as const)}
-            onChange={(a4Hz) => setSettings("a4Hz", a4Hz)}
-          />
-          <Choice
-            label={t().frets}
-            value={settings.frets}
-            options={FRETS.map((frets) => [frets, String(frets)] as const)}
-            onChange={(frets) => setSettings("frets", frets)}
-          />
-          <Check
-            label={t().leftHanded}
-            checked={settings.leftHanded}
-            onChange={(on) => setSettings("leftHanded", on)}
-          />
-          <Choice
-            label={t().language}
-            value={settings.language}
-            options={Object.entries(LANGUAGES) as [Language, string][]}
-            onChange={(language) => setSettings("language", language)}
-          />
-        </form>
-        <button type="button" class="wide" onClick={props.onTrials}>
-          <Icon name="flask" />
-          {t().trials}
-        </button>
-        <VersionInfo />
-        <button type="button" class="plain" onClick={props.onLicenses}>
-          {t().licenses}
-        </button>
-      </details>
+      <button type="button" class="wide" onClick={props.onMore}>
+        <Icon name="gear" />
+        {t().more}
+      </button>
     </PlaceScreen>
   );
 }

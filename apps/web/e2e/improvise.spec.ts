@@ -1,6 +1,18 @@
-import { expect, test } from "@playwright/test";
-import { go, openWith } from "./app.ts";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { fits, go, openWith } from "./app.ts";
 import { CALIBRATION, writeBass } from "./bass.ts";
+
+/** The first note of the second bar: two digits are one fret, and a letter is a technique. */
+async function editFromTheKeyboard(page: Page, bars: Locator) {
+  const bar = bars.nth(1);
+  await bar.press("Enter");
+  await page.keyboard.type("12");
+  await expect(bar).toHaveAttribute("aria-label", /: 12/);
+  await page.keyboard.press("Control+z");
+  await expect(bar).not.toHaveAttribute("aria-label", /: 12/);
+  await page.keyboard.press("x");
+  await expect(bar).toHaveAttribute("aria-label", /: x/);
+}
 
 test("an improvisation becomes a tablature that can be corrected and kept", async ({
   baseURL,
@@ -41,10 +53,8 @@ test("an improvisation becomes a tablature that can be corrected and kept", asyn
     await page.getByRole("button", { name: "Escuchar la tablatura" }).click();
     await page.getByRole("button", { name: "Parar" }).click();
 
-    // The first note of the bar, from the keyboard, becomes a muted hit.
-    await bars.nth(1).press("Enter");
-    await page.getByLabel("Técnica").selectOption("muted");
-    await expect(bars.nth(1)).toHaveAttribute("aria-label", /: x/);
+    await fits(page, "tablature");
+    await editFromTheKeyboard(page, bars);
     const edited = await bars.nth(1).getAttribute("aria-label");
     await page.getByLabel("Desde el compás").selectOption({ label: "2" });
     await page.getByLabel("Hasta el compás").selectOption({ label: "2" });

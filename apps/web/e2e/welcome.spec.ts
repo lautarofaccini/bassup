@@ -16,7 +16,7 @@ test.describe("in Spanish", () => {
     await page.reload();
     await page.getByRole("button", { name: "Mi equipo", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Drop A" })).toBeVisible();
-    await page.getByText("Más opciones").click();
+    await page.getByRole("button", { name: "Más opciones" }).click();
     await expect(page.getByLabel("Mástil para zurdos")).toBeChecked();
   });
 });

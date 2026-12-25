@@ -198,7 +198,7 @@
       },
       "needs": [
         {
-          "discipline": "intervals",
+          "discipline": "fretboard",
           "steps": 2
         }
       ],
@@ -669,7 +669,7 @@
       },
       "needs": [
         {
-          "discipline": "intervals",
+          "discipline": "fretboard",
           "steps": 2
         }
       ],

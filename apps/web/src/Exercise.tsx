@@ -190,6 +190,33 @@ export function Steps(props: {
 /** A short name for the big letters: "C (Do)" is read, and "C" is seen. */
 export const shortName = (name: string) => name.replace(/ \(.*\)$/, "").replace(/^.*\//, "");
 
+/** The beats before it starts. The big letters are for the note. */
+export function Count(props: { beats: number; now: number }) {
+  return (
+    <span class="count-in" aria-hidden="true">
+      <For each={Array.from({ length: props.beats }, (_, i) => i)}>
+        {(i) => <b classList={{ on: i <= props.now }}>{i + 1}</b>}
+      </For>
+    </span>
+  );
+}
+
+/** The note that is on, and the one that comes right after it. */
+export function Coming(props: { now: string; next: string }) {
+  const [now, next] = [() => shortName(props.now), () => shortName(props.next)];
+  return (
+    <p
+      class="instead"
+      aria-hidden="true"
+      style={{ "--letters": now().length + next().length + 1.5 }}
+    >
+      <span>{now()}</span>
+      <Icon name="arrow" />
+      <b>{next()}</b>
+    </p>
+  );
+}
+
 /** What was played, and what was asked instead when it can be told. */
 export function Instead(props: { played: string; asked: string | null }) {
   const played = () => shortName(props.played);

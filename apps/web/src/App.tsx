@@ -9,15 +9,13 @@ import { Calibration, Dots } from "./Calibration.tsx";
 import { CameraCorner } from "./CameraCorner.tsx";
 import { sight, useCamera } from "./camera.ts";
 import type { Clip } from "./clips.ts";
-import { Follow } from "./Follow.tsx";
-import { type Lesson, LessonScreen, newLesson } from "./Help.tsx";
+import { type Lesson, newLesson } from "./Help.tsx";
 import { Home } from "./Home.tsx";
 import { type JamPlan, planJam } from "./jam.ts";
 import { JAM_SECONDS, SONG_LOOP_SECONDS, TEST_SECONDS, TRIAL_SECONDS } from "./lengths.ts";
 import { keepAwake, type Listening, openTuner, startListening } from "./listen.ts";
 import { Path } from "./Path.tsx";
 import { Play } from "./Play.tsx";
-import { Practice, Summary } from "./Practice.tsx";
 import {
   keepProgress,
   loadPast,
@@ -26,18 +24,27 @@ import {
   switchInstrument,
 } from "./progress.ts";
 import type { Progress } from "./questions.ts";
-import { Session, type SessionPlan, SessionSummary, type SessionSummaryData } from "./Session.tsx";
+import type { SessionPlan, SessionSummaryData } from "./Session.tsx";
 import { PLACES, type PlaceName } from "./Shell.tsx";
 import { saveSettings, setSettings, settings, t } from "./settings.ts";
 import { type KeptSong, newSong, type SongPlace, songs } from "./songs.ts";
 import { CHORD_SECONDS } from "./strumming.ts";
-import { Tempo, TempoSummary, type TempoSummaryData } from "./Tempo.tsx";
+import type { TempoSummaryData } from "./Tempo.tsx";
 import type { TrialReport } from "./Trials.tsx";
 import type { Take } from "./take.ts";
 import { Welcome } from "./Welcome.tsx";
 
 const songScreens = () => import("./songScreens.ts");
+const practiceScreens = () => import("./practiceScreens.ts");
 const gearScreens = () => import("./gearScreens.ts");
+const Follow = lazy(async () => ({ default: (await practiceScreens()).Follow }));
+const LessonScreen = lazy(async () => ({ default: (await practiceScreens()).LessonScreen }));
+const Practice = lazy(async () => ({ default: (await practiceScreens()).Practice }));
+const Summary = lazy(async () => ({ default: (await practiceScreens()).Summary }));
+const Session = lazy(async () => ({ default: (await practiceScreens()).Session }));
+const SessionSummary = lazy(async () => ({ default: (await practiceScreens()).SessionSummary }));
+const Tempo = lazy(async () => ({ default: (await practiceScreens()).Tempo }));
+const TempoSummary = lazy(async () => ({ default: (await practiceScreens()).TempoSummary }));
 const SongScreen = lazy(async () => ({ default: (await songScreens()).SongScreen }));
 const SongRun = lazy(async () => ({ default: (await songScreens()).SongRun }));
 const Jam = lazy(async () => ({ default: (await songScreens()).Jam }));
@@ -52,14 +59,16 @@ const AmpTest = lazy(async () => ({ default: (await gearScreens()).AmpTest }));
 const TestSummary = lazy(async () => ({ default: (await gearScreens()).TestSummary }));
 const Trials = lazy(async () => ({ default: (await gearScreens()).Trials }));
 const TrialRun = lazy(async () => ({ default: (await gearScreens()).TrialRun }));
+const Options = lazy(async () => ({ default: (await gearScreens()).Options }));
 const TrialSummary = lazy(async () => ({ default: (await gearScreens()).TrialSummary }));
 
 /** They are small, and nobody should wait for them later. */
 const PRELOAD_MS = 1500;
 
 /** What the player asked for. */
+type FreeRequest = { kind: "free"; exercise: Exercise };
 type Request =
-  | { kind: "free"; exercise: Exercise }
+  | FreeRequest
   | { kind: "session"; plan: SessionPlan }
   | { kind: "trial"; trial: Trial }
   | { kind: "ampTest" }
@@ -99,6 +108,7 @@ type Screen =
         | "known"
         | "profile"
         | "camera"
+        | "options"
         | "trials"
         | "licenses";
     }
@@ -110,7 +120,7 @@ type Screen =
   | { at: "trial"; trial: Trial; listening: Listening }
   | { at: "trialSummary"; report: TrialReport }
   | { at: "playing"; heard: number; input: AudioInput; gate: number; request: Request }
-  | { at: "lesson"; lesson: Lesson; request: Request }
+  | { at: "lesson"; lesson: Lesson; request: FreeRequest }
   | { at: "follow"; exercise: Exercise; past: Past }
   | { at: "session"; plan: SessionPlan; listening: Listening | null }
   | { at: "sessionSummary"; summary: SessionSummaryData }
@@ -123,7 +133,7 @@ type Screen =
   | { at: "testSummary"; result: TestResult };
 
 /** Where "back" goes. What is not here goes to the first place. */
-const PARENT: Partial<Record<Screen["at"], "path" | "play" | "gear" | "trials">> = {
+const PARENT: Partial<Record<Screen["at"], "path" | "play" | "gear" | "options" | "trials">> = {
   lesson: "path",
   follow: "path",
   practice: "path",
@@ -133,8 +143,9 @@ const PARENT: Partial<Record<Screen["at"], "path" | "play" | "gear" | "trials">>
   known: "path",
   profile: "gear",
   camera: "gear",
-  trials: "gear",
-  licenses: "gear",
+  options: "gear",
+  trials: "options",
+  licenses: "options",
   trial: "trials",
   trialSummary: "trials",
   test: "trials",
@@ -172,7 +183,7 @@ export function App() {
   /** The latest place: the tuner goes back to it. */
   let place: PlaceName = "today";
   const preload = setTimeout(() => {
-    for (const load of [gearScreens, songScreens]) load().catch(console.warn);
+    for (const load of [practiceScreens, gearScreens, songScreens]) load().catch(console.warn);
   }, PRELOAD_MS);
   onCleanup(() => clearTimeout(preload));
   let stop = () => {};
@@ -333,9 +344,11 @@ export function App() {
   };
   function practice(request: Request) {
     keepProgress();
-    const lesson = request.kind === "free" ? newLesson(request.exercise) : undefined;
-    if (lesson) show({ at: "lesson", lesson, request });
-    else void start(request);
+    if (request.kind === "free") {
+      const lesson = newLesson(request.exercise);
+      if (lesson) return show({ at: "lesson", lesson, request });
+    }
+    void start(request);
   }
   async function practiseClip({ id, profileId, at, name, notes, tuning, bars, bpm }: Clip) {
     const song = newSong(name, songOfTab(name, notes, { bars, bpm, tuning }), {
@@ -439,11 +452,17 @@ export function App() {
             onCalibrate={() => start({ kind: "calibrate" })}
             onCamera={() => show({ at: "camera" })}
             onProfile={() => show({ at: "profile" })}
-            onTrials={() => show({ at: "trials" })}
-            onLicenses={() => show({ at: "licenses" })}
+            onMore={() => show({ at: "options" })}
             onTune={tune}
             onInstrument={learn}
             onGo={go}
+          />
+        </Match>
+        <Match when={screen().at === "options"}>
+          <Options
+            onTrials={() => show({ at: "trials" })}
+            onLicenses={() => show({ at: "licenses" })}
+            onBack={goBack}
           />
         </Match>
         <Match when={screen().at === "profile"}>
@@ -457,7 +476,12 @@ export function App() {
         </Match>
         <Match when={when("lesson")} keyed>
           {({ lesson, request }) => (
-            <LessonScreen lesson={lesson} onStart={() => start(request)} onBack={goBack} />
+            <LessonScreen
+              lesson={lesson}
+              exercise={request.exercise}
+              onStart={() => start(request)}
+              onBack={goBack}
+            />
           )}
         </Match>
         <Match when={when("jam")} keyed>

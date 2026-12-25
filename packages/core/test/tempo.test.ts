@@ -7,6 +7,7 @@ import {
   judgeTempo,
   nextTempo,
   parseNote,
+  QUICK,
   seriesOf,
   type TempoLevel,
   tempoAfter,
@@ -86,7 +87,8 @@ test("tells who rushes from who drags", () => {
 });
 
 test("three clean runs speed it up, and five failed ones in a row slow it down", () => {
-  const after = (start: TempoLevel, ...runs: boolean[]) => runs.reduce(nextTempo, start);
+  const after = (start: TempoLevel, ...runs: boolean[]) =>
+    runs.reduce<TempoLevel>((level, clean) => nextTempo(level, { clean }), start);
   const start = { bpm: 60, streak: 0 };
   expect(after(start, true, true, true)).toEqual({ bpm: 65, streak: 0 });
   expect(after(start, true, true, false, true, true)).toEqual({ bpm: 65, streak: 0 });
@@ -94,6 +96,19 @@ test("three clean runs speed it up, and five failed ones in a row slow it down",
   expect(after(start, false, false, false, false, false)).toEqual({ bpm: 55, streak: 0 });
   expect(after({ bpm: 40, streak: 0 }, false, false, false, false, false).bpm).toBe(40);
   expect(after({ bpm: 200, streak: 0 }, true, true, true).bpm).toBe(200);
+});
+
+test("who already plays goes faster at once, until it is hard", () => {
+  const next = (bpm: number, streak: number, clean: boolean, perfect = false) =>
+    nextTempo({ bpm, streak }, { clean, perfect }, QUICK);
+  expect(next(80, 0, true, true)).toEqual({ bpm: 90, streak: 0 });
+  expect(next(120, 0, true, true)).toEqual({ bpm: 140, streak: 0 });
+  expect(next(80, 0, true)).toEqual({ bpm: 80, streak: 1 });
+  expect(next(80, 1, true).bpm).toBe(90);
+  expect(next(80, -2, false)).toEqual({ bpm: 75, streak: 0 });
+  expect(tempoAfter(60, [], QUICK)).toEqual({ bpm: 80, streak: 0 });
+  // A beginner who plays it right once stays.
+  expect(nextTempo({ bpm: 60, streak: 0 }, { clean: true, perfect: true }).bpm).toBe(60);
 });
 
 test("continues at the tempo of the latest runs", () => {

@@ -15,6 +15,7 @@ import { Follow } from "./Follow.tsx";
 import { HandsFree } from "./HandsFree.tsx";
 import { type Lesson, markSeen, newLesson, readingTime } from "./Help.tsx";
 import { IconButton } from "./icons.tsx";
+import { LessonPicture } from "./LessonPicture.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { moduleName } from "./names.ts";
 import { LevelBar } from "./Path.tsx";
@@ -282,7 +283,16 @@ export function Session(props: {
               {done.length + judged === 0 ? t().startWith : t().nextExercise}
             </p>
             <h1 class="small">{coming()?.name[settings.language] ?? "\u00a0"}</h1>
-            <Show when={text()}>{(each) => <p class="lesson">{each()[settings.language]}</p>}</Show>
+            <Show when={text()}>
+              {(each) => (
+                <>
+                  <Show when={plan.kind === "daily" && coming()} keyed>
+                    {(exercise) => <LessonPicture exercise={exercise} />}
+                  </Show>
+                  <p class="lesson">{each()[settings.language]}</p>
+                </>
+              )}
+            </Show>
             <Show when={left() !== null}>
               <p class="feedback">{left() ? t().startsIn(left() ?? 0) : t().mute}</p>
               <button type="button" onClick={() => goOn()}>

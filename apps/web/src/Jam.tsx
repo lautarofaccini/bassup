@@ -1,5 +1,5 @@
 import { placesOf } from "@bassup/core";
-import { createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { sight } from "./camera.ts";
 import { createCues } from "./cues.ts";
 import { IconButton } from "./icons.tsx";
@@ -9,6 +9,7 @@ import { Level } from "./Level.tsx";
 import { JAM_SECONDS } from "./lengths.ts";
 import type { Listening } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
+import { SightView } from "./SightView.tsx";
 import { instrument, settings, t, tuning } from "./settings.ts";
 import { barSeconds, type Take } from "./take.ts";
 
@@ -22,12 +23,57 @@ const EVERY_MS = 200;
 const SILENCE = 20;
 const GUIDE_FRETS = 12;
 
-/** Plays the backing and records the bass until the player ends. */
-export function Jam(props: {
+/** The neck is in sight for this long before it starts, in milliseconds. */
+const STEADY = 1200;
+
+interface JamProps {
   plan: JamPlan;
   listening: Listening;
   onFinish: (take: Take | null) => void;
-}) {
+}
+
+/** With the camera on, it starts once it sees the neck: what it did not see is lost. */
+export function Jam(props: JamProps) {
+  const [isReady, setIsReady] = createSignal(!settings.camera);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  createEffect(() => {
+    const state = sight()?.state();
+    clearTimeout(timer);
+    if (isReady()) return;
+    if (!settings.camera || state === "failed") setIsReady(true);
+    else if (state === "ready") timer = setTimeout(() => setIsReady(true), STEADY);
+  });
+  onCleanup(() => clearTimeout(timer));
+  return (
+    <Show when={isReady()} fallback={<CameraWait {...props} onStart={() => setIsReady(true)} />}>
+      <Playing {...props} />
+    </Show>
+  );
+}
+
+function CameraWait(props: JamProps & { onStart: () => void }) {
+  return (
+    <main class="stage jam">
+      <header>
+        <span>{t().camera}</span>
+        <IconButton icon="close" label={t().stop} onClick={() => props.onFinish(null)} />
+      </header>
+      <section class="prompt">
+        <Show when={sight()} keyed fallback={<p role="status">{t().openingCamera}</p>}>
+          {(now) => <SightView sight={now} />}
+        </Show>
+        <p class="status">{t().showNeck}</p>
+        <button type="button" class="primary" onClick={() => props.onStart()}>
+          {t().startNow}
+        </button>
+      </section>
+      <footer />
+    </main>
+  );
+}
+
+/** Plays the backing and records the bass until the player ends. */
+function Playing(props: JamProps) {
   const { plan, listening } = props;
   const { input } = listening;
   const { bpm, progression, tonic } = plan;
@@ -108,6 +154,7 @@ export function Jam(props: {
       gate: listening.loudness().gate,
       suppressed: listening.noise.noise === 0,
       delay: cues.latency() + (inputLatencyMs ?? 0) / 1000,
+      hasCamera: sight() !== null,
       frames: frames.map((each) => ({ ...each, at: each.at - recordedFrom })),
     });
   }

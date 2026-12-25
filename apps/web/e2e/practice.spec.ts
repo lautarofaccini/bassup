@@ -40,7 +40,7 @@ test("the amp test hears the first positions", async ({ baseURL }, info) => {
   writeBass(wav, [...CALIBRATION, ...notes], 60);
   await openWith(wav, baseURL, async (page) => {
     await go(page, "Mi equipo");
-    await page.getByText("Más opciones").click();
+    await page.getByRole("button", { name: "Más opciones" }).click();
     await page.getByRole("button", { name: "Testeo" }).click();
     await page.getByRole("button", { name: "Prueba con ampli" }).click();
     await expect(page.getByRole("heading", { name: "Al aire" })).toBeVisible({ timeout: 15_000 });
@@ -250,8 +250,14 @@ test("the camera can be hidden and turned off, and comes back after leaving", as
       const before = await time();
       await expect.poll(time).not.toBe(before);
 
+      // It goes on looking while its picture is hidden: a browser would pause it.
+      const video = await page.locator("video").elementHandle();
       await page.getByRole("button", { name: "Esconder la cámara" }).click();
       await expect(view).toBeHidden();
+      const hidden = () => video?.evaluate((each) => (each as HTMLVideoElement).currentTime);
+      await page.waitForTimeout(500);
+      const then = await hidden();
+      await expect.poll(hidden).not.toBe(then);
       await page.getByRole("button", { name: "Cámara: Buscando el mástil" }).click();
       await page.getByRole("button", { name: "Apagar la cámara" }).click();
       await expect(page.locator(".camera-corner")).toBeHidden();
@@ -296,7 +302,7 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
     await expect(page.getByText("Mirá y escuchá")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "Tu turno" })).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText("60 bpm")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("heading", { name: "4", exact: true })).toBeVisible();
+    await expect(page.locator(".count-in .on")).toHaveCount(4);
     await expect(page.getByRole("heading", { name: /¡(Perfecta|Bien)!/ })).toBeVisible({
       timeout: 20_000,
     });
@@ -408,7 +414,7 @@ test("a custom tuning can have any notes and more strings", async ({ browser, ba
   await page.reload();
   await go(page, "Mi equipo");
   await expect(page.getByLabel("Afinación")).toHaveValue("custom");
-  await page.getByText("Más opciones").click();
+  await page.getByRole("button", { name: "Más opciones" }).click();
   await expect(page.getByRole("button", { name: /^\d · / })).toHaveCount(5);
   await page.close();
 });
@@ -456,12 +462,13 @@ test("asks only for the chosen strings and notes", async ({ browser, baseURL }) 
   const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const start = page.getByRole("button", { name: "Practicar: Notas al azar", exact: true });
   await go(page, "Mi equipo");
-  await page.getByText("Más opciones").click();
+  await page.getByRole("button", { name: "Más opciones" }).click();
   for (const name of ["1 · G (Sol)", "2 · D (Re)", "3 · A (La)"]) await press(name);
+  await press("Volver");
   await choose(page, "Mástil", "Notas al azar");
   await expect(start).toBeEnabled();
   await go(page, "Mi equipo");
-  await page.getByText("Más opciones").click();
+  await page.getByRole("button", { name: "Más opciones" }).click();
   await press("4 · E (Mi)");
   await page.reload();
   await expect(page.getByRole("button", { name: "Empezar" })).toBeDisabled();

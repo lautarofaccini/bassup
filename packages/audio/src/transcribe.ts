@@ -13,6 +13,17 @@ export interface HeardPluck {
 /** How long a pluck takes to be at its loudest, in seconds. */
 const LOUDEST = 0.06;
 
+/** How loud a pluck is. */
+export function loudestAfter(
+  { samples, sampleRate }: { readonly samples: Float32Array; readonly sampleRate: number },
+  at: number,
+): number {
+  const from = Math.round(at * sampleRate);
+  return samples
+    .subarray(from, from + LOUDEST * sampleRate)
+    .reduce((most, x) => Math.max(most, Math.abs(x)), 0);
+}
+
 /** Finds the plucks of a recording, also those without a note. */
 export async function findPlucks(
   module: WebAssembly.Module,
@@ -27,11 +38,8 @@ export async function findPlucks(
   dsp.bassup_configure(stream, gate, 0.95, 2);
   const plucks: HeardPluck[] = [];
   const add = (attack: number, hz: number | null) => {
-    let level = 0;
-    for (const x of samples.subarray(attack, attack + LOUDEST * sampleRate)) {
-      level = Math.max(level, Math.abs(x));
-    }
-    plucks.push({ at: attack / sampleRate, hz, level });
+    const at = attack / sampleRate;
+    plucks.push({ at, hz, level: loudestAfter({ samples, sampleRate }, at) });
   };
   for (let from = 0, block = 1; from + BLOCK <= samples.length; from += BLOCK, block++) {
     const input = new Float32Array(dsp.memory.buffer, dsp.bassup_input(stream), BLOCK);

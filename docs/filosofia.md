@@ -35,6 +35,7 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 
 - La app es una sola, no una suma de funciones con botones. Todo acompaña un recorrido con progreso, y cada función tiene su lugar en él.
 - El estilo es el de un afiche: rojo, negro y blanco, con letras y formas grandes. Otras aplicaciones, como Fretboard o Duolingo, sirven de referencia y no se copian.
+- **Ninguna pantalla se desplaza para ver un poco más.** Todo entra en una ventana común. Solo se desplazan las listas largas, como el Camino o una tablatura.
 - Es visual: un ícono conocido antes que un botón con texto, y ninguna palabra de más.
 - **Los textos dicen solo lo que hace falta para usarla.** Nada de eslóganes, de repetir lo que ya se ve ni de explicar un arreglo.
 - Cada ajuste está en un solo lugar, con los de su tipo.
@@ -54,6 +55,8 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - La cuerda que se pide se destaca en el dibujo, y cada una tiene su grosor. Se tiene que ubicar de lejos y sin leer.
 - El mástil se dibuja con sus puntos, como en el bajo. Los números de traste acompañan.
 - Una nota equivocada se muestra en el momento, con la que iba. Una cuerda que sigue sonando no es una nota equivocada.
+- **Un aviso dura lo que dura el error.** Cuando se corrige, se va, y la app vuelve a mostrar que se va bien.
+- **En lo repetitivo, el cambio de nota se anuncia en grande y antes de que llegue.** Nadie tiene que enterarse porque lo corrigen.
 - Los ejercicios con metrónomo toleran errores: el metrónomo se oye, y una nota corrida no arruina la vuelta.
 - Se quieren probar las dos formas de corregir: en el momento y al terminar ([ADR 0007](adr/0007-modos-de-devolucion.md)).
 - Ver una demostración y tocar son dos momentos distintos. La demostración se tiene que oír en cualquier parlante y muestra cuánto dura cada nota y dónde se apaga. Después, quien toca decide cuándo empezar, y el comienzo se anuncia con una cuenta y un cambio visible.
@@ -64,10 +67,12 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - Un bajista tiene un nivel distinto en cada disciplina: velocidad, teoría, escalas y las demás. La app lo averigua haciéndolo tocar, sin mostrar la solución, y con eso propone ejercicios que sean un reto. No le pide que elija qué no sabe.
 - Se puede elegir qué cuerdas y qué notas practicar.
 - Los ejercicios de siempre son lo que hay que pulir.
+- **La técnica no tiene que aburrir.** Quien tiene experiencia sube de tempo rápido; quien empieza, de a poco.
+- Las escalas y los intervalos aparecen seguido en la práctica, no solo a pedido. Su explicación se ve y se oye en el mástil, no es un texto.
 - La app tiene que entender cómo se toca, no solo qué nota: hammer-on, pull-off, bends, tapping, acordes, cuerdas que quedan sonando o se apagan, y cuánto dura cada nota. Puede ser al terminar, no en tiempo real.
 - El golpe muteado, sin nota, también es tocar. El slap queda para más adelante.
 - **Tablaturas:** se tiene que poder cargar una, practicarla entera o por secciones, y saber si se tocó bien.
-- **Improvisar:** tempo configurable, metrónomo, acompañamiento opcional (acordes de guitarra, y un bajo cuando se toca la guitarra), al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir. Se elige qué parte guardar, y lo demás no ocupa lugar.
+- **Improvisar:** tempo configurable, metrónomo, acompañamiento opcional (acordes de guitarra, y un bajo cuando se toca la guitarra), al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir **con el teclado**, escribiendo el traste. La cámara tiene que ayudar a escribirla, y la app dice cuánto vio. Se elige qué parte guardar, y lo demás no ocupa lugar.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
 
 ## Los dedos

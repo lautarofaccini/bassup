@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./bass-hearing": "./src/bass-hearing.ts",
     "./hearing": "./src/hearing.ts",
     "./trials": "./src/trials.ts"
   },

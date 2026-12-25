@@ -1,9 +1,13 @@
 import { type Exercise, lessonOf } from "@bassup/content";
-import { Show } from "solid-js";
+import { createSignal, lazy, Show, Suspense } from "solid-js";
 import { IconButton } from "./icons.tsx";
 import { setSettings, settings, t } from "./settings.ts";
 
 const told = ({ id }: Exercise) => lessonOf(id, settings.instrument);
+const Picture = lazy(async () => ({
+  default: (await import("./practiceScreens.ts")).LessonPicture,
+}));
+
 export type Lesson = NonNullable<ReturnType<typeof told>>;
 
 /** The lesson of an exercise, the first time that its concept appears. */
@@ -24,6 +28,7 @@ export const readingTime = (text: Lesson["text"]) =>
 /** Explains what an exercise is about, at any time. */
 export function HelpButton(props: { exercise: Exercise; onOpen?: () => void }) {
   let dialog: HTMLDialogElement | undefined;
+  const [isOpen, setIsOpen] = createSignal(false);
   return (
     <Show when={told(props.exercise)}>
       {(lesson) => (
@@ -33,11 +38,21 @@ export function HelpButton(props: { exercise: Exercise; onOpen?: () => void }) {
             label={t().helpFor(props.exercise.name[settings.language])}
             onClick={() => {
               props.onOpen?.();
+              setIsOpen(true);
               dialog?.showModal();
             }}
           />
-          <dialog ref={dialog} aria-label={lesson().title[settings.language]}>
+          <dialog
+            ref={dialog}
+            aria-label={lesson().title[settings.language]}
+            onClose={() => setIsOpen(false)}
+          >
             <h2>{lesson().title[settings.language]}</h2>
+            <Show when={isOpen()}>
+              <Suspense>
+                <Picture exercise={props.exercise} />
+              </Suspense>
+            </Show>
             <p>{lesson().text[settings.language]}</p>
             <button type="button" class="primary" onClick={() => dialog?.close()}>
               {t().close}
@@ -46,30 +61,5 @@ export function HelpButton(props: { exercise: Exercise; onOpen?: () => void }) {
         </>
       )}
     </Show>
-  );
-}
-
-/** Before an exercise chosen by hand, when its concept is new. */
-export function LessonScreen(props: { lesson: Lesson; onStart: () => void; onBack: () => void }) {
-  return (
-    <main class="setup">
-      <h1>{props.lesson.title[settings.language]}</h1>
-      <p>{props.lesson.text[settings.language]}</p>
-      <div class="actions">
-        <button
-          type="button"
-          class="primary"
-          onClick={() => {
-            markSeen(props.lesson);
-            props.onStart();
-          }}
-        >
-          {t().start}
-        </button>
-        <button type="button" onClick={() => props.onBack()}>
-          {t().back}
-        </button>
-      </div>
-    </main>
   );
 }

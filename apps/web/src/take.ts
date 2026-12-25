@@ -1,18 +1,25 @@
-import { encodeWav, findPlucks } from "@bassup/audio";
+import { encodeWav, findPlucks, loudestAfter } from "@bassup/audio";
 import {
+  addHits,
+  chooseNotes,
   detectionRange,
-  findDelay,
+  findBassNotes,
   findTechniques,
+  hearRiff,
   hzToMidi,
   placeNotes,
   positionsOf,
+  quantize,
   readTake,
   SLOTS_PER_BAR,
   SLOTS_PER_BEAT,
   type TabNote,
+  type TakenPluck,
   toTab,
+  withoutNoise,
+  withPlucks,
 } from "@bassup/core";
-import { type HandsFrame, seePlace } from "@bassup/vision/move";
+import { type HandsFrame, seeNote } from "@bassup/vision/move";
 import { instrument, tuning } from "./settings.ts";
 import { addSight, followPitch, loadDsp } from "./techniques.ts";
 
@@ -28,39 +35,94 @@ export interface Take {
   readonly suppressed: boolean;
   /** What the equipment usually delays, in seconds. */
   readonly delay: number;
+  readonly hasCamera: boolean;
   /** What the camera saw, in seconds from the start of the samples. */
   readonly frames: readonly HandsFrame[];
 }
 
 export const barSeconds = (bpm: number) => (4 * 60) / bpm;
 
-/** Writes what was played. Returns also how late the sound is. */
-export async function writeTab(take: Take): Promise<{ notes: TabNote[]; delay: number }> {
-  const { samples, sampleRate, bpm, lead, gate, suppressed, frames } = take;
+/** What the camera could tell of a take. */
+export interface SeenTake {
+  /** Notes with the hand in sight. */
+  readonly seen: number;
+  readonly all: number;
+}
+
+export interface WrittenTab {
+  readonly notes: TabNote[];
+  /** How late the sound is, in seconds. */
+  readonly delay: number;
+  /** Null when the camera was off. */
+  readonly sight: SeenTake | null;
+}
+
+const rest = () => new Promise<void>((resolve) => setTimeout(resolve));
+
+/** The live detector, for what has to answer at once and for the guitar. */
+async function detectPlucks({ samples, sampleRate, gate }: Take): Promise<TakenPluck[]> {
   const range = detectionRange(instrument(), tuning());
   const heard = await findPlucks(await loadDsp(), { samples, sampleRate }, range, gate);
-  const plucks = heard.map(({ at, hz, level }) => ({
+  return heard.map(({ at, hz, level }) => ({
     at,
     level,
     midi: hz === null ? null : hzToMidi(hz, tuning().a4Hz),
   }));
+}
+
+/** The notes of a bass, heard with all the time that it takes and with what the camera saw. */
+async function hearBass(take: Take, plucks: readonly TakenPluck[]): Promise<TakenPluck[]> {
+  const { BASS_HEARING } = await import("@bassup/content/bass-hearing");
+  const { strings, a4Hz } = tuning();
+  const midis = strings.map(({ midi }) => midi);
+  const alone = await findBassNotes(
+    BASS_HEARING,
+    take,
+    {
+      lowest: Math.min(...midis),
+      highest: Math.max(...midis) + instrument().frets,
+      a4Hz,
+    },
+    rest,
+  );
+  const levelAt = (at: number) => loudestAfter(take, at);
+  const maybe = withoutNoise(withPlucks(alone, plucks), plucks, levelAt);
+  const isPressed = (at: number, midi: number) =>
+    seeNote(take.frames, at, positionsOf(instrument(), tuning(), midi)).place !== null;
+  const slot = 60 / take.bpm / SLOTS_PER_BEAT;
+  // Times count from the first beat, as those of the delay.
+  const notes = hearRiff(maybe, chooseNotes(maybe, isPressed), slot, take.lead + take.delay);
+  return notes.map(({ at, midi }) => ({
+    at,
+    midi,
+    level: levelAt(at),
+  }));
+}
+
+/** Writes what was played. */
+export async function writeTab(take: Take): Promise<WrittenTab> {
+  const { samples, sampleRate, bpm, lead, gate, suppressed, frames } = take;
+  const plucks = await detectPlucks(take);
+  const isBass = instrument().kind === "bass";
+  const heard = isBass ? addHits(await hearBass(take, plucks), plucks) : plucks;
   const curve = await followPitch({ samples, sampleRate });
   const techniques = addSight(
     findTechniques(curve, { gate, suppressed }),
-    plucks.flatMap(({ at, midi }) => (midi === null ? [] : [{ at, pitch: midi }])),
+    heard.flatMap(({ at, midi }) => (midi === null ? [] : [{ at, pitch: midi }])),
     frames,
   );
-  const played = readTake(plucks, curve, techniques, gate);
+  const played = readTake(heard, curve, techniques, gate, isBass);
   const placed = placeNotes(played, instrument(), tuning(), ({ at, midi }) =>
-    midi === null ? null : seePlace(frames, at, positionsOf(instrument(), tuning(), midi)),
+    midi === null ? null : seeNote(frames, at, positionsOf(instrument(), tuning(), midi)),
   );
-  const slot = 60 / bpm / SLOTS_PER_BEAT;
-  const delay = findDelay(
+  const { slots, delay } = quantize(
     placed.map(({ at }) => at - lead),
-    slot,
+    60 / bpm / SLOTS_PER_BEAT,
     take.delay,
   );
-  return { notes: toTab(placed, bpm, lead + delay), delay };
+  const seen = placed.filter(({ at }) => seeNote(frames, at, []).hand !== null).length;
+  const sight = take.hasCamera ? { seen, all: placed.length } : null;
+  return { notes: toTab(placed, slots, bpm), delay, sight };
 }
 
 /** Bars that it takes to hold all the notes. */
