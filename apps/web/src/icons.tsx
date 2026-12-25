@@ -19,6 +19,7 @@ const SHAPES = {
   stop: ["", "M5 5h14v14H5z"],
   pause: ["", "M6 4h4v16H6zM14 4h4v16h-4z"],
   skip: ["", "M4 4l11 8-11 8zM16 4h4v16h-4z"],
+  download: ["M12 3v12M6 10l6 6 6-6M4 21h16", ""],
   close: ["M5 5l14 14M19 5L5 19", ""],
   help: [
     "M8 8.5a4 4 0 1 1 5.6 3.7c-1.1.5-1.6 1.2-1.6 2.8",

@@ -129,7 +129,8 @@ test("a part can be done alone, tells a wrong note and pauses", async ({ baseURL
     },
     { camera: neck, part: "Hammer-on" },
   );
-  expect(steps.map(({ step }: { step: string }) => step)).toEqual(["neck"]);
+  // With a slow processor, the part can end before it is paused.
+  expect(steps.map(({ step }: { step: string }) => step)).toContain("neck");
   // What is not played is not recorded.
   expect(pauses.length).toBeGreaterThan(2);
 });

@@ -1,6 +1,6 @@
 # Bassup
 
-App para practicar bajo sin tocar la pantalla, en la web y en Windows. Es un producto para vender a bajistas de cualquier país, nuevos o expertos.
+App para practicar bajo sin tocar la pantalla, en la web y en Windows. Tiene que ser usable y estándar para bajistas de cualquier país, nuevos o expertos. Por ahora no se vende.
 
 ## Qué leer
 

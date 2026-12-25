@@ -39,3 +39,30 @@ test.describe("in English", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
   });
 });
+
+test.describe("on Windows", () => {
+  test.use({ locale: "es-AR", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140" });
+
+  test("recommends the desktop app until it is closed", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Empezar de cero" }).click();
+    const link = page.getByRole("link", { name: "Descargar para Windows" });
+    await expect(link).toHaveAttribute("href", "/desktop/Bassup-setup.exe");
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await expect(link).toBeHidden();
+    await page.reload();
+    await page.getByRole("button", { name: "Mi equipo", exact: true }).click();
+    await expect(link).toBeVisible();
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({ locale: "es-AR", userAgent: "Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile" });
+
+  test("does not offer what cannot be installed", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Empezar de cero" }).click();
+    await expect(page.locator(".goals li").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Descargar para Windows" })).toHaveCount(0);
+  });
+});

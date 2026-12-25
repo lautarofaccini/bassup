@@ -30,8 +30,10 @@ const languages = Object.keys(LANGUAGES) as Language[];
 
 /** Each field falls back alone, so an old or broken value never blocks the app. */
 const schema = v.object({
-  /** These four, `listens` and `camera` stay on this device. The rest belongs to the profile. */
+  /** These five, `listens` and `camera` stay on this device. The rest belongs to the profile. */
   welcomed: v.fallback(v.boolean(), true),
+  /** Recommends the desktop app at the start. */
+  offersDesktop: v.fallback(v.boolean(), true),
   profileId: v.fallback(v.string(), ""),
   deviceId: v.fallback(v.string(), ""),
   cameraId: v.fallback(v.string(), ""),
@@ -105,11 +107,12 @@ export const [settings, setSettings] = createStore(load());
 export function profileSettings(): Record<string, unknown> {
   const {
     welcomed: _,
-    profileId: __,
-    deviceId: ___,
-    cameraId: ____,
-    listens: _____,
-    camera: ______,
+    offersDesktop: __,
+    profileId: ___,
+    deviceId: ____,
+    cameraId: _____,
+    listens: ______,
+    camera: _______,
     ...shared
   } = settings;
   return JSON.parse(JSON.stringify(shared));
@@ -117,8 +120,8 @@ export function profileSettings(): Record<string, unknown> {
 
 /** Without settings of its own, the profile takes the current ones. */
 export function useProfile(profileId: string, saved: Readonly<Record<string, unknown>> | null) {
-  const { welcomed, deviceId, cameraId, listens, camera } = settings;
-  const here = { welcomed, profileId, deviceId, cameraId, listens, camera };
+  const { welcomed, offersDesktop, deviceId, cameraId, listens, camera } = settings;
+  const here = { welcomed, offersDesktop, profileId, deviceId, cameraId, listens, camera };
   setSettings(saved ? v.parse(schema, { ...saved, ...here }) : { profileId });
 }
 

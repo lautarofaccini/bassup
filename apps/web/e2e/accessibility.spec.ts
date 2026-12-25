@@ -2,7 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { go, practise, withoutMicrophone } from "./app.ts";
 
-test.use({ locale: "es-AR" });
+/** With everything a screen can show, also what only a computer with Windows has. */
+test.use({ locale: "es-AR", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140" });
 
 /** The smallest phone, one on its side, a tablet and a computer. */
 const SCREENS = [
@@ -19,7 +20,7 @@ async function look(page: Page, name: string) {
     const found = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
       const boxes = [
-        ...document.querySelectorAll("main button, main select, main input, nav button"),
+        ...document.querySelectorAll("main button, main a, main select, main input, nav button"),
       ]
         .filter((each) => !each.closest(".scroll, .sheet"))
         .map((each) => ({ box: each.getBoundingClientRect(), text: each.outerHTML.slice(0, 80) }))

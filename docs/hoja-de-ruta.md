@@ -97,16 +97,16 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 
 - [ ] Cuentas opcionales, sincronización y copia en la nube.
 - [x] Botón para actualizar la app de escritorio.
-- [ ] Instalador firmado.
+- [x] Botón en la web para descargarla.
 - [ ] Pasar una grabación del celular a la computadora sin otra aplicación.
 - [x] Primer uso: idioma, bajo, afinación y mano ([ADR 0036](adr/0036-primer-uso-y-accesibilidad.md)).
 - [x] Control automático de contraste, teclado, lector de pantalla y tamaños desde 320 px.
 - [ ] Probarla con una persona que use lector de pantalla.
-- [ ] Nombre legal, contacto, política de privacidad y términos, para poder venderla.
 - [ ] Licencias de las librerías de Rust en el escritorio. Las de la web ya están en **Licencias**.
 - [ ] Más idiomas.
 - [ ] Prueba con otros bajistas.
 
 ## Más adelante
 
+- [ ] Si se vende: instalador firmado, datos del vendedor, política de privacidad y términos.
 - [ ] Guitarra.

@@ -1,4 +1,5 @@
 import { For, onMount, Show } from "solid-js";
+import { DownloadOffer } from "./Download.tsx";
 import { Icon, Segments } from "./icons.tsx";
 import { goalsOf, week } from "./plan.ts";
 import { refresh, status, training } from "./progress.ts";
@@ -73,6 +74,7 @@ export function Home(
         </Show>
       </Show>
       <UpdateButton />
+      <DownloadOffer />
       <Show when={status() === "busy"}>
         <p class="error">{t().busy}</p>
       </Show>
