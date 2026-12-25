@@ -61,7 +61,8 @@ export function Neck(props: {
   state?: "right" | undefined;
 }) {
   const fretWidth = () => (isTall() ? 62 : 87);
-  const gap = () => (isTall() ? 56 : 50);
+  /** Upright there is height to spare, and more with the whole neck, which is wider. */
+  const gap = () => (isTall() ? (range()[1] - range()[0] < WIDEST_WINDOW ? 70 : 110) : 50);
   const shown = () => [...props.at, ...(props.around ?? [])];
   /** First and last fret in sight. */
   const range = (): [number, number] => {

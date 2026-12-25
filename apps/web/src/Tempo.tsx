@@ -6,7 +6,6 @@ import {
   exerciseSteps,
   FASTEST_BPM,
   type FittedChord,
-  GESTURE_SLOWEST,
   gridOf,
   hearStrums,
   hzToMidi,
@@ -140,7 +139,7 @@ export function Tempo(props: {
   let tries = 0;
   let silent = 0;
   let excused = 0;
-  /** Notes from before this do not resume a pause. */
+  /** Notes from before this do not start a series. */
   let deafUntil = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let frame = 0;
@@ -212,9 +211,11 @@ export function Tempo(props: {
     follow();
   }
 
-  /** The example ended: the player decides when to start. */
+  /** The example ended, or nobody plays: the player decides when to start. */
   function yours() {
     halt();
+    setWrong(null);
+    setResult(null);
     isShown = true;
     deafUntil = input.now() + EXAMPLE_ECHO;
     setPhase("yours");
@@ -331,7 +332,7 @@ export function Tempo(props: {
   function judge(run: TempoResult, bpm: number) {
     if (run.right === 0 && run.extra === 0) {
       silent++;
-      return silent >= SILENT_RUNS ? pause() : prepare();
+      return silent >= SILENT_RUNS ? yours() : prepare();
     }
     silent = 0;
     session.run({
@@ -377,12 +378,10 @@ export function Tempo(props: {
     setWrong(null);
     setResult(null);
     setPhase("paused");
-    // More plucks of the same order do not resume.
-    deafUntil = input.now() + GESTURE_SLOWEST;
   }
 
   const toggle = () => (phase() === "paused" ? prepare() : pause());
-  onToggle(toggle);
+  onToggle(toggle, () => phase() === "paused" || phase() === "yours");
 
   /** Tells a note that is not one of those around this moment. */
   function check(midi: number) {
@@ -409,7 +408,7 @@ export function Tempo(props: {
   onCleanup(
     listenPlay(input, (attack) => {
       if (attack < deafUntil) return;
-      if (phase() === "paused" || phase() === "yours") prepare();
+      if (phase() === "yours") prepare();
     }),
   );
   onCleanup(
@@ -417,15 +416,13 @@ export function Tempo(props: {
       const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
       played.push({ attack: note.attack, midi });
       if (note.attack < deafUntil) return;
-      if (phase() === "paused" || phase() === "yours") return prepare();
-      if (phase() === "example") return;
+      if (phase() === "yours") return prepare();
+      if (phase() === "paused" || phase() === "example") return;
       // During a series, quick repeated notes may be the exercise.
       const isAsked = series().some(({ pitchClass, shape }) =>
         shape ? has(shape, midi) : pitchClass === pitchClassOf(midi),
       );
-      const gesture = phase() === "run" && isAsked ? null : orderOf(midi, note.attack);
-      if (gesture === "pause") pause();
-      else if (gesture === "skip") skip();
+      if (!(phase() === "run" && isAsked) && orderOf(midi, note.attack)) skip();
       else if (phase() === "run") check(midi);
     }),
   );

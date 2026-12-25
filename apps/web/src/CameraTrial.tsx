@@ -44,8 +44,6 @@ const LATE_MS = 3000;
 const PHOTO_SECONDS = 5;
 /** A look that takes longer than this is followed by a rest just as long. */
 const SLOW_MS = 60;
-/** Plucks from before a pause do not end it, in seconds. */
-const PAUSE_DEAF = 0.5;
 /** The neck stays in sight this long before the first note. */
 const STEADY_MS = 3000;
 /** A hand that goes by does not start the count again. */
@@ -352,12 +350,9 @@ export function CameraTrial(props: {
     props.onPause(true);
     setWrong(null);
     setPhase("paused");
-    const from = input.now() + PAUSE_DEAF;
-    cancel = input.onNote(({ attack }) => {
-      if (attack > from) toggle();
-    });
+    cancel = () => {};
   }
-  onToggle(toggle);
+  onToggle(toggle, () => phase() !== "playing");
 
   /** Looks for the hands in every frame that arrives. */
   function look(onSpots?: (spots: NeckSpot[][], at: number) => void) {

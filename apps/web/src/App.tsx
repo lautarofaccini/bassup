@@ -6,6 +6,7 @@ import { createSignal, lazy, Match, onCleanup, Show, Switch } from "solid-js";
 import type { TestResult } from "./AmpTest.tsx";
 import { createBack, leaving } from "./back.ts";
 import { Calibration, Dots } from "./Calibration.tsx";
+import { CameraCorner } from "./CameraCorner.tsx";
 import { sight, useCamera } from "./camera.ts";
 import type { Clip } from "./clips.ts";
 import { Follow } from "./Follow.tsx";
@@ -27,7 +28,6 @@ import {
 import type { Progress } from "./questions.ts";
 import { Session, type SessionPlan, SessionSummary, type SessionSummaryData } from "./Session.tsx";
 import { PLACES, type PlaceName } from "./Shell.tsx";
-import { SightView } from "./SightView.tsx";
 import { saveSettings, setSettings, settings, t } from "./settings.ts";
 import { type KeptSong, newSong, type SongPlace, songs } from "./songs.ts";
 import { CHORD_SECONDS } from "./strumming.ts";
@@ -386,7 +386,7 @@ export function App() {
         when={screen().at !== "camera" && sight()?.error() !== "NotFoundError" && sight()}
         keyed
       >
-        {(now) => <SightView sight={now} />}
+        {(now) => <CameraCorner sight={now} />}
       </Show>
       <Switch>
         <Match when={screen().at === "welcome"}>

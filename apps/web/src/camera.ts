@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { settings } from "./settings.ts";
+import { setSettings, settings } from "./settings.ts";
 import type { Sight } from "./sight.ts";
 
 const [sight, setSight] = createSignal<Sight | null>(null);
@@ -19,7 +19,17 @@ export function useCamera(now: () => number, seconds: number, hands?: 1 | 2): ()
     .catch(console.warn);
   return () => {
     closed = true;
-    sight()?.close();
-    setSight(null);
+    closeSight();
   };
+}
+
+function closeSight() {
+  sight()?.close();
+  setSight(null);
+}
+
+/** The player does not want it: it stays off until it is chosen again in the gear. */
+export function turnCameraOff() {
+  setSettings("camera", false);
+  closeSight();
 }

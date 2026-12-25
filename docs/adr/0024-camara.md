@@ -2,6 +2,7 @@
 
 - Estado: en medición; probada con un bajo y una webcam, sobre video
 - Fecha: 2026-12-23
+- Cambiado por: [ADR 0039](0039-tocar-con-el-celular.md), en cómo la usan los ejercicios
 
 ## Decisión
 

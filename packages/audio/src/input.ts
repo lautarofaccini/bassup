@@ -182,6 +182,11 @@ async function connect(
   context.createMediaStreamSource(stream).connect(node);
   node.connect(context.destination); // silent, but keeps it running
   await context.resume();
+  /** A phone may stop the sound of an app that is not in sight. */
+  const wake = () => {
+    if (!document.hidden && context.state !== "running") context.resume().catch(console.warn);
+  };
+  document.addEventListener("visibilitychange", wake);
 
   const track = stream.getAudioTracks()[0];
   const settings = track?.getSettings() ?? {};
@@ -234,6 +239,7 @@ async function connect(
       return samples && { samples, sampleRate };
     },
     async close() {
+      document.removeEventListener("visibilitychange", wake);
       for (const each of stream.getTracks()) each.stop();
       if (context.state !== "closed") await context.close();
     },

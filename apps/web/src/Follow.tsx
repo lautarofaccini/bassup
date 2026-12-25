@@ -79,7 +79,10 @@ function FollowStage(props: {
   side: JSX.Element;
   neck: JSX.Element;
 }) {
-  onToggle(() => props.onPause());
+  onToggle(
+    () => props.onPause(),
+    () => props.paused,
+  );
   return (
     <Stage
       class={props.paused ? "paused" : ""}

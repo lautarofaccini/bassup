@@ -1358,38 +1358,6 @@ dialog::backdrop {
   transform: rotate(180deg);
   transform-origin: 30px 26px;
 }
-@media (max-aspect-ratio: 1) {
-  .where {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-  }
-  .where .string-name:not(.hidden-text) {
-    width: 100%;
-  }
-  .ordinal b {
-    font-size: clamp(2.6rem, 10vh, 6rem);
-  }
-  .ordinal {
-    font-size: 1rem;
-  }
-  .hand small,
-  .ordinal span {
-    display: none;
-  }
-}
-
-@media (max-aspect-ratio: 1) {
-  /* The neck and the hands take what they need, and the note the rest. */
-  .exercise:not(.song) .prompt {
-    grid-template-rows: minmax(0, 1fr) auto auto;
-  }
-  .exercise:not(.song) .prompt > .neck {
-    height: auto;
-    max-height: 42cqh;
-  }
-}
 .neck {
   display: block;
   width: 100%;
@@ -1552,30 +1520,26 @@ dialog::backdrop {
 }
 .hands-free {
   display: flex;
-  gap: 1.1rem;
-}
-.order {
-  display: flex;
   align-items: center;
   gap: 0.3rem;
   font-weight: 700;
 }
-.order i {
+.hands-free i {
   width: 0.6rem;
   height: 0.6rem;
   border: 2px solid var(--ink);
   border-radius: 50%;
 }
-.order .on {
+.hands-free .on {
   border-color: var(--red);
   background: var(--red);
 }
-.order .icon {
+.hands-free .icon {
   width: 1.1rem;
   height: 1.1rem;
   margin-left: 0.15rem;
 }
-.doing {
+.hands-free.doing {
   color: var(--alert);
 }
 .level {
@@ -1999,71 +1963,277 @@ dialog::backdrop {
   text-anchor: middle;
 }
 
-/* In its corner, beside the level: it never covers anything. */
-.sight {
-  --wide: clamp(4.5rem, 12vw, 9rem);
-  position: fixed;
-  z-index: 1;
-  right: 0.75rem;
-  bottom: 0.5rem;
-  width: var(--wide);
-  pointer-events: none;
-}
-.sight .picture {
+/* What the camera sees. */
+.sight .picture,
+.camera-corner .picture {
   position: relative;
   border: var(--line);
 }
-.sight video {
+.picture video {
   display: block;
   width: 100%;
 }
-.sight svg {
+.picture svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.sight polygon {
+.picture polygon {
   fill: #e3152e33;
   stroke: var(--red);
   stroke-width: 1.5;
 }
-:root:has(> body .sight) .stage footer {
-  min-height: calc(0.7 * clamp(4.5rem, 12vw, 9rem));
-  padding-right: calc(clamp(4.5rem, 12vw, 9rem) + 0.5rem);
+/* In its corner, beside the level: there is always room for it, so it covers nothing. */
+:root {
+  --corner: 4rem;
 }
-.camera-check .sight {
-  position: static;
-  width: 100%;
+.camera-corner {
+  position: fixed;
+  z-index: 1;
+  right: clamp(0.75rem, 2.5vw, 2rem);
+  bottom: clamp(0.4rem, 2vh, 1.2rem);
+  display: flex;
+  align-items: center;
+  height: var(--corner);
+}
+.camera-corner .view-button {
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+.camera-corner .view-button .picture {
+  height: 100%;
+}
+.camera-corner .view-button video {
+  width: auto;
+  max-width: 7.2rem;
+  height: calc(var(--corner) - 6px);
+}
+.camera-corner > .icon-button {
+  width: 2.75rem;
+  min-width: 2.75rem;
+  background: none;
+  border-color: transparent;
+}
+.camera-dialog {
+  margin: auto;
+}
+.camera-dialog video {
+  width: auto;
+  max-width: 100%;
+  max-height: 50vh;
+}
+.camera-dialog .picture {
+  width: fit-content;
+  margin: 0 auto 0.6rem;
+}
+:root:has(.camera-corner) .stage footer {
+  min-height: var(--corner);
+  padding-right: 3.25rem;
+}
+:root:has(.camera-corner.small) .stage footer {
+  padding-right: 9.4rem;
 }
 
-@media (max-aspect-ratio: 1) {
-  .exercise header {
-    flex-wrap: wrap;
-  }
-  .exercise .left {
-    order: 1;
-    flex: 1 0 100%;
-  }
-  .exercise .buttons {
-    flex: 1;
-    justify-content: flex-end;
-  }
-  .stage footer {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-height: 26rem) {
-  .stage .icon-button {
+/* A phone, or a narrow window. The note, the string and the neck are what matters. */
+@media (max-aspect-ratio: 1), (max-height: 30rem) {
+  .exercise .icon-button {
+    --side: min(2.6rem, 10.5vw);
+    width: var(--side);
+    min-width: var(--side);
     height: 2.6rem;
     min-height: 0;
   }
-  .exercise .ordinal {
+  .exercise header .icon-button {
+    background: none;
+    border-color: transparent;
+  }
+  .exercise .buttons {
+    gap: 0.1rem;
+  }
+  .exercise .steps {
+    gap: 0.2rem;
+  }
+  .exercise .steps span {
+    height: 0.7rem;
+    border-width: 2px;
+  }
+  .stage .level {
+    height: 0.7rem;
+    border-width: 2px;
+  }
+  .exercise .hand small,
+  .exercise .where:has(.hands) .ordinal span {
+    display: none;
+  }
+  .exercise .bpm {
+    gap: 0;
+  }
+  .exercise .bpm strong {
+    min-width: 3.6rem;
     font-size: 1rem;
   }
-  .exercise .ordinal b,
+}
+
+/* Upright: one below the other. */
+@media (max-aspect-ratio: 1) {
+  :root {
+    --corner: 3.6rem;
+  }
+  .exercise header {
+    flex-wrap: wrap;
+    gap: 0.4rem 0.2rem;
+  }
+  /* The steps go on their own line when there is a tempo too. */
+  .exercise .left:has(.bpm) {
+    display: contents;
+  }
+  .exercise .bpm ~ .steps {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .exercise:not(.song) .prompt {
+    grid-template-rows: minmax(0, 2fr) auto minmax(0, 3fr);
+  }
+  .where {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+  }
+  .where .string-name:not(.hidden-text) {
+    width: 100%;
+  }
+  .exercise .ordinal b {
+    font-size: clamp(2.2rem, 6.5vh, 5rem);
+  }
+  .exercise .fingers {
+    --unit: clamp(0.55px, 0.1vh, 1.4px);
+  }
+  .exercise .pick {
+    height: clamp(2.6rem, 7vh, 6rem);
+  }
+  .stage footer {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .stage footer > .error,
+  .stage footer > .error ~ .level {
+    grid-column: 1 / -1;
+    font-size: 0.9rem;
+  }
+}
+
+/* A short window: the notes of a series need the height. */
+@media (min-aspect-ratio: 1) and (max-height: 45rem) {
+  .exercise .side {
+    gap: 0.35rem;
+  }
+  .exercise .side .hand small {
+    display: none;
+  }
   .exercise .side .ordinal b {
-    font-size: 2rem;
+    font-size: clamp(2rem, 7vh, 5rem);
+  }
+}
+
+/* On its side: the buttons go beside the note, and the neck has the whole width. */
+@media (min-aspect-ratio: 1) and (max-height: 30rem) {
+  :root {
+    --corner: 3.4rem;
+    --aside: 14rem;
+  }
+  .stage.exercise {
+    position: relative;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 0.4rem;
+    padding-block: 0.5rem 0.4rem;
+  }
+  .stage.exercise > header {
+    position: absolute;
+    top: 0.5rem;
+    right: clamp(0.75rem, 2.5vw, 2rem);
+    width: var(--aside);
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0.4rem;
+  }
+  .exercise .left {
+    flex: none;
+    gap: 0.6rem;
+  }
+  .exercise .steps {
+    min-width: 3rem;
+  }
+  .exercise .buttons {
+    justify-content: flex-end;
+  }
+  .exercise:not(.song) .prompt {
+    grid-template: minmax(0, 0.62fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 0.95fr) var(--aside);
+    gap: 0.5rem 1rem;
+  }
+  .exercise.song .prompt {
+    grid-template: minmax(0, 0.5fr) minmax(0, 1fr) / minmax(0, 1fr) var(--aside);
+    gap: 0.5rem 1rem;
+  }
+  .exercise.song .prompt > :last-child {
+    grid-column: 1 / -1;
+  }
+  .exercise .panel.right {
+    border-width: 5px;
+  }
+  .exercise .panel .feedback:not(.hidden-text) {
+    padding: 0 0.5rem 0.3rem;
+    font-size: 0.9rem;
+    line-height: 1.15;
+  }
+  .camera-dialog[open] {
+    grid-template-columns: auto auto;
+    align-items: center;
+    max-width: calc(100vw - 2rem);
+    padding: 0.8rem;
+  }
+  .exercise .where {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: end;
+    gap: 0.3rem 1.2rem;
+  }
+  .exercise .where .string-name:not(.hidden-text) {
+    width: 100%;
+    font-size: 1rem;
+  }
+  .exercise .ordinal b {
+    font-size: clamp(2rem, 13vh, 3.6rem);
+  }
+  .exercise .fingers {
+    --unit: clamp(0.5px, 0.19vh, 0.9px);
+  }
+  .exercise .side {
+    justify-content: center;
+    gap: 0.35rem;
+  }
+  .exercise .side .where {
+    row-gap: 0;
+  }
+  .exercise .side .string-name:not(.hidden-text) {
+    font-size: 0.9rem;
+  }
+  .exercise .series li {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-height: 0;
+    padding: 0;
+    font-size: 0.85rem;
+    line-height: 1.3;
+  }
+  .exercise .pick {
+    height: 2.6rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

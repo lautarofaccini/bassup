@@ -51,7 +51,7 @@ test("a tablature is opened, practised in parts and kept", async ({ baseURL }, i
     await page.getByRole("button", { name: "Siguiente parte" }).click();
     await expect(bars).toHaveAttribute("aria-label", "Compás 2: 0");
     // Nobody plays: it waits.
-    await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByRole("heading", { name: "Tu turno" })).toBeVisible({ timeout: 40_000 });
     await page.getByRole("button", { name: "Terminar" }).click();
     await page.getByRole("button", { name: "Volver" }).click();
     await page.getByRole("button", { name: /^Riff/ }).click();

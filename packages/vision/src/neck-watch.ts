@@ -29,6 +29,8 @@ export function watchNeck(
   let isClosed = false;
   let timer = 0;
   async function ask() {
+    // The camera is starting, or the app is out of sight.
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return rest();
     try {
       const frame = await createImageBitmap(video, {
         resizeWidth: WIDTH,
@@ -38,7 +40,7 @@ export function watchNeck(
       const request: NeckRequest = { frame, strings, frets, at: performance.now() / 1000 };
       worker.postMessage(request, [frame]);
     } catch (error) {
-      // Without a picture yet, as when the camera is changing.
+      // The camera may have changed in between.
       console.warn(error);
       if (!isClosed) rest();
     }

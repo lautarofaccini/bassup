@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type HandsFrame, isTapped, seeMove, seeStretch } from "../src/index.ts";
+import { type HandsFrame, isTapped, seeMove, seeStretch, wentTo } from "../src/index.ts";
 
 /** A hand with one finger per fret. */
 const hand = (fret: number, string = 3) =>
@@ -62,5 +62,50 @@ describe("a stretched string", () => {
       ),
     ).toBe(0);
     expect(seeStretch([], 1, place(7))).toBeNull();
+  });
+});
+
+describe("the same note on another string", () => {
+  const [low, high] = [
+    { string: 0, fret: 8 },
+    { string: 1, fret: 3 },
+  ];
+  const both = (to: ReturnType<typeof hand>) => film((at) => [at < 1 ? hand(8, 0) : to]);
+
+  it("is only right when the hand goes there", () => {
+    expect(wentTo(both(hand(3, 1)), 0.2, 1.2, low, high)).toBe(true);
+    expect(wentTo(both(hand(8, 0)), 0.2, 1.2, low, high)).toBe(false);
+  });
+
+  it("follows the hand, even if the string is not clear", () => {
+    expect(wentTo(both(hand(3, 0.2)), 0.2, 1.2, low, high)).toBe(true);
+    expect(wentTo(both(hand(8, 0.9)), 0.2, 1.2, low, high)).toBe(false);
+  });
+
+  it("needs a finger for one, and none for an open string", () => {
+    const open = { string: 1, fret: 0 };
+    const pressed = { string: 0, fret: 5 };
+    expect(wentTo([], 0.2, 1.2, pressed, open)).toBeNull();
+    expect(
+      wentTo(
+        film(() => [hand(5, 0)]),
+        0.2,
+        1.2,
+        pressed,
+        open,
+      ),
+    ).toBe(false);
+  });
+
+  it("is unknown without a hand", () => {
+    expect(
+      wentTo(
+        film(() => []),
+        0.2,
+        1.2,
+        low,
+        high,
+      ),
+    ).toBeNull();
   });
 });

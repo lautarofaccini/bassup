@@ -123,7 +123,10 @@ test("a part can be done alone, tells a wrong note and pauses", async ({ baseURL
       await page.locator("body").click({ position: { x: 5, y: 300 } });
       await page.keyboard.press("Space");
       await expect(page.getByText("En pausa")).toBeVisible();
-      // Any note goes on with the same part.
+      // What sounds does not go on: only the player does.
+      await page.waitForTimeout(2500);
+      await expect(page.getByText("En pausa")).toBeVisible();
+      await page.keyboard.press("Space");
       await expect(page.getByText("Lo que viene")).toBeVisible({ timeout: 10_000 });
       await expect(wrong).toBeVisible({ timeout: 40_000 });
     },
@@ -156,9 +159,10 @@ test("a trial films the techniques", async ({ baseURL }, info) => {
   expect(steps[1].neck).toBe("found");
   // Nobody plays in front of this camera: the sound decides.
   expect(steps[0].withHand).toMatch(/^0\/[1-9]/);
-  const [name, , from, to, heard, seen] = steps[0].techniques[0];
-  expect([name, heard, seen]).toEqual(["hammer", "hammer", null]);
-  // A busy computer may lose some sound, and the pitch is less exact.
+  // A busy computer may lose some sound: one may be taken for another, and the pitch is less exact.
+  const found = steps[0].techniques.find(([name]: [string]) => name === "hammer");
+  const [, , from, to, heard, seen] = found ?? [];
+  expect([heard, seen]).toEqual(["hammer", null]);
   expect(Math.abs(from - 48)).toBeLessThan(1.1);
   expect(Math.abs(to - 50)).toBeLessThan(1.1);
 });

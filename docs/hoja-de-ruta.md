@@ -20,7 +20,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [ ] Las pruebas de [pruebas/manos-libres.md](pruebas/manos-libres.md) y [pruebas/practica-diaria.md](pruebas/practica-diaria.md), en PC, escritorio y celular.
 - [ ] Grabaciones etiquetadas en C, C drop y de 5 cuerdas en la medición de precisión.
 - [x] Manos libres: los toques de una orden pueden ir más lentos, y se ve cuántos van.
-- [ ] Comprobar con el bajo la pausa y el salto.
+- [ ] Comprobar con el bajo el salto, y que una cuerda que suena no conteste.
 - [ ] Interfaz de audio USB, cuando haya una.
 
 ## 3. Más para aprender
