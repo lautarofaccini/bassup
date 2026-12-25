@@ -13,8 +13,32 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # What has to run: main does not repeat what the pull request already tested.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      app: ${{ steps.plan.outputs.app }}
+      native: ${{ steps.plan.outputs.native }}
+      test: ${{ steps.plan.outputs.test }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: plan
+        run: node scripts/ci-plan.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   ts:
     name: ${{ matrix.check }}
+    needs: plan
+    if: needs.plan.outputs.test == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -22,90 +46,137 @@ jobs:
       matrix:
         check: [lint, types, test]
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: pnpm run check:${{ matrix.check }}
 
+  # In main too, although the pull request did it: its cache is the one that the next ones use.
   rust:
+    needs: plan
+    if: needs.plan.outputs.native == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.event_name == 'push' }}
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
       - name: Accuracy against the baseline
         shell: bash # with pipefail, so a regression fails the step
         run: cargo run --locked --release -q -p bassup-dsp-cli -- report | tee -a "$GITHUB_STEP_SUMMARY"
-      - run: cargo build --locked --release -p bassup-dsp --target wasm32-unknown-unknown
 
-  web:
+  build:
+    needs: plan
+    if: needs.plan.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.event_name == 'push' }}
       - run: pnpm build
       - run: pnpm size
-      - run: pnpm --filter @bassup/web exec playwright install --with-deps chromium
-      - run: pnpm e2e
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: apps/web/dist
           retention-days: 7
-      - uses: actions/upload-artifact@v7
+
+  # They play in real time: only spreading them makes them faster.
+  e2e:
+    needs: [plan, build]
+    if: needs.plan.outputs.test == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          filter: --filter @bassup/web...
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: dist
+          path: apps/web/dist
+      - run: pnpm --filter @bassup/web exec playwright install --with-deps --only-shell chromium
+      - run: pnpm --filter @bassup/web e2e --shard=${{ matrix.part }}/6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: apps/web/playwright-report
           retention-days: 7
 
+  # The check that main requires.
+  web:
+    needs: [plan, build, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$FAILED" = false
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+
+  # A pull request only compiles it, and only when it changes something of its own.
   desktop:
+    needs: plan
+    if: needs.plan.outputs.app == 'true' && (github.event_name == 'push' || needs.plan.outputs.native == 'true')
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          filter: --filter @bassup/desktop... --filter @bassup/web...
       - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.event_name == 'push' }}
           workspaces: |
             .
             apps/desktop/src-tauri
-      - run: cargo clippy --locked -p bassup-capture --all-targets -- -D warnings
-      - run: cargo fmt --check --manifest-path apps/desktop/src-tauri/Cargo.toml
-      # Each build of main is a version, so the app can tell that there is a newer one.
-      - name: Installer
+      - if: github.event_name == 'pull_request'
         shell: bash
         run: |
-          signed=$([ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && echo true || echo false)
-          echo "{\"version\":\"0.1.$GITHUB_RUN_NUMBER\",\"bundle\":{\"createUpdaterArtifacts\":$signed}}" > "$RUNNER_TEMP/version.json"
-          pnpm desktop:build --ci --config "$RUNNER_TEMP/version.json" -- --locked
+          mkdir -p apps/web/dist
+          cargo clippy --locked -p bassup-capture --all-targets -- -D warnings
+          cargo fmt --check --manifest-path apps/desktop/src-tauri/Cargo.toml
+          cargo clippy --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml -- -D warnings
+          cargo test --locked --release --manifest-path apps/desktop/src-tauri/Cargo.toml
+      # Each build of main is a version, so the app can tell that there is a newer one.
+      # Only main signs: a pull request must not make something that installs itself.
+      - name: Installer
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          echo "{\"version\":\"0.1.$GITHUB_RUN_NUMBER\",\"bundle\":{\"createUpdaterArtifacts\":true}}" > "$RUNNER_TEMP/version.json"
+          pnpm --filter @bassup/desktop tauri build --ci --config "$RUNNER_TEMP/version.json" -- --locked
         env:
-          # Only main signs: a pull request must not make something that installs itself.
-          TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
-      - uses: actions/upload-artifact@v7
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Bassup para Windows
           path: |
@@ -113,70 +184,121 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/nsis/*.sig
           retention-days: 30
 
+  preview:
+    needs: build
+    # Pull requests from forks have no access to the Cloudflare secrets.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: preview
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: dist
+          path: apps/web/dist
+      - id: deploy
+        run: node scripts/deploy.mjs
+        env:
+          BRANCH: ${{ github.head_ref }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: pnpm --filter @bassup/web exec playwright install --with-deps --only-shell chromium
+      # The rest was tested with the same files: here only what the server adds.
+      - run: pnpm --filter @bassup/web e2e smoke
+        env:
+          E2E_BASE_URL: ${{ steps.deploy.outputs.url }}
+
+  # The web in production, with the installer that it already had.
+  deploy:
+    needs: [ts, build, e2e]
+    if: >-
+      github.event_name == 'push' && needs.build.result == 'success' &&
+      !cancelled() && !contains(needs.*.result, 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: dist
+          path: apps/web/dist
+      - run: node scripts/desktop-release.mjs keep apps/web/dist/desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Bassup anterior
+          path: apps/web/dist/desktop/Bassup-setup.exe
+          retention-days: 7
+      - id: deploy
+        run: node scripts/deploy.mjs
+        env:
+          BRANCH: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: pnpm --filter @bassup/web exec playwright install --with-deps --only-shell chromium
+      # The rest was tested with the same files: here only what the server adds.
+      - run: pnpm --filter @bassup/web e2e smoke
+        env:
+          E2E_BASE_URL: ${{ steps.deploy.outputs.url }}
+
+  # The same web, with the new installer next to it.
+  release:
+    needs: [desktop, deploy]
+    # Without this, it would be skipped after the tests that are skipped in main.
+    if: "!cancelled() && needs.desktop.result == 'success' && needs.deploy.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: dist
+          path: apps/web/dist
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: Bassup para Windows
+          path: installer
+      - run: node scripts/desktop-release.mjs installer apps/web/dist/desktop
+      - run: node scripts/deploy.mjs
+        env:
+          BRANCH: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
   # What the players have installed has to get to the version that was just published.
   update:
-    if: github.event_name == 'push'
-    needs: [desktop, deploy]
+    needs: release
+    if: "!cancelled() && needs.release.result == 'success'"
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: Bassup para Windows
           path: new
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: Bassup anterior
           path: old
       - run: node scripts/desktop-update-test.mjs (Get-Item old/*.exe) (Get-Item new/*.exe) "0.1.$env:GITHUB_RUN_NUMBER"
-
-  deploy:
-    needs: [ts, rust, web, desktop]
-    # Pull requests from forks have no access to the Cloudflare secrets.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment:
-      name: ${{ github.event_name == 'push' && 'production' || 'preview' }}
-      url: ${{ steps.deploy.outputs.url }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v7
-        with:
-          name: dist
-          path: apps/web/dist
-      - if: github.event_name == 'push'
-        uses: actions/download-artifact@v7
-        with:
-          name: Bassup para Windows
-          path: installer
-      # Before it is replaced, to try to update from it.
-      - if: github.event_name == 'push'
-        run: mkdir previous && curl -fsSL -o previous/setup.exe https://bassup.pages.dev/desktop/Bassup-setup.exe
-      - if: github.event_name == 'push'
-        uses: actions/upload-artifact@v7
-        with:
-          name: Bassup anterior
-          path: previous
-          retention-days: 7
-      - if: github.event_name == 'push'
-        run: node scripts/desktop-release.mjs installer apps/web/dist/desktop
-      - id: deploy
-        run: node scripts/deploy.mjs
-        env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - run: pnpm --filter @bassup/web exec playwright install --with-deps chromium
-      # Same smoke test, now against the real headers served by Cloudflare.
-      - run: pnpm e2e
-        env:
-          E2E_BASE_URL: ${{ steps.deploy.outputs.url }}

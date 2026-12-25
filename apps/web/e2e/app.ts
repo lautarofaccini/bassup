@@ -1,5 +1,6 @@
 import { type Browser, chromium, expect, type Page } from "@playwright/test";
-import { saveInDownloads, withoutCamera } from "./bass.ts";
+import { saveInDownloads } from "./bass.ts";
+import { returning } from "./returning.ts";
 
 export type Place = "Hoy" | "Camino" | "Tocar" | "Mi equipo";
 
@@ -52,13 +53,16 @@ export async function openWith(
         "--autoplay-policy=no-user-gesture-required",
       ],
     });
-    const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+    const page = await browser.newPage({
+      locale: "es-AR",
+      storageState: returning(baseURL, camera),
+      ...(baseURL && { baseURL }),
+    });
     // Always asks the first questions, C and D on the E string: both are played.
     await page.addInitScript(() => {
       Math.random = () => 0;
     });
     await saveInDownloads(page);
-    if (!camera) await withoutCamera(page);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {

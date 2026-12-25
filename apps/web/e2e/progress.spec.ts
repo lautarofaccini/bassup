@@ -64,7 +64,10 @@ async function add(page: Page, text: string) {
 
 test("takes the progress to another device and back", async ({ browser, baseURL }) => {
   const open = async () => {
-    const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+    const page = await browser.newPage({
+      locale: "es-AR",
+      ...(baseURL && { baseURL }),
+    });
     await saveInDownloads(page);
     await page.goto("/");
     return page;
@@ -100,7 +103,10 @@ test("takes the progress to another device and back", async ({ browser, baseURL 
 });
 
 test("each profile has its settings and progress", async ({ browser, baseURL }) => {
-  const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+  const page = await browser.newPage({
+    locale: "es-AR",
+    ...(baseURL && { baseURL }),
+  });
   await page.goto("/");
   await openProfile(page);
   await add(page, backup());

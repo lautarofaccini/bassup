@@ -132,13 +132,17 @@ button,
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
+/* Two colors, to be seen over any of them. */
 :focus-visible {
-  outline: 3px solid var(--red);
+  outline: 3px solid var(--ink);
   outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--paper);
 }
 .primary {
   background: var(--red);
   color: var(--ink);
+  /* Black over this red reads well from this size. */
+  font-size: 1.2rem;
 }
 [aria-pressed="true"] {
   background: var(--ink);
@@ -279,6 +283,32 @@ button:active:enabled {
 }
 .wide {
   width: 100%;
+}
+.plain {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  text-decoration: underline;
+}
+
+.welcome {
+  max-width: 34rem;
+  margin: 0 auto;
+}
+.welcome .body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.languages {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.languages button {
+  padding: 0 0.7rem;
 }
 
 .hero {
@@ -431,8 +461,60 @@ button:active:enabled {
   height: 2.6rem;
 }
 
+/* The smallest phones, and any phone on its side. */
+@media (max-width: 23rem) {
+  .welcome h1 {
+    font-size: 1.7rem;
+  }
+  .languages button {
+    padding: 0 0.45rem;
+    font-size: 0.9rem;
+  }
+  .hero h1 {
+    font-size: 5rem;
+  }
+  .hero h1 span {
+    font-size: 1.15rem;
+  }
+}
+@media (max-height: 30rem) {
+  .hero,
+  .title {
+    height: 4rem;
+  }
+  .hero > svg {
+    display: none;
+  }
+  .hero .bar {
+    padding-top: 0.5rem;
+  }
+  .hero h1 {
+    position: absolute;
+    top: 0.7rem;
+    left: 9rem;
+    align-items: center;
+    font-size: 2.4rem;
+  }
+  .hero h1 span {
+    max-width: none;
+    padding: 0;
+    font-size: 1.1rem;
+  }
+  .place {
+    padding-bottom: 4rem;
+  }
+  .huge {
+    height: 4rem;
+  }
+  .places button {
+    flex-direction: row;
+    gap: 0.5rem;
+    height: 3.25rem;
+  }
+}
+
 /* On a wide screen everything fits without scrolling. */
-@media (min-width: 60rem) {
+@media (min-width: 60rem), (min-width: 40rem) and (max-height: 30rem) {
   .place {
     max-width: 66rem;
   }
@@ -732,11 +814,6 @@ button:active:enabled {
   grid-column: 1 / -1;
   min-height: 1.4em;
 }
-.pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
-}
 
 .setup {
   max-width: 36rem;
@@ -799,6 +876,10 @@ summary {
   padding-left: 1.2rem;
   list-style: square;
   line-height: 1.7;
+}
+pre.licenses {
+  max-height: none;
+  white-space: pre-wrap;
 }
 pre {
   margin: 0;

@@ -6,7 +6,15 @@ const es = {
   places: { today: "Hoy", path: "Camino", play: "Tocar", gear: "Mi equipo" },
   isReady: "listo",
   notCalibrated: "sin calibrar",
+  isOn: "en uso",
   isOff: "sin usar",
+  yourBass: "Tu bajo",
+  hand: "Mano",
+  hands: { right: "Diestra", left: "Zurda" },
+  privacy:
+    "Bassup escucha con el micrófono y mira el mástil con la cámara. El sonido y la imagen no salen de este equipo.",
+  fromZero: "Empezar de cero",
+  licenses: "Licencias",
   switchedOn: "sí",
   switchedOff: "no",
   daysInARow: (days: number) => (days === 1 ? "día seguido" : "días seguidos") as string,
@@ -258,7 +266,7 @@ const es = {
   deleteConfirm: "Borrar para siempre",
   cancel: "Cancelar",
   busy: "Bassup está abierto en otra pestaña. Cerrala para guardar tu progreso.",
-  notSaved: "No se puede guardar tu progreso en este navegador.",
+  notSaved: "Tu progreso no se puede guardar en este equipo.",
   modules: {
     fretboard: "Mástil",
     intervals: "Intervalos",
@@ -367,7 +375,7 @@ const es = {
   finger: (finger: number) => ["", "índice", "mayor", "anular", "meñique"][finger] ?? "",
   cameraFailed: "No pude usar la cámara.",
   cameraErrors: {
-    NotAllowedError: "Falta el permiso de la cámara. Aceptalo en el navegador y probá otra vez.",
+    NotAllowedError: "Falta el permiso de la cámara. Aceptalo y probá otra vez.",
     NotFoundError: "No encontré ninguna cámara.",
     NotReadableError: "Otra aplicación está usando la cámara. Cerrala y probá otra vez.",
   } as Record<string, string>,
@@ -413,7 +421,7 @@ const es = {
   copy: "Copiar resultado",
   copied: "Copiado",
   errors: {
-    NotAllowedError: "Falta el permiso del micrófono. Aceptalo en el navegador y volvé a empezar.",
+    NotAllowedError: "Falta el permiso del micrófono. Aceptalo y volvé a empezar.",
     NotFoundError: "No encontré ningún micrófono.",
     NotReadableError: "Otra aplicación está usando el micrófono. Cerrala y volvé a empezar.",
     UnsupportedFormat: "Esta entrada de sonido no es compatible. Elegí otra.",
@@ -426,11 +434,19 @@ const en: typeof es = {
   places: { today: "Today", path: "Path", play: "Play", gear: "My gear" },
   isReady: "ready",
   notCalibrated: "not calibrated",
+  isOn: "in use",
   isOff: "not in use",
+  yourBass: "Your bass",
+  hand: "Hand",
+  hands: { right: "Right", left: "Left" },
+  privacy:
+    "Bassup listens with the microphone and watches the neck with the camera. Sound and image stay on this device.",
+  fromZero: "Start from zero",
+  licenses: "Licenses",
   switchedOn: "on",
   switchedOff: "off",
   daysInARow: (days) => (days === 1 ? "day in a row" : "days in a row"),
-  practise: (name) => `Practise: ${name}`,
+  practise: (name) => `Practice: ${name}`,
   whatIKnow: "What I know",
   kept: "What you kept",
   startImprovising: "Start improvising",
@@ -461,14 +477,14 @@ const en: typeof es = {
   readingSong: "Reading…",
   emptySong: "There is no tablature in that file.",
   songFailed: "That file could not be opened.",
-  whichPart: "Which instrument do you want to practise?",
+  whichPart: "Which instrument do you want to practice?",
   lostNotes: (notes) =>
     notes === 1
       ? "1 note does not exist on your bass with this tuning."
       : `${notes} notes do not exist on your bass with this tuning.`,
   wholeSong: "All of it",
-  practiseBars: (bars) => (bars === 1 ? "Practise 1 bar" : `Practise ${bars} bars`),
-  practiseTake: "Practise it",
+  practiseBars: (bars) => (bars === 1 ? "Practice 1 bar" : `Practice ${bars} bars`),
+  practiseTake: "Practice it",
   barRange: (from, to) => `Bars ${from} to ${to}`,
   nextSection: "Next part",
   songTroubles: {
@@ -497,7 +513,7 @@ const en: typeof es = {
   nextChord: (name: string) => `Next: ${name}`,
   nothingPlayed: "I did not hear any note.",
   takeName: (date: Date) =>
-    `Improvisation of ${date.toLocaleDateString("en", { day: "numeric", month: "long" })}`,
+    `Improvisation, ${date.toLocaleDateString("en", { day: "numeric", month: "long" })}`,
   yourTake: "Your improvisation",
   writingTab: "Writing the tablature…",
   takeFailed: "The tablature could not be written.",
@@ -544,7 +560,7 @@ const en: typeof es = {
   minutes: (minutes) => `${minutes} min`,
   noLimit: "No limit",
   start: "Start",
-  withoutMicrophone: "Practise without a microphone",
+  withoutMicrophone: "Practice without a microphone",
   notListening: "Without a microphone: it adds to your streak, but does not raise your level.",
   withCameraHint:
     "It checks the string and fret that you play, and the finger that presses. It has to see the neck, from the nut to fret 12.",
@@ -555,7 +571,7 @@ const en: typeof es = {
   otherStrings: (notes) =>
     notes === 1 ? "1 note on another string" : `${notes} notes on another string`,
   findLevel: "Find my level",
-  keepFinding: "Go on finding my level",
+  keepFinding: "Keep finding my level",
   assessOne: "Evaluate",
   assessAgain: "Evaluate again",
   dontKnow: "I don't know it",
@@ -568,8 +584,8 @@ const en: typeof es = {
   gestureNames: { pause: "Pause", skip: "Skip" },
   levelUp: (name, done, all) => `${name}: now ${done} of ${all}`,
   streakDays: (days) =>
-    days === 0 ? "No streak" : `Streak: ${days} ${days === 1 ? "day" : "days"}`,
-  practised: "practised",
+    days === 0 ? "No streak yet" : `Streak: ${days} ${days === 1 ? "day" : "days"}`,
+  practised: "practiced",
   notPractised: "no practice",
   done: "Done",
   pending: "Pending",
@@ -585,12 +601,12 @@ const en: typeof es = {
   playToStart: "Play a note to start",
   keepGoing: "Keep playing",
   pause: "Pause",
-  resume: "Go on",
+  resume: "Continue",
   pace: (seconds) => `${seconds} s`,
   lessTime: "Less time",
   moreTime: "More time",
   findIt: "Find it and play it",
-  compare: "It is this one",
+  compare: "Here it is",
   tuning: "Tuning",
   customTuning: "Custom",
   stringCount: "Number of strings",
@@ -601,7 +617,7 @@ const en: typeof es = {
   updateStates: {
     none: "",
     checking: "Looking for updates…",
-    latest: "It is the latest.",
+    latest: "Up to date.",
     unknown: "I could not check for a new one.",
     downloading: "Downloading the new version…",
     ready: "There is a new version.",
@@ -650,7 +666,7 @@ const en: typeof es = {
   week: (days, minutes) => `Last 7 days: ${days} ${days === 1 ? "day" : "days"}, ${minutes} min`,
   weekNone: "No practice this week yet.",
   neckNotes: "Notes of the neck",
-  levels: { none: "Not practised", failed: "Missed", learning: "On its way", known: "Known" },
+  levels: { none: "Not practiced", failed: "Missed", learning: "On its way", known: "Known" },
   exportProgress: "Save to a file",
   importProgress: "Add a file",
   otherDevices: "Take it to another device",
@@ -663,7 +679,7 @@ const en: typeof es = {
   deleteConfirm: "Delete forever",
   cancel: "Cancel",
   busy: "Bassup is open in another tab. Close it to save your progress.",
-  notSaved: "Your progress cannot be saved in this browser.",
+  notSaved: "Your progress cannot be saved on this device.",
   modules: {
     fretboard: "Neck",
     intervals: "Intervals",
@@ -700,7 +716,7 @@ const en: typeof es = {
   fromMemory: "From memory",
   trials: "Tests",
   trialsHint:
-    "Tests with the bass that help improve the app. Played without using the screen. The space bar, or a tap, pauses.",
+    "Tests with your bass that help improve the app. Hands off the screen. The space bar, or a tap, pauses.",
   trialShare: "The result and the recordings are saved together.",
   backAgain: "Go back again to leave",
   saveAll: "Save everything",
@@ -753,7 +769,7 @@ const en: typeof es = {
   ampTestHint: "Checks how well it hears you. About 2 minutes.",
   camera: "Camera",
   openingCamera: "Preparing the camera…",
-  showNeck: "Get in playing position, with the nut and fret 12 in sight",
+  showNeck: "Get in playing position with the nut and fret 12 in sight",
   markNeck: "Mark the neck in a photo",
   frameNeck: "Show the nut and fret 12. Get in playing position and pluck a string for the photo.",
   photoIn: (seconds) => `Photo in ${seconds} seconds`,
@@ -770,7 +786,7 @@ const en: typeof es = {
   finger: (finger) => ["", "index", "middle", "ring", "little finger"][finger] ?? "",
   cameraFailed: "I could not use the camera.",
   cameraErrors: {
-    NotAllowedError: "The camera needs permission. Allow it in the browser and try again.",
+    NotAllowedError: "The camera needs permission. Allow it and try again.",
     NotFoundError: "I did not find any camera.",
     NotReadableError: "Another application is using the camera. Close it and try again.",
   },
@@ -797,7 +813,7 @@ const en: typeof es = {
   pausedHint: "Play any note to go on.",
   score: (right, asked) => `${right} of ${asked} at the first try`,
   hardest: "The hardest ones",
-  noMistakes: "None of them beat you.",
+  noMistakes: "No trouble with any of them.",
   nothing: "You did not answer any.",
   level: "Input level",
   mute: "Mute the string.",
@@ -816,7 +832,7 @@ const en: typeof es = {
   copy: "Copy result",
   copied: "Copied",
   errors: {
-    NotAllowedError: "Microphone permission is missing. Allow it in the browser and start again.",
+    NotAllowedError: "The microphone needs permission. Allow it and start again.",
     NotFoundError: "No microphone was found.",
     NotReadableError: "Another application is using the microphone. Close it and start again.",
     UnsupportedFormat: "This sound input is not supported. Choose another one.",
@@ -827,5 +843,8 @@ const en: typeof es = {
 
 export const LANGUAGES = { es: "Español", en: "English" } as const;
 export type Language = keyof typeof LANGUAGES;
+/** Who reads in English knows the notes by their letters. */
+export const defaultNotation = (language: Language): Notation =>
+  language === "en" ? "american" : "both";
 export type Texts = typeof es;
 export const texts: Record<Language, Texts> = { es, en };

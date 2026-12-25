@@ -16,7 +16,7 @@ import { Check, Choice } from "./fields.tsx";
 import { LANGUAGES, type Language } from "./i18n.ts";
 import { Icon, IconButton, type IconName, Segments } from "./icons.tsx";
 import { thickness } from "./Neck.tsx";
-import { noteName, openName, shortName } from "./names.ts";
+import { noteName, openName, shortName, tuningOptions } from "./names.ts";
 import { type Moves, PlaceScreen } from "./Shell.tsx";
 import {
   A4,
@@ -146,11 +146,6 @@ function Bass(props: { onTune: () => void }) {
   const strings = () => tuning().strings;
   const height = () => strings().length * 28;
   const y = (string: number) => (strings().length - 1 - string) * 28 + 14;
-  const tunings = () =>
-    tuningLibrary.map(({ id, name, strings }) => {
-      const notes = strings.map(shortName);
-      return [id, `${name[settings.language]}: ${notes.join(" ")}`] as const;
-    });
   return (
     <section class="bass">
       <div class="row">
@@ -179,7 +174,7 @@ function Bass(props: { onTune: () => void }) {
         <Choice
           label={t().tuning}
           value={settings.tuningId}
-          options={[...tunings(), [CUSTOM, t().customTuning]]}
+          options={[...tuningOptions(), [CUSTOM, t().customTuning]]}
           onChange={(id) =>
             id === CUSTOM
               ? setCustomTuning(tuning().strings)
@@ -234,6 +229,7 @@ export function Gear(
     onCamera: () => void;
     onProfile: () => void;
     onTrials: () => void;
+    onLicenses: () => void;
   },
 ): JSX.Element {
   const [devices] = createResource(inputDevices, { initialValue: [] });
@@ -248,7 +244,7 @@ export function Gear(
     Array.from({ length: 12 }, (_, note) => note)
       .filter((note) => settings.accidentals || isNatural(note))
       .map((note) => [note, noteName(note)] as const);
-  const inUse = (on: boolean) => (on ? t().isReady : t().isOff);
+  const inUse = (on: boolean) => (on ? t().isOn : t().isOff);
   /** The name of the switch that was pressed last: an icon alone may not be enough. */
   const [told, setTold] = createSignal<string | null>(null);
   return (
@@ -311,16 +307,10 @@ export function Gear(
         </For>
         <p role="status">{told()}</p>
       </div>
-      <div class="pair">
-        <button type="button" onClick={props.onProfile}>
-          <Icon name="user" />
-          {t().profile}
-        </button>
-        <button type="button" onClick={props.onTrials}>
-          <Icon name="flask" />
-          {t().trials}
-        </button>
-      </div>
+      <button type="button" class="wide" onClick={props.onProfile}>
+        <Icon name="user" />
+        {t().profile}
+      </button>
       <details>
         <summary>{t().more}</summary>
         <form onSubmit={(event) => event.preventDefault()}>
@@ -394,7 +384,14 @@ export function Gear(
             onChange={(language) => setSettings("language", language)}
           />
         </form>
+        <button type="button" class="wide" onClick={props.onTrials}>
+          <Icon name="flask" />
+          {t().trials}
+        </button>
         <VersionInfo />
+        <button type="button" class="plain" onClick={props.onLicenses}>
+          {t().licenses}
+        </button>
       </details>
     </PlaceScreen>
   );

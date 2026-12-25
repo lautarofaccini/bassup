@@ -2,7 +2,7 @@
 
 - Estado: aceptado. El [ADR 0010](0010-app-de-escritorio.md) suma la app de escritorio
 - Fecha: 2026-12-21
-- Spike 1 del [ADR 0001](0001-arquitectura.md). Código en `spikes/latency`.
+- Spike 1 del [ADR 0001](0001-arquitectura.md). [Código](https://github.com/lautarofaccini/bassup/tree/71634a62f971fcf2195b6d24523b20cf5846cb8c/spikes/latency).
 
 ## Medición
 

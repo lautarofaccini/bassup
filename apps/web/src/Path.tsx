@@ -37,14 +37,11 @@ export function LevelBar(props: { discipline: DisciplineInfo }) {
 
 function Track(props: { discipline: DisciplineInfo; thick?: number }) {
   return (
-    <ol
-      class="track"
-      style={{ "--thick": `${props.thick ?? 4}px` }}
-      role="img"
-      aria-label={known(props.discipline)}
-    >
-      <For each={levels().statesOf(props.discipline)}>{(state) => <li class={state} />}</For>
-    </ol>
+    <span role="img" aria-label={known(props.discipline)}>
+      <ol class="track" style={{ "--thick": `${props.thick ?? 4}px` }} aria-hidden="true">
+        <For each={levels().statesOf(props.discipline)}>{(state) => <li class={state} />}</For>
+      </ol>
+    </span>
   );
 }
 

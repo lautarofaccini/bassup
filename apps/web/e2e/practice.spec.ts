@@ -40,6 +40,7 @@ test("the amp test hears the first positions", async ({ baseURL }, info) => {
   writeBass(wav, [...CALIBRATION, ...notes], 60);
   await openWith(wav, baseURL, async (page) => {
     await go(page, "Mi equipo");
+    await page.getByText("Más opciones").click();
     await page.getByRole("button", { name: "Testeo" }).click();
     await page.getByRole("button", { name: "Prueba con ampli" }).click();
     await expect(page.getByRole("heading", { name: "Al aire" })).toBeVisible({ timeout: 15_000 });
@@ -303,7 +304,10 @@ test("the tuner goes from string to string", async ({ baseURL }, info) => {
 });
 
 test("a custom tuning can have any notes and more strings", async ({ browser, baseURL }) => {
-  const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+  const page = await browser.newPage({
+    locale: "es-AR",
+    ...(baseURL && { baseURL }),
+  });
   await page.goto("/");
   await go(page, "Mi equipo");
   await page.getByLabel("Afinación").selectOption("bass-4-c");
@@ -321,7 +325,10 @@ test("a custom tuning can have any notes and more strings", async ({ browser, ba
 });
 
 test("waits for the other tab to close", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ locale: "es-AR", ...(baseURL && { baseURL }) });
+  const context = await browser.newContext({
+    locale: "es-AR",
+    ...(baseURL && { baseURL }),
+  });
   const first = await context.newPage();
   await first.goto("/");
   await expect(first.getByRole("button", { name: "Empezar" })).toBeEnabled();
@@ -336,7 +343,10 @@ test("waits for the other tab to close", async ({ browser, baseURL }) => {
 });
 
 test("remembers the settings", async ({ browser, baseURL }) => {
-  const page = await browser.newPage({ locale: "en-US", ...(baseURL && { baseURL }) });
+  const page = await browser.newPage({
+    locale: "en-US",
+    ...(baseURL && { baseURL }),
+  });
   await page.goto("/");
   await page.getByRole("button", { name: "My gear" }).click();
   await page.getByLabel("Tuning").selectOption("bass-4-c-drop-bb");
@@ -349,7 +359,10 @@ test("remembers the settings", async ({ browser, baseURL }) => {
 });
 
 test("asks only for the chosen strings and notes", async ({ browser, baseURL }) => {
-  const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
+  const page = await browser.newPage({
+    locale: "es-AR",
+    ...(baseURL && { baseURL }),
+  });
   await page.goto("/");
   const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const start = page.getByRole("button", { name: "Practicar: Notas al azar", exact: true });

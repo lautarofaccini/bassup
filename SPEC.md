@@ -1,5 +1,17 @@
 # Bass Trainer manos libres: investigación, arquitectura y prompt para Claude Code
 
+> **Es la consigna original, del 2026-12-21.** Se conserva como se aprobó. Donde no coincide con la [filosofía](docs/filosofia.md) o con un [ADR](docs/adr), valen ellos:
+>
+> | Dice                                           | Ahora                                                                                                |
+> | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+> | Se entra con interfaz de audio                 | El caso piloto es un micrófono frente al ampli ([0001](docs/adr/0001-arquitectura.md))               |
+> | Tauri es una opción futura                     | Hay app de escritorio para Windows con audio nativo ([0010](docs/adr/0010-app-de-escritorio.md))     |
+> | No se avanza de fase sin probar la anterior    | Se sigue desarrollando, y las pruebas se acumulan en `docs/pruebas`                                  |
+> | Prueba de nivel corta que arma el plan inicial | Un nivel por disciplina, y se puede empezar de cero ([0027](docs/adr/0027-nivel-por-disciplina.md))  |
+> | Un PR por funcionalidad                        | Un PR con todo lo pedido                                                                             |
+> | Todo corre en cada PR, y el deploy después     | `main` no repite lo que el PR ya probó ([0035](docs/adr/0035-publicar-mas-rapido.md))                |
+> | Versionado y changelog automáticos             | Cada publicación es una versión, sin changelog aparte ([0035](docs/adr/0035-publicar-mas-rapido.md)) |
+
 ## 1. Qué encontré
 
 **Ya existen apps que escuchan el instrumento.** Fret Pro, Fret Recall, FredsBoard, FretGrid, Fretboard Master Pro y Guitar Blast detectan la nota por micrófono o interfaz. Fret Pro dice las notas en voz alta y Fret Recall acepta pedal Bluetooth. Ninguna tiene un plan de práctica atado a un método propio (grados, intervalos, afinaciones raras, temas propios) que corra solo y siga la habilidad en el tiempo.

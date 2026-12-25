@@ -1,7 +1,8 @@
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
 import { choose, go, withoutMicrophone } from "./app.ts";
 import { backup, load } from "./backup.ts";
-import { CALIBRATION, withoutCamera, writeBass } from "./bass.ts";
+import { CALIBRATION, writeBass } from "./bass.ts";
+import { returning } from "./returning.ts";
 
 const FAKE = [
   "--use-fake-device-for-media-stream",
@@ -10,8 +11,11 @@ const FAKE = [
 ];
 
 async function visit(browser: Browser, baseURL: string | undefined): Promise<Page> {
-  const page = await browser.newPage({ locale: "es-AR", ...(baseURL && { baseURL }) });
-  await withoutCamera(page);
+  const page = await browser.newPage({
+    locale: "es-AR",
+    storageState: returning(baseURL),
+    ...(baseURL && { baseURL }),
+  });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Empezar" })).toBeEnabled();
   return page;

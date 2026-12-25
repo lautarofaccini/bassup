@@ -14,8 +14,8 @@ export interface Moves {
 
 /** The tuner, and whether the microphone and the camera are ready. */
 export function Status(props: Moves) {
-  const state = (icon: IconName, name: string, on: boolean, isReady: boolean) => {
-    const text = () => (on ? (isReady ? t().isReady : t().notCalibrated) : t().isOff);
+  const state = (icon: IconName, name: string, on: boolean, isReady: boolean, ready: string) => {
+    const text = () => (on ? (isReady ? ready : t().notCalibrated) : t().isOff);
     return (
       <button
         type="button"
@@ -32,8 +32,10 @@ export function Status(props: Moves) {
   return (
     <div class="status-icons">
       <IconButton icon="fork" class="state" label={t().tuner} onClick={props.onTune} />
-      {state("mic", t().microphone, settings.listens, isCalibrated())}
-      <Show when={settings.listens}>{state("camera", t().camera, settings.camera, true)}</Show>
+      {state("mic", t().microphone, settings.listens, isCalibrated(), t().isReady)}
+      <Show when={settings.listens}>
+        {state("camera", t().camera, settings.camera, true, t().isOn)}
+      </Show>
     </div>
   );
 }

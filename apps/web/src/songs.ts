@@ -48,8 +48,12 @@ export const newSong = (
   return { id, profileId, at, name, song, from, to, speed: FIRST_SPEED };
 };
 
+/** Much more than any tablature: something else would freeze the app. */
+const LARGEST_FILE = 20_000_000;
+
 /** The formats weigh a lot: they are loaded the first time that a file is opened. */
 export async function readFile(file: File): Promise<ReadScore | null> {
+  if (file.size > LARGEST_FILE) throw new Error("The file is too big");
   const { readScore } = await import("./scores.ts");
   return readScore(new Uint8Array(await file.arrayBuffer()), file.name);
 }

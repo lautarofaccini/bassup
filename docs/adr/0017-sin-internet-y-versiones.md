@@ -1,6 +1,6 @@
 # ADR 0017: Uso sin internet y versiones
 
-- Estado: aceptado
+- Estado: aceptado, cambiado en parte por el [ADR 0035](0035-publicar-mas-rapido.md): ya no se usa `release-please`
 - Fecha: 2026-12-22
 
 ## Decisión

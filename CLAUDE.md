@@ -1,8 +1,15 @@
 # Bassup
 
-App web para practicar bajo sin tocar la pantalla. La consigna completa está en `SPEC.md`; las decisiones, en `docs/adr/`. Si se contradicen, vale el ADR más nuevo.
+App para practicar bajo sin tocar la pantalla, en la web y en Windows. Es un producto para vender a bajistas de cualquier país, nuevos o expertos.
 
-Antes de decidir qué construir o cómo tiene que sentirse, leer `docs/filosofia.md`: es lo que quiere el dueño del producto. Cada decisión suya se agrega ahí. Lo que falta está en `docs/hoja-de-ruta.md`.
+## Qué leer
+
+- `docs/filosofia.md`: lo que decidió el dueño del producto. **Se lee antes de decidir qué construir o cómo tiene que sentirse.**
+- `docs/adr/`: decisiones técnicas. Si dos se contradicen, vale la más nueva.
+- `docs/hoja-de-ruta.md`: lo que falta.
+- `SPEC.md`: la consigna original. Arriba dice qué cambió desde entonces.
+
+**Mantener estas guías al día es parte de cada tarea.** Cuando el dueño decide algo, se agrega a la filosofía y se corrige o se saca lo que quedó viejo, acá y en los demás archivos.
 
 ## Comandos
 
@@ -12,7 +19,7 @@ Antes de decidir qué construir o cómo tiene que sentirse, leer `docs/filosofia
 | `pnpm dev`                        | Servidor de desarrollo                                                   |
 | `pnpm desktop`                    | App de escritorio en desarrollo                                          |
 | `pnpm desktop:build`              | Instalador para Windows                                                  |
-| `pnpm check`                      | Todo lo que corre CI: lint, tipos, tests, builds, tamaño y e2e           |
+| `pnpm check`                      | Lint, tipos, tests, builds, tamaño y e2e                                 |
 | `pnpm fix`                        | Corrige lint y formato (TS y Rust)                                       |
 | `pnpm --filter @bassup/core test` | Tests de un solo paquete                                                 |
 | `cargo test -p bassup-dsp`        | Tests del DSP                                                            |
@@ -21,7 +28,13 @@ Antes de decidir qué construir o cómo tiene que sentirse, leer `docs/filosofia
 | `pnpm e2e`                        | Playwright (la primera vez: `pnpm e2e:install`)                          |
 | `pnpm e2e:slow`                   | Playwright con poco procesador, como en CI. Antes, `pnpm build`          |
 
-Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y tests si hay cambios. Antes de subir cambios en la interfaz o en los e2e, correr `pnpm e2e:slow`; si una prueba es nueva o depende del tiempo, repetirla (`pnpm e2e:slow trials --repeat-each=3`). Si en Windows fallan pruebas que nadie tocó, correrlas en Linux: `wsl bash scripts/e2e-linux.sh`. Cada PR publica una preview en Cloudflare Pages; `main` publica producción.
+Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y tests si hay cambios.
+
+## Publicar
+
+1. **Todo se prueba en local primero.** Si cambió la interfaz o un e2e, correr los e2e. Si una prueba es nueva o depende del tiempo, repetirla (`pnpm e2e:slow trials --repeat-each=3`). Si en Windows fallan pruebas que nadie tocó, correrlas en Linux: `pnpm build` y `wsl bash scripts/e2e-linux.sh`.
+2. **Un PR junta todo lo pedido.** No se sube por partes. Con el CI en verde se mergea sin preguntar.
+3. **`main` publica sola**, primero la web y después el escritorio. No repite las pruebas que el PR ya pasó con los mismos archivos ([ADR 0035](docs/adr/0035-publicar-mas-rapido.md)).
 
 ## Estructura
 
@@ -37,27 +50,39 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - `packages/vision`: cámara, puntas de los dedos y ubicación del mástil (ADR 0024).
 - `packages/scores`: lector de Guitar Pro, MusicXML y texto (ADR 0031).
 - `packages/db`: progreso en SQLite, dentro de un Worker (ADR 0012).
-- `docs/adr`: decisiones de arquitectura.
 
 ## Reglas
 
-- La arquitectura de `SPEC.md` sección 2 no se cambia sin números medidos y un ADR.
-- Lo que falta probar con el bajo se acumula en `docs/pruebas/`. No frena el desarrollo; lo que muestren esas pruebas tiene prioridad.
+**Producto**
+
 - Instrumento, afinación, idioma, notación y plan son datos. Nunca van fijos en el código, tampoco los del caso piloto.
+- Los textos van por i18n, en español e inglés. Dicen solo lo que hace falta para usar la app: sin eslóganes, sin explicar un arreglo y sin aclaraciones de más. Lo mismo en la documentación.
+- Lo que dice el dueño sobre cómo se toca es un punto de partida: hay que pensar los demás escenarios.
+- Cada pantalla pasa `accessibility.spec.ts`: teclado, lector de pantalla, contraste y desde 320 px. Una pantalla nueva se suma a esa prueba.
+- El micrófono abierto es una entrada de primera clase, no un modo degradado (ADR 0001).
+- Lo que falta probar con el bajo va al **Modo testeo** de la app y a `docs/pruebas/`. No frena el desarrollo; lo que muestren esas pruebas tiene prioridad.
+
+**Código**
+
+- La arquitectura de `SPEC.md` sección 2 no se cambia sin números medidos y un ADR.
 - `packages/core` no usa DOM ni APIs del navegador.
 - El rango de detección sale del instrumento configurado.
-- El micrófono abierto es una entrada de primera clase, no un modo degradado (ADR 0001).
 - La cuerda 0 es la más grave. Las notas se guardan escritas (`Eb1`), no solo como MIDI.
 - El registro de eventos es de solo inserción. La única excepción es borrar un perfil.
 - La precisión de detección no puede empeorar respecto de la línea de base.
 - `crates/dsp` no usa `wasm-bindgen`: expone una interfaz C mínima.
 - En el hilo de audio no se reserva memoria ni se bloquea.
-- Nada de textos visibles fijos en componentes: van por i18n.
+
+**Seguridad**
+
+- El sonido y la imagen no salen del equipo. La página solo habla con su propio sitio: los encabezados están en `apps/web/public/_headers`, y el escritorio repite la CSP en `tauri.conf.json`.
+- La ventana del escritorio tiene solo los permisos que usa (`capabilities/default.json`).
+- Las acciones de GitHub van fijadas por su commit. Los secretos se pasan solo al paso que los usa.
+- El repo es público: no subir datos personales, claves ni grabaciones que el dueño no haya aprobado.
 
 ## Convenciones
 
 - Código e identificadores en inglés; documentación en español.
-- Commits convencionales, chicos. Un PR por funcionalidad, con CI en verde antes de mergear.
+- Commits convencionales, con título de hasta 100 caracteres.
 - Versiones exactas en `package.json`. SolidJS queda en 1.x (ADR 0001).
-- El repo es público: no subir datos personales, claves ni grabaciones que el usuario no haya aprobado.
-- Si algo no se puede verificar sin el bajo, dejar escrito qué probar y qué datos devolver.
+- Las decisiones que tiene que tomar el dueño se piden en el chat con «Necesita tu atención:».

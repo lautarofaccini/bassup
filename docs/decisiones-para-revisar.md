@@ -50,12 +50,13 @@ Tomadas sin consultar desde el PR 15. El detalle está en los ADR.
 
 ## Publicación
 
-| Decisión                                                                       | Alternativa            | ADR  |
-| ------------------------------------------------------------------------------ | ---------------------- | ---- |
-| La versión nueva se aplica con un botón                                        | Actualizar sola        | 0017 |
-| Changelog e instalador automáticos, apagados hasta activar un permiso del repo | Versiones a mano       | 0017 |
-| Renovate semanal, falta instalar su app                                        | Actualizar a mano      | 0017 |
-| El instalador no está firmado: Windows muestra una advertencia                 | Comprar un certificado | —    |
+| Decisión                                                       | Alternativa            | ADR  |
+| -------------------------------------------------------------- | ---------------------- | ---- |
+| La versión nueva se aplica con un botón                        | Actualizar sola        | 0017 |
+| Cada publicación es una versión, sin changelog                 | Changelog automático   | 0035 |
+| El modo testeo está en **Más opciones**, no a la vista         | Un botón a la vista    | 0036 |
+| Renovate semanal, falta instalar su app                        | Actualizar a mano      | 0017 |
+| El instalador no está firmado: Windows muestra una advertencia | Comprar un certificado | —    |
 
 ## Sin hacer
 

@@ -119,7 +119,7 @@ export function Home(
         <button
           type="button"
           class="primary huge"
-          aria-label={t().start}
+          aria-label={`${t().start}: ${settings.minutes === null ? t().noLimit : t().minutes(settings.minutes)}`}
           disabled={status() === "opening" || goals().length === 0}
           onClick={() => props.onStart()}
         >
