@@ -38,22 +38,31 @@ async function until(what, seconds, check) {
 }
 
 /**
- * Finds the button that updates like a screen reader does: with the rights of an administrator,
+ * Finds a button by how its name starts, like a screen reader does: with the rights of an administrator,
  * like in CI, the window cannot be debugged.
- * @param {number} id @param {boolean} press
+ * @param {number} id @param {string} name @param {boolean} press
  */
-const updateButton = (id, press) =>
+const button = (id, name, press) =>
   powershell(`
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $A = [Windows.Automation.AutomationElement]
     function Get-Is($property, $value) { New-Object Windows.Automation.PropertyCondition $property, $value }
     $window = $A::RootElement.FindFirst('Children', (Get-Is $A::ProcessIdProperty ${id}))
     $button = $window.FindAll('Descendants', (Get-Is $A::ControlTypeProperty ([Windows.Automation.ControlType]::Button))) |
-      Where-Object { $_.Current.Name -match '^(Actualizar|Update) ' } | Select-Object -First 1
+      Where-Object { $_.Current.Name -match '^(${name})' } | Select-Object -First 1
     if ($button) { $button.Current.Name }
     if ($button -and ${press ? "$true" : "$false"}) {
       $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     }`);
+
+const UPDATE = "Actualizar y|Update and";
+const FIRST_USE = "Empezar de cero|Start from zero";
+
+/** The first time, the app asks for the bass before anything else. */
+const offersUpdate = (/** @type {number} */ id) => {
+  button(id, FIRST_USE, true);
+  return button(id, UPDATE, false);
+};
 
 /** Installs the old version, opens it and waits until it offers the new one. */
 async function start() {
@@ -62,7 +71,7 @@ async function start() {
   if (installed().startsWith(String(expected))) throw new Error("The old version is the new one");
   console.log(`Installed ${installed()}`);
   const id = Number(spawn(APP).pid);
-  await until("the button to update", 90, () => updateButton(id, false));
+  await until("the button to update", 90, () => offersUpdate(id));
   return id;
 }
 
@@ -76,7 +85,7 @@ async function updated(way, from, id = 0) {
 
 const id = await start();
 let from = Date.now();
-updateButton(id, true);
+button(id, UPDATE, true);
 await updated("button", from, id);
 
 if (name !== "Bassup") {
