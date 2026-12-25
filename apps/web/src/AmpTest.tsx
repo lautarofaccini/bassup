@@ -20,7 +20,6 @@ const GIVE_UP = 30_000;
 /** The note rings first, so the recording has all of it. */
 const RING = 1500;
 /** Plucks from before a pause do not end it, in seconds. */
-const PAUSE_DEAF = 0.5;
 
 interface Heard {
   midi: number;
@@ -96,7 +95,7 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
     input.record(false);
     setPhase("paused");
   }
-  onToggle(toggle);
+  onToggle(toggle, () => phase() === "paused");
 
   function ask(at: number) {
     if (at >= steps.length) return finish(steps.length);
@@ -184,9 +183,8 @@ export function AmpTest(props: { listening: Listening; onFinish: (result: TestRe
 
   onCleanup(
     input.onNote((note) => {
-      if (phase() === "paused") {
-        if (note.attack > pausedAt + PAUSE_DEAF) toggle();
-      } else if (resting() || note.attack < step().askedAt) step().extra.push(describe(note));
+      if (phase() === "paused") return;
+      if (resting() || note.attack < step().askedAt) step().extra.push(describe(note));
       else {
         step().heard = describe(note);
         ring();

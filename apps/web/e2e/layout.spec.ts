@@ -13,7 +13,7 @@ const SCREENS = [
   { width: 390, height: 700 },
 ];
 
-/** What does not fit in the screen, in pixels, and how tall the neck is. */
+/** What does not fit or covers something else, in pixels, and how tall the neck is. */
 const measure = (page: Page) =>
   page.evaluate(() => {
     const over = (each: Element) =>
@@ -21,7 +21,44 @@ const measure = (page: Page) =>
     const prompt = document.querySelector(".prompt") as Element;
     const buttons = [...document.querySelectorAll("header button")];
     const right = Math.max(...buttons.map((each) => each.getBoundingClientRect().right));
+    const boxes = [".panel", ".where, .side", ".prompt > :last-child", "header", "footer"].flatMap(
+      (name) => document.querySelector(`.stage ${name.split(", ").join(", .stage ")}`) ?? [],
+    );
+    // What is inside counts too: it may come out of its box.
+    const edges = boxes.map((box) => {
+      const all = [
+        box,
+        ...box.querySelectorAll(
+          "button, .ordinal, .hand, .string-name:not(.hidden-text), li, .timeline",
+        ),
+      ]
+        .map((each) => each.getBoundingClientRect())
+        .filter(({ width }) => width > 0);
+      return {
+        name: box.getAttribute("class") ?? box.tagName,
+        left: Math.min(...all.map(({ left }) => left)),
+        right: Math.max(...all.map(({ right }) => right)),
+        top: Math.min(...all.map(({ top }) => top)),
+        bottom: Math.max(...all.map(({ bottom }) => bottom)),
+      };
+    });
+    const covered = edges.flatMap((a, i) =>
+      edges
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1,
+        )
+        .map((b) => `${a.name} and ${b.name}`),
+    );
     return {
+      covered: [
+        ...covered,
+        ...edges
+          .filter(({ top, bottom }) => top < -1 || bottom > innerHeight + 1)
+          .map(({ name }) => name),
+      ],
       outside: Math.max(over(prompt), over(document.documentElement), right - innerWidth),
       neck: document.querySelector(".neck")?.getBoundingClientRect().height ?? 0,
     };
@@ -70,10 +107,11 @@ async function visit(page: Page, step: number) {
   await expect(page.locator(".neck")).toBeAttached();
   for (const screen of SCREENS) {
     await page.setViewportSize(screen);
-    const { outside, neck } = await measure(page);
+    const { outside, covered, neck } = await measure(page);
     const where = `${name} in ${screen.width}x${screen.height}`;
     expect.soft(outside, where).toBeLessThanOrEqual(1);
-    expect.soft(neck, where).toBeGreaterThan(55);
+    expect.soft(covered, where).toEqual([]);
+    expect.soft(neck, where).toBeGreaterThan(screen.height > 400 ? 90 : 110);
   }
   await page.getByRole("button", { name: "Terminar" }).click();
   await page.setViewportSize({ width: 1366, height: 768 });

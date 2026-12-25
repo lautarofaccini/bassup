@@ -48,6 +48,7 @@ Anotar si se oye bien, si la velocidad alcanza para ver la mano y si queda claro
 
 1. Con la cámara viendo el mástil, tocar el recorrido a tu velocidad, sin apagar las cuerdas a propósito.
 2. Tocar a propósito una nota en la cuerda equivocada.
+3. Con el celular acostado, salir de la app y volver: la cámara tiene que seguir andando.
 
 Anotar si en algún momento la app y vos quedaron en posiciones distintas, y si avisó la cuerda equivocada.
 

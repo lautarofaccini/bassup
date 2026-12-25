@@ -9,7 +9,6 @@ import {
   clearPart,
   findStrums,
   fitSong,
-  GESTURE_SLOWEST,
   hzToMidi,
   judgeSong,
   nextTempo,
@@ -60,7 +59,7 @@ const CHORD_NOTES = [-0.06, 0.2] as const;
 /** Before the first beat, in seconds. */
 const EARLY = 0.15;
 
-type Phase = "ready" | "count" | "run" | "result" | "paused";
+type Phase = "yours" | "ready" | "count" | "run" | "result" | "paused";
 const TROUBLES = ["wrong", "missed", "early", "late", "short", "long"] as const;
 
 /** Repeats a section of a tablature until it goes well, and then speeds it up. */
@@ -96,8 +95,6 @@ export function SongRun(props: {
   let stops: number[] = [];
   let silent = 0;
   let calm = 0;
-  /** Notes from before this do not resume a pause. */
-  let deafUntil = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let frame = 0;
   let stopWaiting = () => {};
@@ -241,7 +238,7 @@ export function SongRun(props: {
     const run = judgeSong(asked, heard);
     if (run.asked > 0 && heard.every(({ attack }) => attack < 0)) {
       silent++;
-      return silent >= SILENT_RUNS ? pause() : prepare();
+      return silent >= SILENT_RUNS ? wait() : prepare();
     }
     silent = 0;
     setNow(null);
@@ -255,7 +252,7 @@ export function SongRun(props: {
       return { ...next, bpm: Math.min(FULL_SPEED, next.bpm) };
     });
     setPhase("result");
-    if (settings.sounds) deafUntil = input.now() + cues.play(run.clean ? "right" : "wrong");
+    if (settings.sounds) cues.play(run.clean ? "right" : "wrong");
     timer = setTimeout(prepare, RESULT);
   }
 
@@ -300,11 +297,15 @@ export function SongRun(props: {
     halt();
     setNow(null);
     setPhase("paused");
-    // More plucks of the same order do not resume.
-    deafUntil = input.now() + GESTURE_SLOWEST;
+  }
+  /** Nobody plays: it starts with the first note. */
+  function wait() {
+    halt();
+    setNow(null);
+    setPhase("yours");
   }
   const toggle = () => (phase() === "paused" ? prepare() : pause());
-  onToggle(toggle);
+  onToggle(toggle, () => phase() === "paused" || phase() === "yours");
 
   function change(by: number) {
     setLevel(({ bpm }) => ({
@@ -315,8 +316,8 @@ export function SongRun(props: {
   }
 
   onCleanup(
-    listenPlay(input, (attack) => {
-      if (attack >= deafUntil && phase() === "paused") prepare();
+    listenPlay(input, () => {
+      if (phase() === "yours") prepare();
     }),
   );
   onCleanup(
@@ -326,15 +327,13 @@ export function SongRun(props: {
       if (last) last.end = Math.min(last.end, note.attack);
       played.push({ attack: note.attack, midi, end: Number.POSITIVE_INFINITY });
       calm = 0;
-      if (note.attack < deafUntil) return;
-      if (phase() === "paused") return prepare();
+      if (phase() === "yours") return prepare();
+      if (phase() === "paused") return;
       // An open string that is in the section is not an order while it is played.
       const isAsked = asked.some(({ midis }) =>
         midis.some((each) => pitchClassOf(each) === pitchClassOf(midi)),
       );
-      const gesture = phase() === "run" && isAsked ? null : orderOf(midi, note.attack);
-      if (gesture === "pause") pause();
-      else if (gesture === "skip") skip();
+      if (!(phase() === "run" && isAsked) && orderOf(midi, note.attack)) skip();
     }),
   );
   onCleanup(
@@ -354,6 +353,7 @@ export function SongRun(props: {
   };
   const heading = () => {
     if (phase() === "paused") return t().paused;
+    if (phase() === "yours") return t().yourTurn;
     if (phase() === "count") return String(beat() + 1);
     const run = result();
     if (run) return run.clean ? t().answers.right : t().notesRight(run.right, run.asked);
@@ -361,6 +361,7 @@ export function SongRun(props: {
   };
   const feedback = () => {
     if (phase() === "paused") return t().pausedHint;
+    if (phase() === "yours") return t().yourTurnHint;
     const run = result();
     if (!run) return phase() === "ready" ? t().mute : undefined;
     const parts = TROUBLES.flatMap((kind) => {

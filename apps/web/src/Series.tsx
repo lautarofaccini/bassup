@@ -9,6 +9,7 @@ import { createMemo, For, Show } from "solid-js";
 import { shortName } from "./Exercise.tsx";
 import { pluckSign } from "./fingering.ts";
 import { chordTitle, noteName, stringName } from "./names.ts";
+import { isFlat } from "./screen.ts";
 import { t, tuning } from "./settings.ts";
 
 /** Places in each line, by notes per beat: the bars stay aligned. */
@@ -80,9 +81,10 @@ export function Series(props: {
     // After playing, the first line with something to fix.
     const wrong = props.result?.notes.findIndex(({ right }) => !right) ?? -1;
     const now = wrong >= 0 ? props.grid.indexOf(wrong) : (props.active ?? 0);
-    const last = Math.max(0, Math.ceil(all.length / columns()) - LINES);
+    const lines = isFlat() ? 1 : LINES;
+    const last = Math.max(0, Math.ceil(all.length / columns()) - lines);
     const first = Math.min(last, Math.floor(Math.max(0, now) / columns()));
-    return all.slice(first * columns(), (first + LINES) * columns());
+    return all.slice(first * columns(), (first + lines) * columns());
   });
   return (
     <ol class="series" style={{ "--columns": columns() }}>

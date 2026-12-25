@@ -16,5 +16,5 @@
 
 ## Límites
 
-- De una serie larga se ven dos renglones: el que suena y el que sigue.
+- De una serie larga se ven dos renglones: el que suena y el que sigue. Con el celular acostado, uno ([ADR 0039](0039-tocar-con-el-celular.md)).
 - Las pantallas del testeo conservan botones con texto: son pasajeras.

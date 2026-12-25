@@ -1,5 +1,6 @@
 import type { Position } from "@bassup/core";
 import {
+  type Camera,
   createNeckView,
   type HandsFrame,
   type NeckMarks,
@@ -31,6 +32,12 @@ export function isOnNeck(view: NeckView, tips: Tips): boolean {
 
 /** A look that takes longer than this is followed by a rest just as long, in milliseconds. */
 const SLOW_MS = 60;
+
+/**
+ * The hands hide the neck most of the time, and the player hardly moves: the last place where
+ * it was is good for this long, in milliseconds.
+ */
+const NECK_KEPT = 20_000;
 
 export type SightState = "opening" | "looking" | "ready" | "failed";
 
@@ -65,22 +72,60 @@ export function openSight(now: () => number, seconds: number, hands: 1 | 2 = 1):
     for (const each of cleanups.splice(0)) each();
   }
 
-  async function open() {
-    const camera = await openCamera(settings.cameraId);
-    cleanups.push(() => camera.close());
-    if (closed) return close();
-    if (settings.cameraId) setSettings("cameraId", camera.deviceId);
-    video.srcObject = camera.stream;
+  let camera: Camera | null = null;
+  /** The latest time that it was opened: what comes from another one is not wanted. */
+  let turn = 0;
+  function stopCamera() {
+    turn++;
+    camera?.close();
+    camera = null;
+  }
+  cleanups.push(stopCamera);
+  async function startCamera() {
+    stopCamera();
+    const mine = turn;
+    const opened = await openCamera(settings.cameraId);
+    if (closed || mine !== turn) return opened.close();
+    camera = opened;
+    if (settings.cameraId) setSettings("cameraId", opened.deviceId);
+    // The system may take it, as during a call.
+    for (const track of opened.stream.getVideoTracks()) {
+      track.addEventListener("ended", () => {
+        if (mine === turn && !document.hidden) startCamera().catch(fail);
+      });
+    }
+    video.srcObject = opened.stream;
     await video.play();
+  }
+  /** A phone stops the camera of an app that is not in sight, and does not bring it back. */
+  function follow() {
+    if (document.hidden) stopCamera();
+    else startCamera().catch(fail);
+  }
+
+  async function open() {
+    await startCamera();
+    if (closed) return;
+    document.addEventListener("visibilitychange", follow);
+    cleanups.push(() => document.removeEventListener("visibilitychange", follow));
     const finder = await openHands({ ...HANDS, hands });
     cleanups.push(() => finder.close());
     if (closed) return close();
     setState("looking");
     const strings = tuning().strings.length;
+    let lastSeen = 0;
     cleanups.push(
       watchNeck(video, strings, instrument().frets, (found) => {
-        view = found && createNeckView(found, strings);
-        setMarks(view && found);
+        const next = found && createNeckView(found, strings);
+        const now = performance.now();
+        if (next) {
+          lastSeen = now;
+          view = next;
+          setMarks(found);
+        } else if (view && now - lastSeen > NECK_KEPT) {
+          view = null;
+          setMarks(null);
+        }
         setState(view ? "ready" : "looking");
       }),
     );
@@ -111,12 +156,15 @@ export function openSight(now: () => number, seconds: number, hands: 1 | 2 = 1):
     });
     next();
   }
-  open().catch((cause) => {
+  function fail(cause: unknown) {
+    // Leaving the app stops what was opening.
+    if (closed || (cause as Error).name === "AbortError") return;
     close();
     console.warn(cause); // The practice goes on by ear.
     setError((cause as Error).name);
     setState("failed");
-  });
+  }
+  open().catch(fail);
 
   const frames = (from: number) => seen.filter(({ at }) => at >= from);
   return {

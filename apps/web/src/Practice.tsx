@@ -1,18 +1,16 @@
-import { type HeardNote, soundWasLost } from "@bassup/audio";
+import { type HeardNote, soundWasLost, watchPlucks } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
   type Answer,
   CHORDS,
   chromaOf,
   forgiven,
-  GESTURE_SLOWEST,
   GESTURE_WAIT,
-  type Gesture,
-  gestureOf,
   type HeardChord,
   type HeardNotes,
   hzToMidi,
   type ItemProgress,
+  isOfGesture,
   isOutOfTune,
   isStuck,
   judgeChord,
@@ -49,35 +47,27 @@ import {
   type Progress,
   type Result,
 } from "./questions.ts";
-import { otherFinger, seenAt } from "./seen.ts";
+import { otherFinger, seenAt, wentToString } from "./seen.ts";
 import { instrument, settings, t, tuning } from "./settings.ts";
-import {
-  listenPicks,
-  listenPlay,
-  listenStrums,
-  type PlayedStrum,
-  SAME_STRUM,
-} from "./strumming.ts";
+import { listenPicks, listenStrums, type PlayedStrum, SAME_STRUM } from "./strumming.ts";
 
 const REVEAL_AFTER = 8000;
 /** A note that was just shown for the first time. */
 const REVEAL_NEW_AFTER = 14_000;
 const SKIP_AFTER = 8000;
-/** With the neck in sight there is no hurry. */
-const GUIDED_PAUSE_AFTER = 20_000;
 /** To find something from memory in an evaluation, and to go on with the series. */
 const ASSESS_FIRST = 12_000;
 const ASSESS_NEXT = 8000;
 /** Unanswered questions that do not count because the computer lost sound. */
 const ASSESS_EXCUSED = 3;
-/** Unanswered in silence before the evaluation waits for the player. */
+/** Unanswered in silence before an evaluation stops asking. */
 const ASSESS_SILENT = 2;
 /** Time to read "right" before it asks to mute the string. */
 const PRAISE = 700;
 /** The same, and to read which interval it was. */
 const EAR_PRAISE = 1800;
-/** Questions in a row without any sound before it waits for the player. */
-const PAUSE_AFTER = 3;
+/** Questions in a row without any sound before it stops asking. */
+const WAIT_AFTER = 3;
 
 /** Before an ear exercise plays its notes again, in milliseconds. */
 const REPLAY = 1200;
@@ -91,6 +81,12 @@ const SILENCES = 2;
 const CHORD_RINGS = 2;
 /** How long the hand takes to go to the next place, in seconds. */
 const MOVING = 1.5;
+
+/**
+ * Times that the right note in another octave is told. The octave that it goes by may be
+ * wrong, so from then on the player is right.
+ */
+const OCTAVES = 1;
 
 /** The camera needs this long to see where a note was played, in milliseconds. */
 const LOOK = 300;
@@ -150,8 +146,14 @@ export function Practice(props: {
   const [outOfTune, setOutOfTune] = createSignal(false);
   /** Pitch chosen by the player as root of the pattern. */
   let root: number | null = null;
-  /** The latest right note: it may trigger again while it rings. */
-  let ringing: number | null = null;
+  /** The latest right note: it may be heard again while it rings. */
+  let ringing: { midi: number; attack: number; place: Position | null } | null = null;
+  const plucks = watchPlucks(input, () => loudness().still);
+  onCleanup(plucks.stop);
+  /** Right notes in another octave, for this question. */
+  let octaves = 0;
+  /** Nobody is playing: the question stays there, without any hurry. */
+  let isWaiting = false;
   /** Notes accepted so far: each one is a flash. */
   const [hits, setHits] = createSignal(0);
   /** What ended the question before, until the hand is in the next place. */
@@ -214,7 +216,16 @@ export function Practice(props: {
 
   /** Where the camera saw the note, when it is not where it was asked. */
   function otherPlace(asked: Step, { attack }: HeardNote, midi: number): Position | null {
-    if (asked.string === null || doubts >= DOUBTS) return null;
+    if (asked.string === null) return null;
+    const places = positionsOf(bass, tuned, midi);
+    const to = places.find(({ string }) => string === asked.string);
+    const from = ringing?.midi === midi ? ringing.place : null;
+    // It sounds like the note before, so the hand has to go there: here there are no doubts.
+    if (from && to && from.string !== to.string) {
+      const went = wentToString(ringing?.attack ?? 0, attack, from, to);
+      if (went !== null) return went ? null : from;
+    }
+    if (doubts >= DOUBTS) return null;
     const touch = seenAt(attack, midi);
     return touch && touch.string !== asked.string ? touch : null;
   }
@@ -282,7 +293,6 @@ export function Practice(props: {
   function askOnceMuted(next: Step) {
     stopWaiting();
     stopWaiting = whenStill(props.listening, () => {
-      ringing = null;
       ask(next, input.now());
     });
   }
@@ -300,6 +310,8 @@ export function Practice(props: {
     setPhase("asking");
     recorded = next.guided;
     doubts = 0;
+    octaves = 0;
+    isWaiting = false;
     heardSomething = false;
     stopVoice();
     if (next.prompt === "ear") return playNotes(next, () => begin(next, input.now() + AFTER_VOICE));
@@ -340,9 +352,21 @@ export function Practice(props: {
   function begin(next: Step, since: number) {
     shownAt = since;
     reportThen = input.report();
-    if (next.guided) later(GUIDED_PAUSE_AFTER, pause);
+    hurry(next);
+  }
+
+  /** From memory there is some time. With the neck in sight, all of it. */
+  function hurry(next: Step) {
+    if (next.guided) clearTimeout(timer);
     else if (props.assess) later(next.first ? ASSESS_FIRST : ASSESS_NEXT, giveUp);
     else later(questions.isNew(next) ? REVEAL_NEW_AFTER : REVEAL_AFTER, reveal);
+  }
+
+  /** Nobody is playing: what was not answered does not count, and nothing else is asked. */
+  function waitForPlayer() {
+    clearTimeout(timer);
+    unheard = [];
+    isWaiting = true;
   }
 
   function askNext() {
@@ -358,7 +382,6 @@ export function Practice(props: {
     }
     // What the app plays or says needs silent strings.
     if (!accepted || next.prompt === "ear" || settings.voice) return askOnceMuted(next);
-    ringing = null;
     ask(next, accepted.attack + SAME_PLUCK);
   }
 
@@ -387,7 +410,7 @@ export function Practice(props: {
       silent = 0;
       if (silentMiss) outcomes.pop();
       silentMiss = false;
-      return pause();
+      return waitForPlayer();
     }
     record("timeout");
     silentMiss = false;
@@ -409,21 +432,14 @@ export function Practice(props: {
     setPhase("paused");
   }
 
+  /** Only the hand of the player pauses and goes on: what sounds may be a talk. */
   function toggle() {
-    if (phase() === "paused") return askOnceMuted(question());
-    pause();
-    shownAt = input.now() + 0.5;
+    if (phase() === "paused") ask(question(), input.now());
+    else pause();
   }
-  onToggle(toggle);
+  onToggle(toggle, () => phase() === "paused");
 
-  function obey(gesture: Gesture) {
-    if (gesture === "pause") {
-      pause();
-      cue("pause");
-      // More plucks of the same order do not resume.
-      shownAt = input.now() + GESTURE_SLOWEST;
-      return;
-    }
+  function skip() {
     heardSomething = true;
     record("skipped");
     cue("pause");
@@ -433,11 +449,7 @@ export function Practice(props: {
 
   function reveal() {
     silent = heardSomething ? 0 : silent + 1;
-    if (silent >= PAUSE_AFTER) {
-      // Nobody is playing: this question does not count.
-      pause();
-      return;
-    }
+    if (silent >= WAIT_AFTER) return waitForPlayer();
     settleDoubt(true);
     accepted = null;
     record("timeout");
@@ -462,8 +474,14 @@ export function Practice(props: {
     if (phase() === "missed") return;
     stopVoice();
     record("right", note);
-    if (asked.semitones !== null) root ??= midi - asked.semitones;
-    ringing = midi;
+    // Also when it is not the one it had: that one was heard an octave away.
+    if (asked.semitones !== null) root = midi - asked.semitones;
+    const places = positionsOf(bass, tuned, midi);
+    ringing = {
+      midi,
+      attack: note.attack,
+      place: places.find(({ string }) => string === asked.string) ?? null,
+    };
     lookAtFinger(asked, note);
     setHits((now) => now + 1);
     const latest = offsets.get(asked.string) ?? [];
@@ -527,8 +545,7 @@ export function Practice(props: {
     if (!verdict) return;
     // Many strums in a row are not an order.
     orderOf(-1, attack);
-    heardSomething = true;
-    silent = 0;
+    played();
     const { heard } = verdict;
     if (verdict.right) {
       if (notes) lookForSilence(asked, notes);
@@ -563,12 +580,11 @@ export function Practice(props: {
       return;
     }
     // What the detector hears in a chord may look like an order: here only a pick is.
-    const gesture = question().rings ? orderOf(midi, attack) : null;
-    if (gesture) {
+    if (question().rings && orderOf(midi, attack)) {
       settleDoubt(false);
-      return obey(gesture);
+      return skip();
     }
-    if (midi === ringing) return;
+    if (isOld(midi, attack)) return;
     const isMoving = accepted && attack < accepted.attack + MOVING;
     if (isMoving && judgeStep(bass, tuned, question(), midi, root) !== "right") return;
     played();
@@ -580,19 +596,24 @@ export function Practice(props: {
   const isGuitar = settings.instrument === "guitar";
   listenPicks(input, () => isGuitar && question().prompt !== "strum", hearPick);
 
-  onCleanup(
-    listenPlay(input, (attack) => {
-      if (phase() !== "paused" || attack <= shownAt) return;
-      if (attack >= deaf.from && attack <= deaf.to) return;
-      played();
-      askOnceMuted(question());
-    }),
-  );
+  /** The answer before, that is heard again and does not answer this question. */
+  function isOld(midi: number, attack: number, level?: number): boolean {
+    if (midi !== ringing?.midi) return false;
+    // The camera and the detector do not agree on much more than this.
+    if (attack < ringing.attack + SAME_PLUCK) return true;
+    if (level !== undefined && !plucks.isPluck(attack, level)) return true;
+    // Plucked twice, in the middle of a series that goes on with another note.
+    return !question().first && pitchClassOf(midi) !== question().pitchClass;
+  }
 
   /** Somebody is there. */
   function played() {
     heardSomething = true;
     silent = 0;
+    if (isWaiting) {
+      isWaiting = false;
+      hurry(question());
+    }
     for (const save of unheard) save();
     unheard = [];
   }
@@ -610,7 +631,10 @@ export function Practice(props: {
         setMistake({ answer: "right", midi, place });
       };
       looking = { settle, timer: setTimeout(settleLook, LOOK) };
+    } else if (answer === "wrong_octave" && octaves >= OCTAVES) {
+      if (plucks.isPluck(note.attack, note.level)) accept(asked, note, midi);
     } else {
+      if (answer === "wrong_octave") octaves++;
       setMistake({ answer, midi });
       if (asked.prompt === "ear" && !props.assess) playAgain(asked);
       const confirm = () => {
@@ -618,7 +642,7 @@ export function Practice(props: {
         cue("wrong");
         strike(asked);
       };
-      if (!settings.bassControl || gestureOf(tuned, midi) === null) confirm();
+      if (!settings.bassControl || !isOfGesture(tuned, midi)) confirm();
       else doubt ??= { confirm, timer: setTimeout(() => settleDoubt(true), 1000 * GESTURE_WAIT) };
     }
   }
@@ -627,7 +651,7 @@ export function Practice(props: {
     input.onNote((note) => {
       // The string may still be ringing from the previous answer.
       settleLook();
-      if (note.attack <= shownAt) return;
+      if (phase() === "paused" || note.attack <= shownAt) return;
       const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
       const isDeaf = note.attack >= deaf.from && note.attack <= deaf.to;
       // The cue over a string that rings looks like the same note again, never like another.
@@ -636,16 +660,15 @@ export function Practice(props: {
         if (note.attack < accepted.attack + SAME_PLUCK) return;
         if (note.level < LEAVING * accepted.level) return;
       }
-      if (question().rings && !isSimple && phase() !== "paused") return;
+      if (question().rings && !isSimple) return;
       // Before anything else: an order may start in the middle of the praise.
-      const gesture = phase() === "paused" ? null : orderOf(midi, note.attack);
-      if (gesture) {
+      if (orderOf(midi, note.attack)) {
         settleDoubt(false);
-        return obey(gesture);
+        return skip();
       }
       if (phase() === "missed") return;
       const { shape } = question();
-      if (shape && phase() !== "paused") {
+      if (shape) {
         const isOfChord = CHORDS[shape.chord].some(
           (semitones) => pitchClassOf(shape.root + semitones) === pitchClassOf(midi),
         );
@@ -653,16 +676,15 @@ export function Practice(props: {
         return;
       }
       if (phase() === "right") {
-        if (!accepted) return;
+        if (!accepted || isOld(midi, note.attack, note.level)) return;
         // Whoever knows what comes next does not wait to read it.
         askNext();
         if (phase() !== "asking" || note.attack <= shownAt) return;
         if (judgeStep(bass, tuned, question(), midi, root) !== "right") return;
       }
-      if (midi === ringing) return;
-      if (doubt && gestureOf(tuned, midi) === null) settleDoubt(true);
+      if (isOld(midi, note.attack, note.level)) return;
+      if (doubt && !isOfGesture(tuned, midi)) settleDoubt(true);
       played();
-      if (phase() === "paused") return askOnceMuted(question());
       const isDoubtful = isGuitar && !isSimple;
       if (isDoubtful && judgeStep(bass, tuned, question(), midi, root) !== "right") return;
       consider(note, midi);
@@ -790,11 +812,11 @@ export function Practice(props: {
               fallback={
                 <>
                   <HelpButton exercise={props.exercise} onOpen={pause} />
-                  <IconButton icon="skip" label={t().skipPart} onClick={() => obey("skip")} />
+                  <IconButton icon="skip" label={t().skipPart} onClick={skip} />
                 </>
               }
             >
-              <button type="button" disabled={phase() !== "asking"} onClick={() => obey("skip")}>
+              <button type="button" disabled={phase() !== "asking"} onClick={skip}>
                 {t().dontKnow}
               </button>
             </Show>

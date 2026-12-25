@@ -78,7 +78,7 @@ test("practice accepts the right note and corrects the wrong ones", async ({ bas
       await expect(page.getByText("¡Bien!")).toBeVisible({ timeout: 45_000 });
       await expect(page.getByText(/Tocaste [A-G] \(/)).toBeVisible({ timeout: 20_000 });
       // Without a neck to look at, it goes on by ear.
-      await expect(page.getByText("Buscando el mástil")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Cámara: Buscando el mástil" })).toBeVisible();
       await page.getByRole("button", { name: "Terminar" }).click();
       await expect(page.getByRole("heading", { name: /\d+ de \d+ a la primera/ })).toBeVisible();
     },
@@ -149,26 +149,115 @@ test("practice shows the answer and then waits when nobody plays", async ({ base
     await practiseKnown(page, "open-strings", "Mástil", "Cuerdas al aire");
     await expect(page.getByText("Está acá. Tocala para seguir.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("img", { name: /Traste|Al aire/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 60_000 });
+    // Three questions in silence, and it stays there.
+    await page.waitForTimeout(40_000);
+    await expect(page.getByRole("heading", { name: "En pausa" })).toBeHidden();
+    const text = await page.locator(".where").innerText();
+    await page.waitForTimeout(10_000);
+    expect(await page.locator(".where").innerText()).toBe(text);
   });
 });
 
-test("pauses and skips from the bass", async ({ baseURL }, info) => {
+test("skips from the bass, and only the hand pauses", async ({ baseURL }, info) => {
   test.setTimeout(60_000);
   const wav = info.outputPath("gestures.wav");
   // As slow as in a recording.
   const three = (at: number, midi: number) =>
     [0, 0.45, 0.9].map((later) => ({ at: at + later, midi, length: 0.44 }));
-  writeBass(wav, [...CALIBRATION, ...three(10, 28), { at: 14, midi: 33 }, ...three(19, 43)], 60);
+  const open = Array.from({ length: 12 }, (_, i) => ({ at: 21 + i, midi: 33, length: 0.6 }));
+  writeBass(wav, [...CALIBRATION, ...three(9, 28), ...three(15, 43), ...open], 60);
   await openWith(wav, baseURL, async (page) => {
     await practiseKnown(page, "one-note", "Mástil", "Una nota por todo el mástil");
-    await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("img", { name: "0 de 0 a la primera" })).toBeVisible();
-    await expect(page.getByText("4ª cuerda, Pausa · 1ª cuerda, Saltar")).toBeVisible();
-    await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("2ª cuerda: D (Re)")).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible({ timeout: 30_000 });
+    const paused = page.getByRole("heading", { name: "En pausa" });
+    // The lowest string is only a note.
+    await expect(page.getByText("2ª cuerda: D (Re)")).toBeVisible({ timeout: 20_000 });
+    await expect(paused).toBeHidden();
     await expect(page.getByRole("img", { name: "0 de 1 a la primera" })).toBeVisible();
+    await page.getByRole("button", { name: "Pausa" }).click();
+    await expect(paused).toBeVisible();
+    // The bass goes on, and the pause too.
+    await page.waitForTimeout(8000);
+    await expect(paused).toBeVisible();
+    await page.getByText("Tocá acá para seguir.").click();
+    await expect(page.getByText("2ª cuerda: D (Re)")).toBeVisible({ timeout: 1000 });
   });
+});
+
+test("a root heard an octave away does not lock the exercise", async ({ baseURL }, info) => {
+  test.setTimeout(60_000);
+  const wav = info.outputPath("octave.wav");
+  // C is asked on the lowest string, and it sounds an octave above. Then, its octave.
+  const notes = [48, 48].map((midi, i) => ({ at: 10 + 2 * i, midi, length: 0.8 }));
+  writeBass(wav, [...CALIBRATION, ...notes], 60);
+  await openWith(wav, baseURL, async (page) => {
+    const { shows } = await watchTexts(page);
+    await practise(page, "Intervalos", "Octavas");
+    await expect(page.getByText("Octava de C (Do)")).toBeVisible({ timeout: 15_000 });
+    await shows("2ª");
+    await expect(page.getByText("Octava de C (Do)")).toBeVisible();
+    await shows("¡Bien!");
+  });
+});
+
+test("a string that rings does not answer for another one", async ({ baseURL }, info) => {
+  test.setTimeout(60_000);
+  const wav = info.outputPath("rings.wav");
+  // The same C on two strings: a long one, and later the other.
+  writeBass(wav, [...CALIBRATION, { at: 10, midi: 36, length: 7 }, { at: 19, midi: 36 }], 60);
+  await openWith(wav, baseURL, async (page) => {
+    await practise(page, "Mástil", "Una nota por todo el mástil");
+    await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(5000);
+    await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible();
+    await expect(page.getByText("2ª cuerda: D (Re)")).toBeVisible({ timeout: 10_000 });
+  });
+});
+
+test("the camera can be hidden and turned off, and comes back after leaving", async ({
+  baseURL,
+}, info) => {
+  test.setTimeout(90_000);
+  const wav = info.outputPath("camera.wav");
+  writeBass(wav, CALIBRATION, 60);
+  await openWith(
+    wav,
+    baseURL,
+    async (page) => {
+      await practise(page, "Mástil", "Una nota por todo el mástil");
+      const view = page.locator(".view-button");
+      await expect(view).toHaveAttribute("title", "Cámara: Buscando el mástil", {
+        timeout: 40_000,
+      });
+      const leave = (hidden: boolean) =>
+        page.evaluate((now) => {
+          Object.defineProperty(document, "hidden", { configurable: true, value: now });
+          document.dispatchEvent(new Event("visibilitychange"));
+        }, hidden);
+      const state = () =>
+        page.evaluate(() => {
+          const video = document.querySelector("video");
+          const [track] = (video?.srcObject as MediaStream | null)?.getVideoTracks() ?? [];
+          return track?.readyState;
+        });
+      expect(await state()).toBe("live");
+      await leave(true);
+      expect(await state()).toBe("ended");
+      await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible();
+      await leave(false);
+      await expect.poll(state).toBe("live");
+      const time = () => page.evaluate(() => document.querySelector("video")?.currentTime ?? 0);
+      const before = await time();
+      await expect.poll(time).not.toBe(before);
+
+      await page.getByRole("button", { name: "Esconder la cámara" }).click();
+      await expect(view).toBeHidden();
+      await page.getByRole("button", { name: "Cámara: Buscando el mástil" }).click();
+      await page.getByRole("button", { name: "Apagar la cámara" }).click();
+      await expect(page.locator(".camera-corner")).toBeHidden();
+    },
+    true,
+  );
 });
 
 test("says the question and then listens", async ({ baseURL }, info) => {

@@ -3,7 +3,6 @@ import type { ExampleNote } from "@bassup/content/trials";
 import type {
   Answer,
   ChordKind,
-  Gesture,
   InstrumentKind,
   Level,
   Notation,
@@ -185,9 +184,8 @@ const es = {
   another: "Vamos con otra",
   whichNote: "¿Qué nota es?",
   stepsKnown: (done: number, all: number) => `${done} de ${all}`,
-  handsFree: (low: number, high: number, skip: string) =>
-    `Tres toques rápidos al aire: ${low}ª cuerda, Pausa · ${high}ª cuerda, ${skip}`,
-  gestureNames: { pause: "Pausa", skip: "Saltar" } as Record<Gesture, string>,
+  handsFree: (string: number, skip: string) =>
+    `Tres toques rápidos al aire en la ${string}ª cuerda: ${skip}`,
   levelUp: (name: string, done: number, all: number) => `${name}: ahora ${done} de ${all}`,
   streakDays: (days: number) =>
     days === 0 ? "Sin racha" : `Racha: ${days} ${days === 1 ? "día" : "días"}`,
@@ -249,8 +247,7 @@ const es = {
   sounds: "Sonidos de acierto y error",
   voice: "Decir las consignas en voz alta",
   bassControl: "Control con las cuerdas",
-  gestures:
-    "Tres toques rápidos al aire: en la cuerda más grave, pausa; en la más aguda, saltea la pregunta.",
+  gestures: "Tres toques rápidos al aire en la cuerda más aguda saltean la pregunta.",
   sharp: "sostenido",
   flat: "bemol",
   spellings: { sharp: "Sostenidos (C#)", flat: "Bemoles (Db)", both: "Las dos" } as Record<
@@ -396,6 +393,8 @@ const es = {
   ampTest: "Prueba con ampli",
   ampTestHint: "Comprueba si te detecta bien. Unos 2 minutos.",
   camera: "Cámara",
+  cameraOff: "Apagar la cámara",
+  hideCamera: "Esconder la cámara",
   openingCamera: "Preparando la cámara…",
   showNeck: "Ponete a tocar, con la cejuela y el traste 12 a la vista",
   markNeck: "Marcar el mástil en una foto",
@@ -439,7 +438,7 @@ const es = {
   played: (name: string) => `Tocaste ${name}`,
   reveal: "Está acá. Tocala para seguir.",
   paused: "En pausa",
-  pausedHint: "Tocá cualquier nota para seguir.",
+  pausedHint: "Tocá acá para seguir.",
   score: (right: number, asked: number) => `${right} de ${asked} a la primera`,
   hardest: "Las que más te costaron",
   noMistakes: "Ninguna se te resistió.",
@@ -637,9 +636,7 @@ const en: typeof es = {
   another: "Let's try another one",
   whichNote: "Which note is it?",
   stepsKnown: (done, all) => `${done} of ${all}`,
-  handsFree: (low, high, skip) =>
-    `Three quick open plucks: string ${low}, Pause · string ${high}, ${skip}`,
-  gestureNames: { pause: "Pause", skip: "Skip" },
+  handsFree: (string, skip) => `Three quick open plucks of string ${string}: ${skip}`,
   levelUp: (name, done, all) => `${name}: now ${done} of ${all}`,
   streakDays: (days) =>
     days === 0 ? "No streak yet" : `Streak: ${days} ${days === 1 ? "day" : "days"}`,
@@ -698,7 +695,7 @@ const en: typeof es = {
   sounds: "Sounds for right and wrong",
   voice: "Say the questions out loud",
   bassControl: "Control with the strings",
-  gestures: "Three quick open plucks: the lowest string pauses, the highest skips the question.",
+  gestures: "Three quick open plucks of the highest string skip the question.",
   sharp: "sharp",
   flat: "flat",
   spellings: { sharp: "Sharps (C#)", flat: "Flats (Db)", both: "Both" },
@@ -832,6 +829,8 @@ const en: typeof es = {
   ampTest: "Amp test",
   ampTestHint: "Checks how well it hears you. About 2 minutes.",
   camera: "Camera",
+  cameraOff: "Turn the camera off",
+  hideCamera: "Hide the camera",
   openingCamera: "Preparing the camera…",
   showNeck: "Get in playing position with the nut and fret 12 in sight",
   markNeck: "Mark the neck in a photo",
@@ -875,7 +874,7 @@ const en: typeof es = {
   played: (name) => `You played ${name}`,
   reveal: "It is here. Play it to go on.",
   paused: "Paused",
-  pausedHint: "Play any note to go on.",
+  pausedHint: "Tap here to go on.",
   score: (right, asked) => `${right} of ${asked} at the first try`,
   hardest: "The hardest ones",
   noMistakes: "No trouble with any of them.",

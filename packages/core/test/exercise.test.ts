@@ -128,7 +128,9 @@ test("the root may be in any octave, and the rest follows it", () => {
   expect(judgeStep(bass, standard, root, 36, null)).toBe("right");
   expect(judgeStep(bass, standard, root, 48, null)).toBe("right");
   expect(judgeStep(bass, standard, fifth, 43, 36)).toBe("right");
-  expect(judgeStep(bass, standard, fifth, 43, 48)).toBe("wrong_octave");
+  // The root may have been heard an octave away: what is shown is right.
+  expect(judgeStep(bass, standard, fifth, 43, 48)).toBe("right");
+  expect(judgeStep(bass, standard, { ...fifth, guided: false }, 43, 48)).toBe("wrong_octave");
   expect(judgeStep(bass, standard, fifth, 41, 36)).toBe("wrong_note");
 });
 

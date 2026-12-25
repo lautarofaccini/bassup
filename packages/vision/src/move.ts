@@ -112,3 +112,32 @@ export function seeStretch(
   const ways = after.map((spots) => Math.abs(stringOf(spots) - rest)).sort((a, b) => a - b);
   return ways[Math.floor(0.8 * (ways.length - 1))] ?? null;
 }
+
+/** Where the hand of the frets was after a pluck. Null when it was not in sight. */
+export function seeHand(frames: readonly HandsFrame[], at: number): number | null {
+  const [frets = []] = handsBetween(frames, at + PRESSED[0], at + PRESSED[1]);
+  return frets.length > 0 ? middle(frets.map(meanFret)) : null;
+}
+
+/** Part of the way to the other place that the hand has to go. */
+const ARRIVED = 0.5;
+
+/**
+ * The same note, asked on another string: the sound is the same, so only the hand tells.
+ * `then` and `at` are the plucks of both. Null when the camera did not see it.
+ */
+export function wentTo(
+  frames: readonly HandsFrame[],
+  then: number,
+  at: number,
+  from: Position,
+  to: Position,
+): boolean | null {
+  const touch = seePlace(frames, at, [from, to]);
+  // An open string needs no finger: it only counts that none is on the other place.
+  if (to.fret === 0 || from.fret === 0) return touch && touch.string === to.string;
+  if (touch?.isSure && touch.string === to.string) return true;
+  const [before, now] = [seeHand(frames, then), seeHand(frames, at)];
+  if (before === null || now === null) return touch && touch.string === to.string;
+  return (now - before) / (to.fret - from.fret) >= ARRIVED;
+}

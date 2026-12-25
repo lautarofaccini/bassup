@@ -107,6 +107,16 @@ describe("next question", () => {
     const only = questions.slice(0, 1);
     expect(nextQuestion(only, new Map(), only[0] ?? null)).toBe(only[0]);
   });
+
+  test("the same note on another string is not asked next, unless it is all there is", () => {
+    const all = neckQuestions(bass, standard, { maxFret: 12, accidentals: false });
+    const previous = all.find(({ pitchClass }) => pitchClass === C) ?? expect.fail();
+    for (let i = 0; i < 100; i++) {
+      expect(nextQuestion(all, new Map(), previous, () => i / 100).pitchClass).not.toBe(C);
+    }
+    const sameNote = all.filter(({ pitchClass }) => pitchClass === C);
+    expect(nextQuestion(sameNote, new Map(), previous)).not.toBe(previous);
+  });
 });
 
 test("names in each notation", () => {

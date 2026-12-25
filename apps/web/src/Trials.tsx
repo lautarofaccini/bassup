@@ -36,7 +36,7 @@ const COUNT_BEAT = 0.8;
 const NOBODY_MS = 15_000;
 /** Once the notes were heard, this long in silence ends the part. */
 const CALM_MS = 3000;
-/** Plucks from before a pause do not end it, in seconds. */
+/** What still rings does not start a part again, in seconds. */
 const PAUSE_DEAF = 0.5;
 /** The microphone hears the last click of the count this late, in seconds. */
 const CLICK_ECHO = 0.6;
@@ -326,6 +326,7 @@ export function TrialRun(props: {
         if (at - waiting < NOBODY_MS) return;
         pause();
         setMissed(true);
+        cancel = whenPlayed(input.now() + PAUSE_DEAF, () => goTo(index()));
         return;
       }
       const rest = now.seconds - (at - started) / 1000;
@@ -404,15 +405,17 @@ export function TrialRun(props: {
     setWrong(null);
     setLeft(null);
     setPhase("paused");
-    const from = input.now() + PAUSE_DEAF;
-    cancel = whenPlayed(from, () => goTo(index()));
+    cancel = () => {};
   }
   /** The camera has a pause of their own. */
   const isOwn = () => phase() === "on" && step().kind !== "play";
   const toggle = () => (phase() === "paused" ? goTo(index()) : pause());
-  onToggle(() => {
-    if (!isOwn()) toggle();
-  });
+  onToggle(
+    () => {
+      if (!isOwn()) toggle();
+    },
+    () => phase() === "paused" || isOwn(),
+  );
 
   async function finish() {
     if (finished) return;

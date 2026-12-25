@@ -509,17 +509,23 @@ function shapeOf(
   return null;
 }
 
-/** `root` is the pitch that the player chose as root, once known. */
+/**
+ * `root` is the pitch that the player chose as root, once known. It may have been heard an
+ * octave away, so the place that is being shown is always right.
+ */
 export function judgeStep(
   instrument: Instrument,
   tuning: Tuning,
-  { pitchClass, string, midi, semitones }: Step,
+  { pitchClass, string, midi, semitones, guided, at }: Step,
   played: number,
   root: number | null,
 ): Answer {
   if (pitchClassOf(played) !== pitchClass) return "wrong_note";
   const exact = semitones !== null && root !== null ? root + semitones : midi;
-  if (exact !== null) return played === exact ? "right" : "wrong_octave";
+  if (exact !== null) {
+    const isShown = guided && at.some((place) => midiAt(instrument, tuning, place) === played);
+    return played === exact || isShown ? "right" : "wrong_octave";
+  }
   if (string !== null) return judge(instrument, tuning, { string, pitchClass }, played);
   return "right";
 }

@@ -88,7 +88,10 @@ export function recordAnswer(progress: ItemProgress | undefined, right: boolean)
 
 export const questionKey = ({ string, pitchClass }: NeckQuestion) => `${string}:${pitchClass}`;
 
-/** Picks at random. What was failed comes up more, never twice in a row. */
+/**
+ * Picks at random. What was failed comes up more, never twice in a row. Neither does the
+ * same note on another string, if there are others: they sound alike.
+ */
 export function nextQuestion(
   questions: readonly NeckQuestion[],
   progress: ReadonlyMap<string, ItemProgress>,
@@ -96,7 +99,9 @@ export function nextQuestion(
   random: () => number = Math.random,
 ): NeckQuestion {
   const last = previous && questions.length > 1 ? questionKey(previous) : null;
-  const options = questions.filter((question) => questionKey(question) !== last);
+  const others = questions.filter((question) => questionKey(question) !== last);
+  const apart = others.filter(({ pitchClass }) => pitchClass !== previous?.pitchClass);
+  const options = apart.length > 0 ? apart : others;
   const weightOf = (q: NeckQuestion) => (progress.get(questionKey(q)) ?? NEW_ITEM).weight;
   let left = random() * options.reduce((sum, question) => sum + weightOf(question), 0);
   const chosen = options.find((question) => {

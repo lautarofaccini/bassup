@@ -12,7 +12,7 @@ Anotar cuántos cents difiere y si alguna cuerda no avanzó sola.
 ## 2. Sonidos y gestos
 
 1. Abrir **Notas al azar** y contestar diez preguntas, algunas mal a propósito.
-2. Pausar con tres toques rápidos de la cuerda más grave al aire. Seguir tocando cualquier nota.
+2. Pausar con el botón, hablar y tocar: tiene que seguir en pausa hasta que toques la pantalla.
 3. Saltear una pregunta con tres toques rápidos de la más aguda.
 
 Anotar si apareció una nota que no tocaste y si un gesto falló o salió solo.

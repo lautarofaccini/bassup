@@ -47,7 +47,8 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 ## Mientras se toca
 
 - Nada aparece empujando a lo demás. Cada cosa tiene su lugar reservado y se aprovecha toda la pantalla.
-- Todo se puede pausar en cualquier momento.
+- Todo se puede pausar en cualquier momento, **solo a mano**. Ningún sonido pausa ni saca la pausa: se pausa para hablar. Si nadie toca, el ejercicio espera sin pausarse.
+- Una nota bien tocada nunca traba un ejercicio, aunque la app la oiga en otra octava.
 - Lo que se puede hacer desde el bajo se tiene que ver.
 - Quien toca pasa rápido de una nota a la siguiente. La app lo tiene que seguir, y mostrar con claridad qué aceptó y qué posición espera.
 - La cuerda que se pide se destaca en el dibujo, y cada una tiene su grosor. Se tiene que ubicar de lejos y sin leer.
@@ -84,7 +85,8 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - El navegador alcanza para los ejercicios básicos. Los que necesitan respuesta rápida son para la app de escritorio.
 - En una computadora donde se puede instalar, la web recomienda la app de escritorio con un botón. Se puede cerrar, y la descarga queda en **Mi equipo**.
 - La app de escritorio se actualiza desde adentro, como Discord: avisa que hay una versión y con uno o dos clics queda. Sin navegador y sin desinstalar.
-- **Cámara:** ubica el mástil sola, por sus puntos, trastes y cuerdas, y sabe en todo momento dónde está cada cosa. Tiene que servir para enseñar los dedos, no solo la cuerda y el traste. Los ejercicios la usan si está disponible; en «Una nota por todo el mástil» es imprescindible.
+- **Cámara:** ubica el mástil sola, por sus puntos, trastes y cuerdas, y sabe en todo momento dónde está cada cosa. Tiene que servir para enseñar los dedos, no solo la cuerda y el traste. Los ejercicios la usan si está disponible; en «Una nota por todo el mástil» es imprescindible. Lo que ve cuenta: si la mano no se movió, la nota de otra cuerda no se acepta. Su imagen aparece solo mientras no encuentra el mástil, y se puede esconder y apagar.
+- **Celular acostado:** es la posición normal, porque así la cámara ve el mástil. La pantalla tiene que leerse de lejos sin que todo sea gigante ni quede apretado.
 - Las técnicas se reconocen con el sonido y con la cámara juntos: el sonido da las notas y la cámara, qué dedo o qué mano se movió, y hacia dónde. Cuando un dedo tapa a otro, el sonido dice qué traste es.
 
 ## Pruebas con el bajo

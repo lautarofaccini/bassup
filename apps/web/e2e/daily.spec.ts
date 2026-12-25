@@ -207,7 +207,9 @@ test("an evaluation never shows the answer, and waits when nobody plays", async 
       timeout: 30_000,
     });
     await expect(page.getByText(/^Tercera (mayor|menor) de C/)).toBeVisible();
-    await expect(page.getByText("tres toques rápidos al aire: 4ª cuerda, Pausa")).toBeVisible();
+    await expect(
+      page.getByText("Tres toques rápidos al aire en la 1ª cuerda: No la sé"),
+    ).toBeVisible();
     await page.getByRole("button", { name: "No la sé" }).click();
     await expect(page.getByText("Vamos con otra")).toBeVisible();
     await expect(page.getByRole("img", { name: /Traste|Al aire/ })).toBeHidden();
@@ -215,7 +217,12 @@ test("an evaluation never shows the answer, and waits when nobody plays", async 
     await expect(page.getByRole("heading", { name: "¿Cuál es la quinta?" })).toBeVisible({
       timeout: 10_000,
     });
-    await expect(page.getByRole("heading", { name: "En pausa" })).toBeVisible({ timeout: 60_000 });
+    // It stays there, without counting it as a mistake.
+    await page.waitForTimeout(25_000);
+    const asked = await page.locator(".where").innerText();
+    await page.waitForTimeout(12_000);
+    expect(await page.locator(".where").innerText()).toBe(asked);
+    await expect(page.getByRole("heading", { name: "En pausa" })).toBeHidden();
     await expect(page.getByRole("img", { name: /Traste|Al aire/ })).toBeHidden();
     await page.getByRole("button", { name: "Terminar" }).click();
     await expect(page.getByText("No llegaste a responder ninguna.")).toBeVisible();
