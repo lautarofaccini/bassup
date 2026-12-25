@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openWith } from "./app.ts";
+import { go, openWith } from "./app.ts";
 import { CALIBRATION, writeBass } from "./bass.ts";
 
 test("an improvisation becomes a tablature that can be corrected and kept", async ({
@@ -18,11 +18,11 @@ test("an improvisation becomes a tablature that can be corrected and kept", asyn
   );
   writeBass(wav, [...CALIBRATION, ...riff], 82);
   await openWith(wav, baseURL, async (page) => {
-    await page.getByRole("button", { name: "Improvisar" }).click();
+    await go(page, "Tocar");
     await page.getByLabel("Tonalidad").selectOption("9");
     await page.getByLabel("Guitarra de fondo").selectOption("minor-rock");
     await page.getByRole("button", { name: "La escala" }).click();
-    await page.getByRole("button", { name: "Empezar" }).click();
+    await page.getByRole("button", { name: "Empezar a improvisar" }).click();
     await expect(page.getByRole("heading", { name: "Am" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Después: F")).toBeVisible();
     await expect(page.getByRole("heading", { name: "F" })).toBeVisible();
@@ -50,7 +50,7 @@ test("an improvisation becomes a tablature that can be corrected and kept", asyn
     await page.getByLabel("Hasta el compás").selectOption({ label: "2" });
     await page.getByLabel("Nombre").fill("Riff");
     await page.getByRole("button", { name: "Guardar 1 compás" }).click();
-    await expect(page.getByText("Guardada en Improvisar.")).toBeVisible();
+    await expect(page.getByText("Guardada en Tocar.")).toBeVisible();
 
     await page.getByRole("button", { name: "Volver" }).click();
     await page.getByRole("button", { name: /^Riff/ }).click();
@@ -59,7 +59,7 @@ test("an improvisation becomes a tablature that can be corrected and kept", asyn
     await expect(page.getByRole("button", { name: "Escuchar lo que toqué" })).toBeVisible();
     await page.getByRole("button", { name: "Volver" }).click();
     await page.getByRole("button", { name: "Borrar: Riff" }).click();
-    await page.getByRole("button", { name: "Borrar: Riff" }).click();
-    await expect(page.getByText("Tus improvisaciones")).toHaveCount(0);
+    await page.getByRole("button", { name: "Borrar para siempre: Riff" }).click();
+    await expect(page.locator(".kept")).toHaveCount(0);
   });
 });

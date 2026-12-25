@@ -1,5 +1,6 @@
 import { type AudioInput, CALIBRATION_NOTES } from "@bassup/audio";
-import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { Icon, IconButton } from "./icons.tsx";
 import { Level } from "./Level.tsx";
 import { t } from "./settings.ts";
 
@@ -24,14 +25,14 @@ export function Calibration(props: {
     onCleanup(() => clearTimeout(timer));
   });
   return (
-    <main class="stage">
+    <main class="stage poster">
       <header>
-        <span>{t().step(props.heard, CALIBRATION_NOTES)}</span>
-        <button type="button" onClick={() => props.onBack()}>
-          {t().back}
-        </button>
+        <span class="hidden-text">{t().step(props.heard, CALIBRATION_NOTES)}</span>
+        <Icon name="mic" />
+        <IconButton icon="close" label={t().back} onClick={props.onBack} />
       </header>
       <section class="prompt" aria-live="polite">
+        <Dots heard={props.heard} />
         <h1 class="small">{t().calibrate}</h1>
         <p class="feedback">{done() ? t().mute : late() ? t().notHeard : t().calibrateHint}</p>
         <Show when={!done() && late() && props.onFollow}>
@@ -44,5 +45,20 @@ export function Calibration(props: {
         <Level input={props.input} gate={props.gate} />
       </footer>
     </main>
+  );
+}
+
+/** One for each note that it needs, inside the hole of the bass. */
+export function Dots(props: { heard: number }) {
+  return (
+    <div class="hole" aria-hidden="true">
+      <For each={Array.from({ length: CALIBRATION_NOTES }, (_, i) => i)}>
+        {(i) => (
+          <span classList={{ on: i < props.heard }}>
+            <Icon name="check" />
+          </span>
+        )}
+      </For>
+    </div>
   );
 }

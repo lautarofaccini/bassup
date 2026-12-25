@@ -18,14 +18,19 @@ import {
 } from "@bassup/core";
 import { createSignal, onCleanup } from "solid-js";
 import { createCues } from "./cues.ts";
+import { Panel, type PanelState, Stage, Steps } from "./Exercise.tsx";
+import { songFingers } from "./fingering.ts";
 import { HandsFree } from "./HandsFree.tsx";
+import { IconButton } from "./icons.tsx";
 import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { listenOrders } from "./orders.ts";
 import { SongTab } from "./SongTab.tsx";
+import { FINGER_STAYS, otherFinger, seenAt } from "./seen.ts";
 import { instrument, settings, t, tuning } from "./settings.ts";
 import { FULL_SPEED, type KeptSong, SLOWEST_SPEED, type SongPlace } from "./songs.ts";
+import { TempoChoice } from "./TempoChoice.tsx";
 
 /** Seconds to get the hands ready before the count. */
 const LEAD = 0.4;
@@ -54,6 +59,7 @@ export function SongRun(props: {
   const { input } = listening;
   const tuned = tuning();
   const fitted = fitSong(song, instrument(), tuned);
+  const fingers = songFingers(fitted, props.song.fingers);
   const cues = createCues();
   onCleanup(cues.close);
   const orderOf = listenOrders(tuned);
@@ -64,6 +70,8 @@ export function SongRun(props: {
   const [beat, setBeat] = createSignal(0);
   const [now, setNow] = createSignal<number | null>(null);
   const [result, setResult] = createSignal<SongResult | null>(null);
+  /** Notes that the camera saw on another string, and with another finger. */
+  const [seen, setSeen] = createSignal({ strings: 0, fingers: 0 });
   const [marks, setMarks] = createSignal<ReadonlyMap<PlacedNote, SongMark>>(new Map());
   let asked: readonly AskedMoment[] = [];
   let played: { attack: number; midi: number; end: number }[] = [];
@@ -104,10 +112,10 @@ export function SongRun(props: {
     const before = input.report();
     played = [];
     for (let i = 0; i < beats; i++) cues.click(LEAD + i * spacing, i === 0 ? "accent" : "count");
-    if (settings.click) {
+    if (settings.metronome) {
       const time = songTime(song.bars, from, speed);
       for (const { at, beats: inside } of song.bars.slice(from, to)) {
-        for (let i = 0; i < inside; i++) cues.click(first - start + LEAD + time(at + i), "soft");
+        for (let i = 0; i < inside; i++) cues.click(first - start + LEAD + time(at + i), "beat");
       }
     }
     const place = songPlace(song.bars, from, speed);
@@ -147,6 +155,7 @@ export function SongRun(props: {
     silent = 0;
     setNow(null);
     setResult(run);
+    setSeen(look(first, notes, run));
     setMarks(
       new Map(notes.flatMap((group, i) => group.map((note) => [note, run.marks[i] ?? "free"]))),
     );
@@ -157,6 +166,28 @@ export function SongRun(props: {
     setPhase("result");
     if (settings.sounds) deafUntil = input.now() + cues.play(run.clean ? "right" : "wrong");
     timer = setTimeout(prepare, RESULT);
+  }
+
+  /** What the camera has to say about the notes that went well. */
+  function look(first: number, notes: readonly PlacedNote[][], run: SongResult) {
+    const found = { strings: 0, fingers: 0 };
+    for (const [i, group] of notes.entries()) {
+      const attack = run.attacks[i];
+      const [note] = group;
+      if (attack == null || !note || group.length > 1 || note.fret === null) continue;
+      const { string, fret, midi } = note;
+      const touch = midi === null ? null : seenAt(first + attack, midi);
+      if (touch && touch.string !== string) {
+        found.strings++;
+        continue;
+      }
+      const next = run.attacks.slice(i + 1).find((each) => each !== null);
+      if (next != null && next - attack < FINGER_STAYS) continue;
+      if (otherFinger(first + attack, { string, fret }, fingers.get(note)?.left)) {
+        found.fingers++;
+      }
+    }
+    return found;
   }
 
   /** The next section, as long as this one. After the last one, the first. */
@@ -228,61 +259,67 @@ export function SongRun(props: {
     if (phase() === "paused") return t().paused;
     if (phase() === "count") return String(beat() + 1);
     const run = result();
-    if (run) return run.clean ? t().clean : t().notesRight(run.right, run.asked);
+    if (run) return run.clean ? t().answers.right : t().notesRight(run.right, run.asked);
     return bars();
   };
   const feedback = () => {
     if (phase() === "paused") return t().pausedHint;
     const run = result();
-    if (!run) return phase() === "ready" ? t().mute : "\u00a0";
+    if (!run) return phase() === "ready" ? t().mute : undefined;
     const parts = TROUBLES.flatMap((kind) => {
       const count = run.marks.filter((mark) => mark === kind).length;
       return count > 0 ? [t().songTroubles[kind](count)] : [];
     });
     if (run.extra > 0) parts.push(t().extraNotes(run.extra));
-    return parts.join(" · ") || "\u00a0";
+    if (seen().strings > 0) parts.push(t().otherStrings(seen().strings));
+    if (seen().fingers > 0) parts.push(t().otherFingers(seen().fingers));
+    return parts.join(" · ") || undefined;
+  };
+
+  const state = (): PanelState => {
+    if (phase() === "paused" || phase() === "ready") return "calm";
+    const run = result();
+    return run ? (run.clean ? "right" : "wrong") : "ask";
   };
 
   return (
-    <main
-      class="stage"
-      classList={{
-        go: phase() === "run",
-        resting: phase() === "paused",
-        right: result()?.clean === true,
-        mistake: result()?.clean === false,
-      }}
-    >
-      <header>
-        <div class="toggles">
-          <button type="button" aria-label={t().slower} onClick={() => change(-STEP)}>
-            −
-          </button>
-          <span class="bpm">{level().bpm} %</span>
-          <button type="button" aria-label={t().faster} onClick={() => change(STEP)}>
-            +
-          </button>
-          <span>{t().streak(Math.max(0, level().streak), CLEAN_RUNS)}</span>
-        </div>
-        <div class="toggles">
-          <button type="button" onClick={skip}>
-            {t().nextSection}
-          </button>
-          <button type="button" onClick={toggle}>
-            {phase() === "paused" ? t().resume : t().pause}
-          </button>
-          <button
-            type="button"
+    <Stage
+      class={`song ${phase()}`}
+      left={
+        <>
+          <TempoChoice text={`${level().bpm} %`} by={STEP} onChange={change} />
+          <Steps
+            label={t().streak(Math.max(0, level().streak), CLEAN_RUNS)}
+            total={CLEAN_RUNS}
+            done={Array(Math.max(0, level().streak)).fill(true)}
+          />
+        </>
+      }
+      buttons={
+        <>
+          <IconButton icon="skip" label={t().nextSection} onClick={skip} />
+          <IconButton
+            icon={phase() === "paused" ? "start" : "pause"}
+            label={phase() === "paused" ? t().resume : t().pause}
+            onClick={toggle}
+          />
+          <IconButton
+            icon="close"
+            label={t().stop}
             onClick={() => props.onFinish({ ...section(), speed: level().bpm })}
-          >
-            {t().stop}
-          </button>
-        </div>
-      </header>
-      <section class="prompt" aria-live="off">
-        <p class="status">{name}</p>
-        <h1 class="small">{heading()}</h1>
-        <p class="feedback">{feedback()}</p>
+          />
+        </>
+      }
+      panel={
+        <Panel
+          state={state()}
+          live={false}
+          text={heading()}
+          icon={phase() === "paused" ? "pause" : undefined}
+          note={feedback() ?? name}
+        />
+      }
+      neck={
         <SongTab
           bars={song.bars}
           notes={fitted.notes}
@@ -293,12 +330,15 @@ export function SongRun(props: {
           to={section().to}
           now={now()}
           marks={marks()}
+          fingers={fingers}
         />
-      </section>
-      <footer>
-        <HandsFree skip={t().nextSection} />
-        <Level input={input} gate={listening.loudness().gate} />
-      </footer>
-    </main>
+      }
+      footer={
+        <>
+          <HandsFree skip={t().nextSection} />
+          <Level input={input} gate={listening.loudness().gate} />
+        </>
+      }
+    />
   );
 }

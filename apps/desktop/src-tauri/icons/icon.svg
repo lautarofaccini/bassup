@@ -1,14 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <title>Bassup</title>
-  <rect width="512" height="512" rx="112" fill="#14161a"/>
-  <g stroke="#7d8590" stroke-width="10">
-    <path d="M176 72v368M336 72v368"/>
+  <clipPath id="round"><rect width="512" height="512" rx="112"/></clipPath>
+  <g clip-path="url(#round)">
+  <rect width="512" height="512" fill="#e3152e"/>
+  <circle cx="256" cy="256" r="176" fill="#0c0c0d"/>
+  <circle cx="256" cy="256" r="66" fill="#ffffff"/>
+  <g stroke="#ffffff">
+    <path d="M0 166h512" stroke-width="8"/>
+    <path d="M0 222h512" stroke-width="14"/>
+    <path d="M0 282h512" stroke-width="20"/>
+    <path d="M0 348h512" stroke-width="28"/>
   </g>
-  <g stroke="#f2f3f5" stroke-linecap="round">
-    <path d="M56 128h400" stroke-width="8"/>
-    <path d="M56 213h400" stroke-width="12"/>
-    <path d="M56 384h400" stroke-width="22"/>
   </g>
-  <path d="M56 299h400" stroke="#ffb54a" stroke-width="17" stroke-linecap="round"/>
-  <circle cx="256" cy="299" r="52" fill="#ffb54a"/>
 </svg>

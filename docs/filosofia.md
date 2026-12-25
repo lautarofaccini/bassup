@@ -13,7 +13,7 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 3. **Se adapta al bajista.** La dificultad, la ayuda y lo que se repasa salen de cómo toca.
 4. **Ni aburrido ni repetitivo.** Las sesiones mezclan habilidades y no repiten el mismo ejercicio seguido.
 5. **Los ejercicios se desbloquean de a poco.** Cada disciplina muestra qué sigue.
-6. **Modo libre.** Cualquier ejercicio, sin parar y sin candados.
+6. **Libertad.** En el Camino, cualquier ejercicio, sin parar y sin candados.
 7. **Se adapta a lo que puede oír o ver.** Sin cámara, o con un micrófono malo, se practica igual. Lo que la app no puede comprobar no hace avanzar el progreso.
 8. **Enseña lo que dice enseñar.** Un ejercicio entra si sirve para aprender algo concreto y se puede saber si se aprendió.
 9. **Sin tocar la pantalla mientras se toca.** Todo entra en la pantalla: nunca hay que desplazarla.
@@ -57,7 +57,22 @@ Aprender de verdad a tocar el bajo, de forma interactiva y dinámica, sin frustr
 - Los ejercicios comunes usan la cámara si está disponible. En «Una nota por todo el mástil» es imprescindible.
 - Quien toca pasa rápido de una nota a la siguiente. La app lo tiene que seguir, y mostrar con claridad qué aceptó y qué posición espera.
 - Un modo para improvisar: tempo configurable, metrónomo, acompañamiento de acordes de guitarra opcional, al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir. Se elige qué parte guardar, y lo demás no ocupa lugar.
-- La interfaz necesita un rediseño más adelante, con identidad propia. Otras aplicaciones, como Fretboard o Duolingo, sirven de referencia y no se copian.
+- La app es una sola, no una suma de funciones con botones. Todo acompaña un recorrido con progreso, y cada función tiene su lugar en él (2026-12-24).
+- El estilo es el de un afiche: rojo, negro y blanco, con letras y formas grandes. Otras aplicaciones, como Fretboard o Duolingo, sirven de referencia y no se copian.
+- La calibración se hace una sola vez. Se repite a pedido, o cuando cambia el micrófono o la cámara.
+- Cada ajuste está en un solo lugar, con los de su tipo.
+- La app es visual: un ícono conocido antes que un botón con texto, y ninguna palabra de más.
+- Todo lo que se toca responde a la vista en el momento.
+- La cuerda que se pide se destaca en el dibujo, y cada una tiene su grosor. Se tiene que ubicar de lejos y sin leer. Vale para cualquier estilo.
+- La notación elegida se usa en toda la app, y también si las alteraciones se muestran como sostenidos o como bemoles.
+- Los dedos de la mano izquierda se nombran con números: 1 es el índice y 4 el meñique. La app enseña con cuál va cada nota.
+- La mano derecha también se enseña: dedos 1 y 2, índice y mayor, rasguido y lo que siga.
+- La digitación de la mano derecha se decide mirando toda la secuencia, no con una regla por nota. Una negra entre corcheas o un ligado corto no cambian el dedo, para no perder el orden. Bajar de cuerda con el mismo dedo es cómodo, pero también lo da vuelta. El mismo pasaje no se toca siempre igual, y depende de cada uno: la app aprende de lo que se corrige. En las tablaturas se deduce y se puede corregir. En los ejercicios generales tiene que estar bien, porque enseña. En las notas al azar no hace falta.
+- Los ejercicios con metrónomo toleran errores: el metrónomo se oye, y una nota corrida no arruina la vuelta.
+- Una cuerda que sigue sonando no es una nota equivocada.
+- La cámara tiene que servir para enseñar los dedos, no solo la cuerda y el traste.
+- Lo que dice el dueño sobre cómo se toca es un punto de partida. Hay que pensar los demás escenarios, no aplicarlo al pie de la letra.
+- El afinador sigue midiendo una cuerda aunque ya esté afinada.
 - Lo que se puede hacer desde el bajo se tiene que ver mientras se toca.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
 

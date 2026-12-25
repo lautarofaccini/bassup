@@ -17,6 +17,22 @@ const TOO_SOON: f32 = 0.1;
 /// Two estimates closer than this ratio are the same note (50 cents).
 const SAME_NOTE: f32 = 1.029_302_2;
 
+/// A string that is let go, or that rings on in its harmonics, rises in some
+/// bands and changes its pitch, but the sound does not get louder. Measured in
+/// real recordings: at most 1.14 times, and a pluck at least 1.38.
+const LOUDER: f32 = 1.2;
+/// Up to here it only counts if it does not fade at once.
+const CLEARLY_LOUDER: f32 = 1.5;
+const FADED: f32 = 0.5;
+/// The pitch of a string that rings on moves more than this ratio (0.12
+/// semitones). At the same pitch it may be a soft pluck, but only right after
+/// another one, in seconds: later the string sounds too low to hide it.
+const SAME_PITCH: f32 = 1.007;
+const QUICK: f32 = 0.2;
+/// How much louder the same note has to stay. A click of the metronome over a
+/// string that rings is over by then.
+const STAYS_LOUDER: f32 = 1.1;
+
 /// Poor microphones never sound that clear. From `RELAX_FROM` to `RELAX_TO`
 /// seconds after the pluck, the clarity needed goes down to `RELAXED`.
 const RELAX_FROM: f32 = 0.085;
@@ -62,6 +78,9 @@ struct Pending {
     attack: u64,
     hz: f32,
     run: u32,
+    /// Loudest sample just before the pluck, and since then.
+    before: f32,
+    peak: f32,
 }
 
 pub struct Stream {
@@ -84,6 +103,8 @@ pub struct Stream {
     too_soon: u64,
     /// Pitch of the last confirmed note, which may still be ringing.
     ringing: Option<f32>,
+    /// Sample where that note started.
+    last: u64,
 }
 
 impl Stream {
@@ -105,6 +126,7 @@ impl Stream {
             hit: None,
             too_soon: (sample_rate * TOO_SOON) as u64,
             ringing: None,
+            last: 0,
             detector,
         };
         stream.configure(Settings::default());
@@ -125,15 +147,26 @@ impl Stream {
     pub fn push(&mut self) -> bool {
         self.note = None;
         self.hit = None;
+        let quiet = self.attacks.loudness(self.ringing);
+        let level = self.level();
         if let Some(offset) = self.attacks.push(&self.input) {
-            let before = self.pending.take().map(|p| p.attack);
-            self.hit = before.filter(|attack| self.time - attack > self.too_soon);
+            let last = self.pending.take();
+            // The first of two quick attacks is part of the same pluck.
+            let before = last.as_ref().map_or(quiet, |p| p.before.min(quiet));
+            self.hit = last
+                .map(|p| p.attack)
+                .filter(|attack| self.time - attack > self.too_soon);
             self.attacks.set_note(None);
             self.pending = Some(Pending {
                 attack: self.time + offset as u64,
                 hz: 0.0,
                 run: 0,
+                before,
+                peak: 0.0,
             });
+        }
+        if let Some(pending) = &mut self.pending {
+            pending.peak = pending.peak.max(level);
         }
         let pos = (self.time % self.ring.len() as u64) as usize;
         self.ring[pos..pos + BLOCK].copy_from_slice(&self.input);
@@ -183,6 +216,20 @@ impl Stream {
                 if pending.run >= self.settings.stable {
                     let (hz, clarity) = (pitch.hz, pitch.clarity);
                     self.attacks.set_note(Some(hz));
+                    let lasting = self.attacks.loudness(Some(hz));
+                    let faded = lasting < FADED * pending.before;
+                    let is_quick = ((pending.attack - self.last) as f32) < QUICK * self.sample_rate;
+                    let goes_on = self.ringing.is_some_and(|before| {
+                        !is_quick || hz > before * SAME_PITCH || before > hz * SAME_PITCH
+                    });
+                    let rise = if faded { CLEARLY_LOUDER } else { LOUDER };
+                    let was_over = !is_quick
+                        && self.ringing.is_some_and(|before| same_note(hz, before))
+                        && lasting < STAYS_LOUDER * pending.before;
+                    if was_over || goes_on && pending.peak < rise * pending.before {
+                        self.pending = None;
+                        return;
+                    }
                     // Skipped sound clicks like a pluck, but the note goes on.
                     let ringing = self.ringing.is_some_and(|before| same_note(hz, before));
                     if !ringing || !self.attacks.was_click(hz) {
@@ -193,6 +240,7 @@ impl Stream {
                         });
                     }
                     self.ringing = Some(hz);
+                    self.last = pending.attack;
                     self.pending = None;
                 }
             }

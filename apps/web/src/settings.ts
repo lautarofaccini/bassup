@@ -2,11 +2,13 @@ import { type Exercise, tuningLibrary, tuningStrings } from "@bassup/content";
 import {
   FASTEST_BPM,
   formatNote,
+  HABITS,
   type Instrument,
   type NeckOptions,
   NOTATIONS,
   type Note,
   SLOWEST_BPM,
+  SPELLINGS,
   type Tuning,
 } from "@bassup/core";
 import { createEffect } from "solid-js";
@@ -43,6 +45,7 @@ const schema = v.object({
     ),
     ["E1", "A1", "D2", "G2"],
   ),
+  spelling: v.fallback(v.picklist(SPELLINGS), "both"),
   a4Hz: v.fallback(v.picklist(A4), 440),
   frets: v.fallback(v.picklist(FRETS), 20),
   leftHanded: v.fallback(v.boolean(), false),
@@ -53,8 +56,12 @@ const schema = v.object({
   sounds: v.fallback(v.boolean(), true),
   voice: v.fallback(v.boolean(), false),
   /** Metronome over the notes, not only before them. */
-  click: v.fallback(v.boolean(), false),
+  metronome: v.fallback(v.boolean(), true),
   bassControl: v.fallback(v.boolean(), true),
+  /** Going down a string, the same finger of the right hand plays again. */
+  rakes: v.fallback(v.boolean(), true),
+  /** What the corrections in the tablatures say about how this player plucks. */
+  habits: v.fallback(v.record(v.picklist(HABITS), v.number()), {}),
   /** Without it, the app shows and the player follows. */
   listens: v.fallback(v.boolean(), true),
   /** The camera checks where each note is played. */

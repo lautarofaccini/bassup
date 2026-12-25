@@ -14,8 +14,6 @@ export interface JamPlan {
   readonly guide: readonly number[];
 }
 
-/** The longest improvisation, in seconds: it lives in memory until it ends. */
-export const JAM_SECONDS = 300;
 export const RANDOM = "random";
 
 const found = (id: string) => progressionLibrary.find((each) => each.id === id);

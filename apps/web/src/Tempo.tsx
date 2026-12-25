@@ -10,9 +10,7 @@ import {
   isOnTime,
   judgeTempo,
   nextTempo,
-  pitchClassName,
   pitchClassOf,
-  positionsOf,
   SLOWEST_BPM,
   type Step,
   seriesOf,
@@ -21,21 +19,24 @@ import {
   tempoAfter,
 } from "@bassup/core";
 import { createSignal, onCleanup, Show } from "solid-js";
-import { sight } from "./camera.ts";
 import { createCues } from "./cues.ts";
+import { Instead, Panel, type PanelState, Stage, Steps, Where } from "./Exercise.tsx";
+import { fingersOf } from "./fingering.ts";
 import { HandsFree } from "./HandsFree.tsx";
-import { Heading } from "./Heading.tsx";
 import { HelpButton } from "./Help.tsx";
+import { Icon, IconButton } from "./icons.tsx";
 import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
-import { Neck } from "./Neck.tsx";
+import { labelOf, Neck } from "./Neck.tsx";
 import { noteName, stepTitle } from "./names.ts";
 import { listenOrders } from "./orders.ts";
 import { type Past, startSession } from "./progress.ts";
 import { createClock, type Limit, type Result } from "./questions.ts";
 import { Series, seriesHeading, seriesHint } from "./Series.tsx";
+import { FINGER_STAYS, otherFinger, seenAt } from "./seen.ts";
 import { instrument, neckOptions, settings, t, tuning } from "./settings.ts";
+import { TempoChoice } from "./TempoChoice.tsx";
 import { Timeline } from "./Timeline.tsx";
 
 const COUNT_IN = 4;
@@ -51,8 +52,9 @@ const SILENT_RUNS = 2;
 const EXCUSED = 4;
 /** Failed tries before it goes on to the next series. */
 const TRIES = 3;
-/** Faster or slower than this from start to end is worth telling, in ms. */
-const DRIFT = 40;
+/** Faster or slower than this from start to end is worth telling: in ms, and of each note. */
+const DRIFT = 100;
+const DRIFT_PART = 0.2;
 
 /** Of each note of the example, against the space that it has. */
 const EXAMPLE_LENGTH = 0.8;
@@ -93,6 +95,7 @@ export function Tempo(props: {
   const tuned = tuning();
   const { bpm: firstBpm, notesPerBeat } = exercise.tempo ?? { bpm: 60, notesPerBeat: 1 };
   const all = seriesOf(exerciseSteps(exercise, instrument(), tuned, neckOptions(exercise)));
+  const handsOf = fingersOf(exercise, all.flat());
   const session = startSession(exercise, listening);
   onCleanup(() => session.end());
   const clock = createClock();
@@ -116,9 +119,11 @@ export function Tempo(props: {
   const [result, setResult] = createSignal<TempoResult | null>(null);
   const [totals, setTotals] = createSignal({ runs: 0, clean: 0 });
   /** A note that is not of the series, and the one that goes there. */
-  const [wrong, setWrong] = createSignal<string | null>(null);
+  const [wrong, setWrong] = createSignal<{ played: string; asked: string } | null>(null);
   /** Right notes that the camera saw on another string. */
   const [other, setOther] = createSignal(0);
+  /** Those with a finger that is not the comfortable one. */
+  const [fingers, setFingers] = createSignal(0);
   /** Who never played it sees first how it goes. */
   let isShown = Boolean(props.assess) || past.passed || past.runs.length > 0;
   let played: { attack: number; midi: number }[] = [];
@@ -221,8 +226,8 @@ export function Tempo(props: {
     for (let i = 0; i < COUNT_IN; i++) {
       cues.click(LEAD + i * beat, i === 0 ? "accent" : "count");
     }
-    if (settings.click) {
-      for (let at = first; at <= end + 0.001; at += beat) cues.click(at - start + LEAD, "soft");
+    if (settings.metronome) {
+      for (let at = first; at <= end + 0.001; at += beat) cues.click(at - start + LEAD, "beat");
     }
     setCurrent(-1);
     setPhase("count");
@@ -240,15 +245,19 @@ export function Tempo(props: {
     const finish = () => {
       const run = judgeTempo(asked, played, spacing);
       if (soundWasLost(before, input.report()) && !isEnough(run)) return prepare();
-      const strings = run.notes.map(({ right, lateMs }, i) => {
+      const seen = run.notes.map(({ right, lateMs }, i) => {
         const place = steps[i]?.at[0];
         const midi = steps[i] && pitchOf(steps[i]);
-        if (!right || !place || midi == null) return false;
+        if (!right || !place || midi == null) return null;
         const attack = (asked[i]?.at ?? 0) + run.offset + (lateMs ?? 0) / 1000;
-        const touch = sight()?.touch(attack, positionsOf(instrument(), tuned, midi));
-        return Boolean(touch) && touch?.string !== place.string;
+        const touch = seenAt(attack, midi);
+        if (touch && touch.string !== place.string) return "string";
+        const stays =
+          (asked[i + 1]?.at ?? Number.POSITIVE_INFINITY) - (asked[i]?.at ?? 0) >= FINGER_STAYS;
+        return stays && otherFinger(attack, place, handsOf(steps[i])?.left) ? "finger" : null;
       });
-      setOther(strings.filter(Boolean).length);
+      setOther(seen.filter((each) => each === "string").length);
+      setFingers(seen.filter((each) => each === "finger").length);
       judge(run, bpm);
     };
     follow();
@@ -323,8 +332,7 @@ export function Tempo(props: {
     if (near.some(({ pitchClass }) => pitchClass === pitchClassOf(midi))) return;
     const asked = series()[at];
     if (!asked) return;
-    const name = pitchClassName(asked.pitchClass, settings.notation);
-    setWrong(t().playedInstead(noteName(midi), name));
+    setWrong({ played: noteName(midi), asked: noteName(asked.pitchClass) });
   }
 
   function change(by: number) {
@@ -369,10 +377,11 @@ export function Tempo(props: {
   const isResting = () => isMoving() && grid()[current()] === null;
   /** What comes after the note that is on, while the example shows how to get there. */
   const following = () => (phase() === "example" ? (series()[now() + 1]?.at ?? []) : []);
+  const hands = () => (isResting() || phase() === "paused" ? undefined : handsOf(series()[now()]));
   const places = () =>
     (series()[now()]?.at ?? []).map((place) => ({
       ...place,
-      label: series()[now()]?.finger?.toString(),
+      label: labelOf(place.fret, series()[now()]?.finger ?? hands()?.left),
     }));
   /** The notes of the example, as long as they sound. */
   const lanes = () =>
@@ -389,9 +398,15 @@ export function Tempo(props: {
         : [],
     );
   const title = () => {
-    if (phase() === "example") return t().example;
     const step = series()[now()];
     return step ? stepTitle(step) : "";
+  };
+  const isPassed = () => isGood(result()) === true;
+  const instead = () => (phase() === "run" ? wrong() : null);
+  const state = (): PanelState => {
+    if (phase() === "paused" || phase() === "ready" || phase() === "example") return "calm";
+    if (result()) return isPassed() ? "right" : "wrong";
+    return instead() ? "wrong" : isResting() ? "calm" : "ask";
   };
   const heading = () => {
     if (phase() === "paused") return t().paused;
@@ -399,116 +414,150 @@ export function Tempo(props: {
     if (isResting()) return t().rest;
     if (phase() === "count" && current() >= 0) return String(current() + 1);
     const run = result();
-    if (run) return isGood(run) ? t().clean : t().notesRight(run.right, run.notes.length);
+    if (run) {
+      if (!isPassed()) return t().notesRight(run.right, run.notes.length);
+      return run.perfect ? t().clean : t().answers.right;
+    }
     return seriesHeading(series()[now()]);
   };
   const feedback = () => {
     if (phase() === "paused") return t().pausedHint;
     if (phase() === "yours") return t().yourTurnHint;
     if (phase() === "ready") return t().mute;
+    if (phase() === "example") return t().example;
     const run = result();
     const mistake = wrong();
-    if (!run) return mistake ?? seriesHint(series());
+    if (!run) return mistake ? undefined : seriesHint(series());
     const parts = [];
-    if (mistake && run.right < run.notes.length) parts.push(mistake);
-    if (run.right > 1) parts.push(t().spread(run.spreadMs));
-    if (run.right > 2 && run.driftMs > DRIFT) parts.push(t().drags);
-    if (run.right > 2 && run.driftMs < -DRIFT) parts.push(t().rushes);
-    if (run.extra > 0) parts.push(t().extraNotes(run.extra));
+    if (mistake && run.right < run.notes.length) {
+      parts.push(t().playedInstead(mistake.played, mistake.asked));
+    }
+    const drift = Math.max(DRIFT, (DRIFT_PART * 60_000) / level().bpm / notesPerBeat);
+    if (run.right > 2 && run.driftMs > drift) parts.push(t().drags);
+    if (run.right > 2 && run.driftMs < -drift) parts.push(t().rushes);
+    if (!isGood(run) && run.extra > 0) parts.push(t().extraNotes(run.extra));
     if (other() > 0) parts.push(t().otherStrings(other()));
+    if (fingers() > 0) parts.push(t().otherFingers(fingers()));
     return parts.join(" · ");
   };
 
   return (
-    <main
-      class="stage"
-      classList={{
-        go: phase() === "run",
-        resting: phase() === "paused",
-        right: isGood(result()) === true,
-        mistake: isGood(result()) === false || wrong() !== null,
-      }}
-    >
-      <header>
-        <div class="toggles">
-          <Show when={props.assess}>{(now) => <span>{now().title}</span>}</Show>
-          <Show when={!props.assess}>
-            <button type="button" aria-label={t().slower} onClick={() => change(-5)}>
-              −
-            </button>
-          </Show>
-          <span class="bpm">{t().bpm(level().bpm)}</span>
-          <Show when={!props.assess}>
-            <button type="button" aria-label={t().faster} onClick={() => change(5)}>
-              +
-            </button>
-          </Show>
-          <Show when={!props.assess}>
-            <span>{t().streak(Math.max(0, level().streak), CLEAN_RUNS)}</span>
-          </Show>
-        </div>
-        <div class="toggles">
-          <Show when={props.assess} fallback={<HelpButton exercise={exercise} onOpen={pause} />}>
+    <Stage
+      class={`tempo ${phase()} ${isPassed() ? "right" : ""} ${isGood(result()) === false || wrong() ? "mistake" : ""}`}
+      left={
+        <Show
+          when={props.assess}
+          fallback={
+            <>
+              <TempoChoice text={t().bpm(level().bpm)} by={5} onChange={change} />
+              <Steps
+                label={t().streak(Math.max(0, level().streak), CLEAN_RUNS)}
+                total={CLEAN_RUNS}
+                done={Array(Math.max(0, level().streak)).fill(true)}
+              />
+            </>
+          }
+        >
+          {(now) => (
+            <span>
+              {now().title} · {t().bpm(level().bpm)}
+            </span>
+          )}
+        </Show>
+      }
+      buttons={
+        <>
+          <Show
+            when={props.assess}
+            fallback={
+              <>
+                <HelpButton exercise={exercise} onOpen={pause} />
+                <IconButton icon="eye" label={t().seeExample} onClick={showExample} />
+                <IconButton icon="skip" label={t().skipPart} onClick={skip} />
+              </>
+            }
+          >
             <button type="button" onClick={skip}>
               {t().cannot}
             </button>
           </Show>
-          <button type="button" onClick={toggle}>
-            {phase() === "paused" ? t().resume : t().pause}
-          </button>
-          <Show when={!props.assess}>
-            <button type="button" onClick={showExample}>
-              {t().seeExample}
-            </button>
-          </Show>
-          <Show when={phase() === "yours"}>
-            <button type="button" class="primary" onClick={prepare}>
-              {t().start}
-            </button>
-          </Show>
-          <button
-            type="button"
+          <IconButton
+            icon={phase() === "paused" ? "start" : "pause"}
+            label={phase() === "paused" ? t().resume : t().pause}
+            onClick={toggle}
+          />
+          <IconButton
+            icon="close"
+            label={t().stop}
             onClick={() => props.onFinish({ bpm: level().bpm, ...totals() }, outcome())}
-          >
-            {t().stop}
-          </button>
-        </div>
-      </header>
-      <section class="prompt beside" aria-live="off">
-        <div class="words">
-          <p class="string-name">{title()}</p>
-          <Heading text={heading()} />
-          <p class="feedback">{feedback()}</p>
-        </div>
-        <Show
-          when={phase() === "example"}
-          fallback={
-            <Series
-              steps={series()}
-              grid={grid()}
-              notesPerBeat={notesPerBeat}
-              active={isMoving() ? current() : null}
-              result={result()}
-            />
+          />
+        </>
+      }
+      panel={
+        <Panel
+          state={state()}
+          live={false}
+          text={heading()}
+          icon={phase() === "paused" ? "pause" : undefined}
+          quiet={
+            instead() ? t().playedInstead(wrong()?.played ?? "", wrong()?.asked ?? "") : undefined
+          }
+          note={
+            <>
+              {feedback()}
+              <Show when={phase() === "yours"}>
+                <button type="button" class="primary" onClick={prepare}>
+                  <Icon name="start" />
+                  {t().start}
+                </button>
+              </Show>
+            </>
           }
         >
-          <Timeline
-            notes={lanes()}
-            total={grid().length}
-            now={Math.min(grid().length, Math.max(0, elapsed()))}
-            beat={notesPerBeat}
-          />
-        </Show>
+          {instead() ? (
+            <Instead played={instead()?.played ?? ""} asked={instead()?.asked ?? null} />
+          ) : null}
+        </Panel>
+      }
+      side={
+        <div class="side">
+          <Where title={title()} string={series()[now()]?.at[0]?.string} hands={hands()} />
+          <Show
+            when={phase() === "example"}
+            fallback={
+              <Series
+                steps={series()}
+                grid={grid()}
+                notesPerBeat={notesPerBeat}
+                active={isMoving() ? current() : null}
+                result={result()}
+                fingers={series().map((step) => handsOf(step)?.right ?? null)}
+              />
+            }
+          >
+            <Timeline
+              notes={lanes()}
+              total={grid().length}
+              now={Math.min(grid().length, Math.max(0, elapsed()))}
+              beat={notesPerBeat}
+            />
+          </Show>
+        </div>
+      }
+      neck={
         <Neck
           at={isResting() ? [] : places()}
           around={following().length > 0 ? following() : (series()[0]?.around ?? [])}
+          state={isPassed() ? "right" : undefined}
         />
-      </section>
-      <footer>
-        <HandsFree skip={props.assess ? t().cannot : undefined} />
-        <Level input={input} gate={listening.loudness().gate} />
-      </footer>
-    </main>
+      }
+      footer={
+        <>
+          <HandsFree skip={props.assess ? t().cannot : undefined} />
+          <Level input={input} gate={listening.loudness().gate} />
+        </>
+      }
+    />
   );
 }
 

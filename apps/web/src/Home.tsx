@@ -1,65 +1,67 @@
-import type { Exercise } from "@bassup/content";
-import { exerciseLibrary, MODULES } from "@bassup/content";
 import { For, onMount, Show } from "solid-js";
-import { HelpButton } from "./Help.tsx";
-import { goalsOf, isPlayable, pendingDisciplines, recentScore, week } from "./plan.ts";
+import { Icon, Segments } from "./icons.tsx";
+import { goalsOf, week } from "./plan.ts";
 import { refresh, status, training } from "./progress.ts";
-import { Check, TuningChoice } from "./Setup.tsx";
+import { type Moves, PlaceScreen, Status } from "./Shell.tsx";
 import { MINUTES, setSettings, settings, t } from "./settings.ts";
 import { UpdateButton } from "./Update.tsx";
 
-function Week() {
-  const now = () => week(training());
-  const letter = (date: Date) =>
-    date.toLocaleDateString(settings.language === "es" ? "es-419" : "en", {
-      weekday: "narrow",
-      timeZone: "UTC",
-    });
-  const name = (date: Date) =>
-    date.toLocaleDateString(settings.language === "es" ? "es-419" : "en", {
-      weekday: "long",
-      timeZone: "UTC",
-    });
+const dayName = (date: Date, weekday: "narrow" | "long") =>
+  date.toLocaleDateString(settings.language === "es" ? "es-419" : "en", {
+    weekday,
+    timeZone: "UTC",
+  });
+
+/** The strings of a bass over its body. */
+const LINES = [
+  [176, 2],
+  [193, 4],
+  [211, 6],
+  [231, 9],
+] as const;
+
+function Hero(props: Moves) {
+  const days = () => week(training()).streak;
   return (
-    <div class="week">
-      <strong>{t().streakDays(now().streak)}</strong>
-      <ol>
-        <For each={now().days}>
-          {({ date, practised }) => (
-            <li
-              class={practised ? "known" : "none"}
-              title={`${name(date)}: ${practised ? t().practised : t().notPractised}`}
-            >
-              {letter(date)}
-            </li>
-          )}
+    <header class="hero">
+      <svg viewBox="0 0 390 268" aria-hidden="true">
+        <circle class="body-shape" cx="318" cy="222" r="112" />
+        <circle class="hole" cx="318" cy="222" r="36" />
+        <For each={LINES}>
+          {([y, width]) => <line x1="-4000" x2="4000" y1={y} y2={y} stroke-width={width} />}
         </For>
-      </ol>
-    </div>
+      </svg>
+      <div class="bar">
+        <strong>Bassup</strong>
+        <Status {...props} />
+      </div>
+      <h1 aria-label={t().streakDays(days())}>
+        {days()}
+        <span>{t().daysInARow(days())}</span>
+      </h1>
+    </header>
   );
 }
 
-/** The practice of today. Everything else is one step away. */
-export function Home(props: {
-  error: string | null;
-  /** Goes on without a microphone after an error with it. */
-  onFollow: (() => void) | undefined;
-  onStart: () => void;
-  onAssess: () => void;
-  onGo: (
-    screen: "levels" | "free" | "improvise" | "songs" | "progress" | "settings" | "trials",
-  ) => void;
-  onTune: () => void;
-}) {
+/** Open it and play: the practice of today is one press away. */
+export function Home(
+  props: Moves & {
+    error: string | null;
+    /** Goes on without a microphone after an error with it. */
+    onFollow: (() => void) | undefined;
+    onStart: () => void;
+  },
+) {
   onMount(() => void refresh().catch(console.warn));
   const goals = () => goalsOf(training());
-  const times = () => [
-    ...MINUTES.map((each) => [each, t().minutes(each)] as const),
-    [null, t().noLimit] as const,
-  ];
+  const next = () => goals().findIndex(({ done }) => !done);
   return (
-    <main class="setup">
-      <h1>Bassup</h1>
+    <PlaceScreen
+      at="today"
+      onGo={props.onGo}
+      onTune={props.onTune}
+      hero={<Hero onGo={props.onGo} onTune={props.onTune} />}
+    >
       <Show when={props.error}>
         <p class="error" role="alert">
           {props.error}
@@ -77,137 +79,54 @@ export function Home(props: {
       <Show when={status() === "failed"}>
         <p class="error">{t().notSaved}</p>
       </Show>
-      <Week />
-      <section class="today">
-        <h2>{t().goals}</h2>
-        <ol class="list goals">
-          <For each={goals()}>
-            {({ exercise, done }) => (
-              <li classList={{ done }}>
-                <span role="img" aria-label={done ? t().done : t().pending}>
-                  {done ? "✓" : "○"}
-                </span>
-                {exercise.name[settings.language]}
-                <small>{t().modules[exercise.module]}</small>
+      <ol class="week">
+        <For each={week(training()).days}>
+          {({ date, practised }, i) => {
+            const name = `${dayName(date, "long")}: ${practised ? t().practised : t().notPractised}`;
+            return (
+              <li classList={{ done: practised, now: i() === 6 }} title={name}>
+                <span class="hidden-text">{name}</span>
+                <span aria-hidden="true">{dayName(date, "narrow")}</span>
               </li>
-            )}
-          </For>
-        </ol>
-        <fieldset class="toggles">
-          <legend>{t().howLong}</legend>
-          <For each={times()}>
-            {([minutes, text]) => (
-              <button
-                type="button"
-                aria-pressed={settings.minutes === minutes}
-                onClick={() => setSettings("minutes", minutes)}
-              >
-                {text}
-              </button>
-            )}
-          </For>
-        </fieldset>
+            );
+          }}
+        </For>
+      </ol>
+      <ol class="goals" aria-label={t().goals}>
+        <For each={goals()}>
+          {({ exercise, done }, i) => (
+            <li classList={{ done, now: i() === next() }}>
+              <span class="mark" role="img" aria-label={done ? t().done : t().pending}>
+                <Show when={done || i() === next()}>
+                  <Icon name={done ? "check" : "start"} />
+                </Show>
+              </span>
+              <p>{exercise.name[settings.language]}</p>
+            </li>
+          )}
+        </For>
+      </ol>
+      <div class="actions">
+        <Segments
+          label={t().howLong}
+          value={settings.minutes}
+          options={[
+            ...MINUTES.map((each) => [each, String(each), t().minutes(each)] as const),
+            [null, "∞", t().noLimit] as const,
+          ]}
+          onChange={(minutes) => setSettings("minutes", minutes)}
+        />
         <button
           type="button"
-          class="primary"
+          class="primary huge"
+          aria-label={t().start}
           disabled={status() === "opening" || goals().length === 0}
           onClick={() => props.onStart()}
         >
-          {t().start}
+          <Icon name="start" />
+          {settings.minutes === null ? "∞" : t().minutes(settings.minutes)}
         </button>
-        <Check
-          label={t().withoutMicrophone}
-          checked={!settings.listens}
-          onChange={(on) => setSettings("listens", !on)}
-        />
-        <Show when={settings.listens}>
-          <Check
-            label={t().withCamera}
-            checked={settings.camera}
-            onChange={(on) => setSettings("camera", on)}
-          />
-          <Show when={settings.camera}>
-            <small>{t().withCameraHint}</small>
-          </Show>
-        </Show>
-      </section>
-      <Show when={status() === "ready" && pendingDisciplines(training()).length > 0}>
-        <div class="actions">
-          <button type="button" onClick={() => props.onAssess()}>
-            {training().journey.assessed.length > 0 ? t().keepFinding : t().findLevel}
-          </button>
-          <small>{t().findLevelHint}</small>
-        </div>
-      </Show>
-      <TuningChoice />
-      <nav class="module">
-        <button type="button" onClick={() => props.onGo("levels")}>
-          {t().path}
-        </button>
-        <button type="button" onClick={() => props.onGo("free")}>
-          {t().free}
-        </button>
-        <button type="button" onClick={() => props.onGo("improvise")}>
-          {t().improvise}
-        </button>
-        <button type="button" onClick={() => props.onGo("songs")}>
-          {t().songs}
-        </button>
-        <button type="button" onClick={() => props.onTune()}>
-          {t().tuner}
-        </button>
-        <button
-          type="button"
-          disabled={status() !== "ready"}
-          onClick={() => props.onGo("progress")}
-        >
-          {t().progress}
-        </button>
-        <button type="button" onClick={() => props.onGo("settings")}>
-          {t().settings}
-        </button>
-        <button type="button" onClick={() => props.onGo("trials")}>
-          {t().trials}
-        </button>
-      </nav>
-    </main>
-  );
-}
-
-/** Any exercise, for as long as the player wants. */
-export function Free(props: { onPractice: (exercise: Exercise) => void; onBack: () => void }) {
-  return (
-    <main class="setup">
-      <h1>{t().free}</h1>
-      <p>{t().freeHint}</p>
-      <For each={MODULES}>
-        {(module) => (
-          <section class="module">
-            <h2>{t().modules[module]}</h2>
-            <For each={exerciseLibrary.filter((each) => each.module === module)}>
-              {(exercise) => (
-                <div class="choice">
-                  <button
-                    type="button"
-                    disabled={status() === "opening" || !isPlayable(exercise)}
-                    onClick={() => props.onPractice(exercise)}
-                  >
-                    {exercise.name[settings.language]}
-                    <Show when={recentScore(exercise) !== undefined}>
-                      {" "}
-                      <small>{recentScore(exercise)} %</small>
-                    </Show>
-                  </button>
-                  <HelpButton exercise={exercise} />
-                </div>
-              )}
-            </For>
-          </section>
-        )}
-      </For>
-      <button type="button" onClick={() => props.onBack()}>
-        {t().back}
-      </button>
-    </main>
+      </div>
+    </PlaceScreen>
   );
 }

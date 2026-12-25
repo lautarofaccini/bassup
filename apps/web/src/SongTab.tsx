@@ -1,10 +1,18 @@
-import { type PlacedNote, type SongBar, type SongMark, tabLabel } from "@bassup/core";
+import {
+  type Fingering,
+  type PlacedNote,
+  type SongBar,
+  type SongMark,
+  tabLabel,
+} from "@bassup/core";
 import { createEffect, createMemo, For, Show } from "solid-js";
 import { t } from "./settings.ts";
 
 const BEAT = 104;
 const LANE = 24;
 const TOP = 18;
+/** Room for the left hand over the strings. */
+const HAND = 16;
 const BOTTOM = 18;
 /** The first number does not touch the line of the bar. */
 const BEFORE = 13;
@@ -34,9 +42,14 @@ export function SongTab(props: {
   /** Quarter notes since the start of the song, or null when nothing moves. */
   now: number | null;
   marks?: ReadonlyMap<PlacedNote, SongMark> | undefined;
+  /** The left hand goes over the strings, and the right one under them. */
+  fingers?: ReadonlyMap<PlacedNote, Fingering> | undefined;
+  chosen?: PlacedNote | null;
+  onChoose?: ((note: PlacedNote) => void) | undefined;
 }) {
-  const y = (string: number) => TOP + (props.strings - 1 - string) * LANE + LANE / 2;
-  const lines = () => TOP + props.strings * LANE;
+  const top = TOP + HAND;
+  const y = (string: number) => top + (props.strings - 1 - string) * LANE + LANE / 2;
+  const lines = () => top + props.strings * LANE;
   const shown = createMemo(() =>
     props.bars.slice(props.first, props.last).map((bar, i) => ({
       ...bar,
@@ -71,7 +84,7 @@ export function SongTab(props: {
             >
               <svg
                 viewBox={`0 0 ${width} ${lines() + BOTTOM}`}
-                role="img"
+                role={props.onChoose ? "group" : "img"}
                 aria-label={`${t().bar(bar.index + 1)}: ${bar.notes.map(tabLabel).join(" ")}`}
               >
                 <text class="count" x="4" y="13">
@@ -79,7 +92,7 @@ export function SongTab(props: {
                 </text>
                 <For each={Array.from({ length: Math.ceil(bar.beats) }, (_, i) => i)}>
                   {(beat) => (
-                    <line class="beat" x1={beat * BEAT} x2={beat * BEAT} y1={TOP} y2={lines()} />
+                    <line class="beat" x1={beat * BEAT} x2={beat * BEAT} y1={top} y2={lines()} />
                   )}
                 </For>
                 <For each={Array.from({ length: props.strings }, (_, i) => i)}>
@@ -91,10 +104,38 @@ export function SongTab(props: {
                   {(note) => {
                     const mark = () => props.marks?.get(note);
                     const label = tabLabel(note);
+                    const fingers = () => props.fingers?.get(note);
+                    /** The fingers of a chord go side by side. */
+                    const together = bar.notes.filter(({ at }) => at === note.at);
+                    const side = (together.indexOf(note) - (together.length - 1) / 2) * 10;
+                    const isAlone = together.length === 1;
+                    /** It takes the room up to the notes at its sides, and as long as it sounds. */
+                    const room = Math.min(
+                      0.5,
+                      ...bar.notes.flatMap(({ at }) =>
+                        at === note.at ? [] : [Math.abs(at - note.at)],
+                      ),
+                    );
+                    const next = Math.min(
+                      ...bar.notes.flatMap(({ at }) => (at > note.at ? [at] : [])),
+                      bar.at + bar.beats,
+                    );
+                    const end = Math.max(
+                      note.at + room / 2,
+                      Math.min(note.at + note.length, next) - room / 2,
+                    );
+                    const choose = () => props.onChoose?.(note);
                     return (
+                      // biome-ignore lint/a11y/noStaticElementInteractions: it is a button when it can be chosen.
                       <g
+                        role={props.onChoose ? "button" : undefined}
+                        tabindex={props.onChoose ? 0 : undefined}
+                        aria-label={props.onChoose ? `${t().fretLabel} ${label}` : undefined}
+                        onClick={choose}
+                        onKeyDown={(event) => event.key === "Enter" && choose()}
                         classList={{
                           good: mark() === "right",
+                          chosen: props.chosen === note,
                           bad: mark() !== undefined && mark() !== "right" && mark() !== "free",
                         }}
                       >
@@ -118,9 +159,28 @@ export function SongTab(props: {
                           height="22"
                           rx="5"
                         />
+                        <Show when={props.onChoose}>
+                          <rect
+                            class="touch"
+                            x={x(note.at) - (room * BEAT) / 2}
+                            y={isAlone ? 0 : y(note.string) - LANE / 2}
+                            width={(end - note.at + room / 2) * BEAT}
+                            height={isAlone ? lines() + BOTTOM : LANE}
+                          />
+                        </Show>
                         <text class="value" x={x(note.at)} y={y(note.string) + 6}>
                           {label}
                         </text>
+                        <Show when={fingers()?.left}>
+                          <text class="left-finger" x={x(note.at) + side} y={top - 4}>
+                            {fingers()?.left}
+                          </text>
+                        </Show>
+                        <Show when={!mark() && fingers()?.right}>
+                          <text class="right-finger" x={x(note.at) + side} y={lines() + 14}>
+                            {fingers()?.right}
+                          </text>
+                        </Show>
                         <Show when={mark()}>
                           {(now) => (
                             <text class="value sign" x={x(note.at)} y={lines() + 14}>
@@ -137,7 +197,7 @@ export function SongTab(props: {
                     class="now"
                     x1={x(props.now ?? 0)}
                     x2={x(props.now ?? 0)}
-                    y1={TOP}
+                    y1={top}
                     y2={lines()}
                   />
                 </Show>

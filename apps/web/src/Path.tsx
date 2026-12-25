@@ -1,0 +1,179 @@
+import { type DisciplineInfo, disciplineLibrary, type Exercise } from "@bassup/content";
+import { createSignal, For, Show } from "solid-js";
+import { HelpButton } from "./Help.tsx";
+import { Icon, IconButton } from "./icons.tsx";
+import {
+  exerciseOf,
+  isPlayable,
+  passedIds,
+  pendingDisciplines,
+  readLevels,
+  recentScore,
+} from "./plan.ts";
+import { status, training } from "./progress.ts";
+import { type Moves, PlaceScreen } from "./Shell.tsx";
+import { settings, t } from "./settings.ts";
+
+type Step = DisciplineInfo["steps"][number];
+
+const stepName = ({ exercise, bpm }: Step) => {
+  const name = exerciseOf(exercise)?.name[settings.language] ?? "";
+  return bpm === undefined ? name : `${name} · ${t().bpm(bpm)}`;
+};
+
+const levels = () => readLevels(passedIds(training()));
+const known = (discipline: DisciplineInfo) =>
+  t().stepsKnown(levels().doneOf(discipline), discipline.steps.length);
+
+/** How far a discipline goes: a string with a dot for each step. */
+export function LevelBar(props: { discipline: DisciplineInfo }) {
+  return (
+    <div class="level-bar">
+      <h2>{t().modules[props.discipline.id]}</h2>
+      <Track discipline={props.discipline} />
+    </div>
+  );
+}
+
+function Track(props: { discipline: DisciplineInfo; thick?: number }) {
+  return (
+    <ol
+      class="track"
+      style={{ "--thick": `${props.thick ?? 4}px` }}
+      role="img"
+      aria-label={known(props.discipline)}
+    >
+      <For each={levels().statesOf(props.discipline)}>{(state) => <li class={state} />}</For>
+    </ol>
+  );
+}
+
+/** The disciplines as strings and their steps as frets. Any of them can be played. */
+export function Path(
+  props: Moves & {
+    onPractice: (exercise: Exercise) => void;
+    /** Without a discipline, all those that were not evaluated yet. */
+    onAssess: (discipline: DisciplineInfo | null) => void;
+    onKnown: () => void;
+  },
+) {
+  const [open, setOpen] = createSignal(chosen.discipline);
+  const [picked, setPicked] = createSignal<number | null>(chosen.step);
+  const choose = (discipline: string, step: number | null) => {
+    chosen = { discipline, step };
+    setOpen(discipline);
+    setPicked(step);
+  };
+  const isAssessed = ({ id }: DisciplineInfo) => training().journey.assessed.includes(id);
+  const opened = (discipline: DisciplineInfo) => {
+    const states = () => levels().statesOf(discipline);
+    const at = () => picked() ?? Math.max(0, states().indexOf("open"));
+    const step = () => discipline.steps[at()];
+    const exercise = () => exerciseOf(step()?.exercise ?? "");
+    const assessName = () =>
+      `${isAssessed(discipline) ? t().assessAgain : t().assessOne}: ${t().modules[discipline.id]}`;
+    return (
+      <section class="opened">
+        <div class="row">
+          <h2>{t().modules[discipline.id]}</h2>
+          <Show when={levels().probesOf(discipline).length > 0}>
+            <IconButton
+              icon="target"
+              label={assessName()}
+              disabled={status() !== "ready"}
+              onClick={() => props.onAssess(discipline)}
+            />
+          </Show>
+        </div>
+        <ol class="track" style={{ "--thick": "5px" }}>
+          <For each={discipline.steps}>
+            {(each, i) => (
+              <li class={states()[i()] ?? "locked"}>
+                <button
+                  type="button"
+                  aria-label={`${stepName(each)}: ${t().stepStates[states()[i()] ?? "locked"]}`}
+                  aria-pressed={at() === i()}
+                  onClick={() => choose(discipline.id, i())}
+                >
+                  <Show when={states()[i()] === "done"}>
+                    <Icon name="check" />
+                  </Show>
+                </button>
+              </li>
+            )}
+          </For>
+        </ol>
+        <Show when={exercise()} keyed>
+          {(now) => (
+            <div class="row chosen-step">
+              <p>
+                {stepName(step() as Step)}
+                <Show when={recentScore(now) !== undefined}>
+                  {" "}
+                  <small>{recentScore(now)} %</small>
+                </Show>
+              </p>
+              <HelpButton exercise={now} />
+              <IconButton
+                icon="start"
+                class="primary"
+                label={t().practise(now.name[settings.language])}
+                disabled={status() === "opening" || !isPlayable(now)}
+                onClick={() => props.onPractice(now)}
+              />
+            </div>
+          )}
+        </Show>
+      </section>
+    );
+  };
+  return (
+    <PlaceScreen at="path" onGo={props.onGo} onTune={props.onTune}>
+      <Show when={pendingDisciplines(training()).length > 0}>
+        <button
+          type="button"
+          class="wide"
+          disabled={status() !== "ready"}
+          onClick={() => props.onAssess(null)}
+        >
+          <Icon name="target" />
+          {training().journey.assessed.length > 0 ? t().keepFinding : t().findLevel}
+        </button>
+      </Show>
+      <ul class="disciplines">
+        <For each={disciplineLibrary}>
+          {(discipline, i) => (
+            <li>
+              <Show
+                when={open() === discipline.id}
+                fallback={
+                  <button
+                    type="button"
+                    class="closed"
+                    aria-label={`${t().modules[discipline.id]}: ${known(discipline)}`}
+                    onClick={() => choose(discipline.id, null)}
+                  >
+                    {t().modules[discipline.id]}
+                    <Track discipline={discipline} thick={3 + i() * 0.5} />
+                  </button>
+                }
+              >
+                {opened(discipline)}
+              </Show>
+            </li>
+          )}
+        </For>
+      </ul>
+      <button type="button" class="wide" disabled={status() !== "ready"} onClick={props.onKnown}>
+        <Icon name="eye" />
+        {t().whatIKnow}
+      </button>
+    </PlaceScreen>
+  );
+}
+
+/** After an exercise it comes back to where it was. */
+let chosen: { discipline: string; step: number | null } = {
+  discipline: disciplineLibrary[0]?.id ?? "",
+  step: null,
+};

@@ -7,7 +7,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Objetivos del día, racha y sesiones de 1 minuto a sin límite.
 - [x] Un nivel por disciplina, que la app encuentra haciendo tocar ([ADR 0027](adr/0027-nivel-por-disciplina.md)).
 - [ ] Ajustar la evaluación con [la prueba](pruebas/nivel.md).
-- [x] Modo libre.
+- [x] Elegir cualquier ejercicio, desde el Camino.
 - [x] Práctica sin micrófono.
 - [x] Las notas nuevas entran de a poco ([ADR 0026](adr/0026-de-menos-a-mas.md)).
 - [ ] Ajustar los umbrales con práctica real.
@@ -45,7 +45,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [ ] Medir el seguimiento en vivo, y con celular.
 - [ ] Distinguir mejor el dedo, sobre todo el medio.
 - [x] Los ejercicios comprueban la cuerda ([ADR 0030](adr/0030-seguir-sin-apagar.md)).
-- [ ] Ejercicios de técnica que comprueban el dedo.
+- [x] Los ejercicios y las tablaturas avisan si el dedo de la izquierda es otro ([ADR 0033](adr/0033-digitacion.md)).
+- [ ] Comprobar los dedos de la mano derecha. Falta la grabación de la prueba.
 - [ ] Ejercicios con cuerda libre y revisión de la digitación.
 
 ## 5. Entender la técnica
@@ -54,7 +55,7 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 
 - [ ] Grabaciones de cada técnica, desde el **Modo testeo**. Hay una; falta otra con un micrófono sin supresión de ruido ([resultados](pruebas/tecnicas.md)).
 - [x] Aceptar notas seguidas sin apagar la cuerda ([ADR 0030](adr/0030-seguir-sin-apagar.md)).
-- [ ] No contar dos veces una nota que sigue sonando.
+- [x] No contar dos veces una nota que sigue sonando ([ADR 0034](adr/0034-notas-que-siguen-y-tolerancia.md)).
 - [ ] Duración: cuándo se apaga cada nota. Separa un silencio de una cuerda que quedó sonando.
 - [x] Ligados, bends y vibrato por la curva de altura, en el modo testeo ([ADR 0025](adr/0025-tecnicas.md)).
 - [ ] Slides con el celular.
@@ -87,7 +88,10 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 
 ## 8. Interfaz
 
-- [ ] Rediseño con identidad propia.
+- [x] Rediseño con identidad propia ([ADR 0032](adr/0032-rediseno.md)).
+- [x] Digitación de las dos manos, cómoda y corregible ([ADR 0033](adr/0033-digitacion.md)).
+- [ ] Ajustar la digitación con [el bajo](pruebas/tablaturas.md).
+- [ ] Pulgar, anular y púa.
 
 ## 9. Publicación
 

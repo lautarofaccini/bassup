@@ -28,8 +28,8 @@ export default defineConfig({
         short_name: "Bassup",
         lang: "es",
         display: "standalone",
-        background_color: "#14161a",
-        theme_color: "#14161a",
+        background_color: "#e3152e",
+        theme_color: "#e3152e",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icon-512.png", sizes: "512x512", type: "image/png" },
@@ -39,7 +39,7 @@ export default defineConfig({
       workbox: {
         // The installer comes from the server, not from the saved app.
         navigateFallbackDenylist: [/^\/desktop\//],
-        globPatterns: ["**/*.{js,css,html,wasm,svg,png}"],
+        globPatterns: ["**/*.{js,css,html,wasm,svg,png,woff2}"],
         // The camera and the formats of the tablatures weigh more than the rest: kept from their first use.
         globIgnores: ["**/{vision_,CameraTrial,sight,scores}*"],
         runtimeCaching: [

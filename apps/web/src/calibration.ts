@@ -1,4 +1,5 @@
 import type { AudioInput, Loudness, Noise } from "@bassup/audio";
+import { createSignal } from "solid-js";
 import * as v from "valibot";
 
 /** How loud the player sounded through each microphone. Stays on this device. */
@@ -17,6 +18,10 @@ function load() {
   return {};
 }
 
+const [isCalibrated, setIsCalibrated] = createSignal(Object.keys(load()).length > 0);
+
+export { isCalibrated };
+
 export const recall = (input: AudioInput): Remembered | undefined => load()[input.hardware];
 
 export function remember({ hardware }: AudioInput, { noise }: Noise, { playing }: Loudness) {
@@ -27,5 +32,6 @@ export function remember({ hardware }: AudioInput, { noise }: Noise, { playing }
       KEY,
       JSON.stringify({ ...Object.fromEntries(latest), [hardware]: { playing, noise } }),
     );
+    setIsCalibrated(true);
   } catch {}
 }

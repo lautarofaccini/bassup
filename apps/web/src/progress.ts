@@ -135,6 +135,8 @@ export async function exportProgress(): Promise<Blob> {
 
 /** Adds the progress saved in a file. Returns how many attempts are new. */
 export async function importProgress(file: Blob): Promise<number> {
+  // The file is added to a profile, and the first time there is none yet.
+  await opened;
   const isNew = history().length === 0;
   const {
     added,

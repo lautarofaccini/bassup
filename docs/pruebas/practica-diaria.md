@@ -36,13 +36,13 @@ Anotar si la segunda sesión empezó sin pedir las tres notas, cuánto tardó en
 
 ## 7. Demostraciones
 
-1. En **Modo libre**, abrir **Negras y silencios** y **Cambios de posición**, y tocar **Ver ejemplo**.
+1. En **Camino**, abrir **Negras y silencios** y **Cambios de posición**, y tocar **Ver ejemplo**.
 
 Anotar si se oye bien, si la velocidad alcanza para ver la mano y si queda claro cuándo apagar la cuerda.
 
 ## 8. Cámara
 
-1. En **Modo testeo**, hacer **Cámara: técnicas** y pasar el resultado con las grabaciones.
+1. En **Testeo**, hacer **Cámara: técnicas** y pasar el resultado con las grabaciones.
 
 ## 9. Una nota por todo el mástil
 

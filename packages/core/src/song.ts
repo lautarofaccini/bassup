@@ -173,6 +173,8 @@ export type SongMark = "right" | "early" | "late" | "wrong" | "missed" | "short"
 export interface SongResult {
   /** One for each moment. */
   readonly marks: readonly SongMark[];
+  /** When each one was played, in seconds. */
+  readonly attacks: readonly (number | null)[];
   readonly right: number;
   /** Moments that are judged. */
   readonly asked: number;
@@ -276,6 +278,7 @@ export function judgeSong(
   const right = marks.filter((mark) => mark === "right").length;
   return {
     marks,
+    attacks: found.map((note) => note?.attack ?? null),
     right,
     asked: judged,
     extra,

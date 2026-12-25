@@ -19,8 +19,9 @@ import { speak } from "./cues.ts";
 import { Follow } from "./Follow.tsx";
 import { HandsFree } from "./HandsFree.tsx";
 import { markSeen, newLesson, readingTime } from "./Help.tsx";
-import { LevelBar } from "./Levels.tsx";
+import { IconButton } from "./icons.tsx";
 import { type Listening, whenStill } from "./listen.ts";
+import { LevelBar } from "./Path.tsx";
 import { Practice } from "./Practice.tsx";
 import { exerciseOf, goalsOf, passedIds, pendingDisciplines, readLevels, week } from "./plan.ts";
 import { BUILD, platform } from "./platform.ts";
@@ -267,12 +268,10 @@ export function Session(props: {
   return (
     <Switch
       fallback={
-        <main class="stage">
+        <main class="stage poster">
           <header>
             <span>{coming() ? t().modules[coming()?.module ?? "fretboard"] : "\u00a0"}</span>
-            <button type="button" onClick={finish}>
-              {t().stop}
-            </button>
+            <IconButton icon="close" label={t().stop} onClick={finish} />
           </header>
           <section class="prompt" aria-live="polite">
             <p class="string-name">

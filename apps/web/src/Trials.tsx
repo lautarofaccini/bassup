@@ -7,12 +7,14 @@ import type { Film } from "./CameraTrial.tsx";
 import { createCues, speak } from "./cues.ts";
 import { Example, ExamplePlaces, rangeOf } from "./Example.tsx";
 import { timestamp } from "./files.ts";
+import { IconButton } from "./icons.tsx";
 import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { noteName } from "./names.ts";
 import { BUILD, platform } from "./platform.ts";
 import { SaveFiles } from "./SaveFiles.tsx";
+import { Inner } from "./Shell.tsx";
 import { settings, t, tuning } from "./settings.ts";
 import { addSight, recognizeSound } from "./techniques.ts";
 
@@ -21,8 +23,6 @@ const CameraTrial = lazy(async () => ({
   default: (await import("./CameraTrial.tsx")).CameraTrial,
 }));
 
-/** Longest recording, in seconds. A trial has to fit. */
-export const TRIAL_SECONDS = 600;
 /** Letters that are read in a second. */
 const READING = 15;
 const SHORTEST_READING = 2500;
@@ -88,8 +88,7 @@ export function Trials(props: {
   onBack: () => void;
 }) {
   return (
-    <main class="setup">
-      <h1>{t().trials}</h1>
+    <Inner title={t().trials} onBack={props.onBack}>
       <p>{t().trialsHint}</p>
       <For each={trialLibrary}>
         {(trial) => (
@@ -128,10 +127,7 @@ export function Trials(props: {
         </button>
         <small>{t().ampTestHint}</small>
       </div>
-      <button type="button" onClick={() => props.onBack()}>
-        {t().back}
-      </button>
-    </main>
+    </Inner>
   );
 }
 
@@ -524,14 +520,14 @@ export function TrialRun(props: {
         >
           <header>
             <span>{t().step(index() + 1, steps.length)}</span>
-            <div class="toggles">
-              <button type="button" onClick={toggle}>
-                {phase() === "paused" ? t().resume : t().pause}
-              </button>
+            <div class="buttons">
+              <IconButton
+                icon={phase() === "paused" ? "start" : "pause"}
+                label={phase() === "paused" ? t().resume : t().pause}
+                onClick={toggle}
+              />
               {partButtons()}
-              <button type="button" onClick={finish}>
-                {t().stop}
-              </button>
+              <IconButton icon="close" label={t().stop} onClick={finish} />
             </div>
           </header>
           <section class="prompt" aria-live="polite">
@@ -610,8 +606,7 @@ export function TrialSummary(props: { report: TrialReport; onBack: () => void })
       : []),
   ];
   return (
-    <main class="setup">
-      <h1>{t().testDone}</h1>
+    <Inner title={t().testDone} onBack={props.onBack}>
       <p>{t().trialShare}</p>
       <label class="comment">
         {t().trialComment}
@@ -629,12 +624,9 @@ export function TrialSummary(props: { report: TrialReport; onBack: () => void })
         >
           {copied() ? t().copied : t().copy}
         </button>
-        <button type="button" onClick={() => props.onBack()}>
-          {t().back}
-        </button>
         <small>{t().testPrivate}</small>
       </div>
       <pre>{text()}</pre>
-    </main>
+    </Inner>
   );
 }

@@ -18,6 +18,29 @@ export function centsFrom(midi: number, hz: readonly number[], a4Hz: number): nu
   return 100 * (hzToMidi(median(hz), a4Hz) - midi);
 }
 
+/** Farther than this from a string that is in tune, another one was played, in semitones. */
+const SAME = 1;
+const KNOWN = 0.5;
+
+/**
+ * Which string sounds. It stays on one until it is in tune, however far it is. Then it
+ * follows the player: the same one, another that is ready, or the next that is not.
+ */
+export function stringToTune(
+  strings: readonly { readonly midi: number }[],
+  current: number,
+  tuned: readonly number[],
+  midi: number,
+): number {
+  const away = (string: number) => Math.abs(midi - (strings[string]?.midi ?? 0));
+  if (!tuned.includes(current) || away(current) <= SAME) return current;
+  const known = tuned.find((string) => away(string) <= KNOWN);
+  if (known !== undefined) return known;
+  const all = strings.map((_, string) => string);
+  const next = all.find((string) => !tuned.includes(string));
+  return next ?? all.toSorted((a, b) => away(a) - away(b))[0] ?? current;
+}
+
 /** Whether the latest right notes of a string are all off to the same side. */
 export function isOutOfTune(cents: readonly number[]): boolean {
   const latest = cents.slice(-ENOUGH);

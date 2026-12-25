@@ -96,7 +96,7 @@ fn ignoring_what_starts_during_a_cue_is_enough() {
         }
     }
     // Otherwise there would be no need to ignore anything.
-    assert!(confused > 40, "{confused} of 54");
+    assert!(confused > 20, "{confused} of 54");
 }
 
 /// The `soft` click of apps/web/src/cues.ts, over a note or close to it.

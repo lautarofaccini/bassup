@@ -1,6 +1,10 @@
 export const NOTATIONS = ["american", "latin", "both"] as const;
 export type Notation = (typeof NOTATIONS)[number];
 
+/** How to call the notes between two natural ones. */
+export const SPELLINGS = ["sharp", "flat", "both"] as const;
+export type Spelling = (typeof SPELLINGS)[number];
+
 const LATIN: Readonly<Record<string, string>> = {
   C: "Do",
   D: "Re",
@@ -41,8 +45,22 @@ export function writeName(name: string, notation: Notation): string {
   return notation === "latin" ? toLatin(name) : `${name} (${toLatin(name)})`;
 }
 
-export function pitchClassName(pitchClass: PitchClass, notation: Notation): string {
-  const names = NAMES[pitchClass] ?? [];
+const spelled = (names: readonly string[], spelling: Spelling) =>
+  spelling === "both" || names.length < 2 ? names : [names[spelling === "sharp" ? 0 : 1] ?? ""];
+
+/** One written name with the chosen accidentals: "Bb" is "A#" for who reads sharps. */
+export function respell(name: string, spelling: Spelling): string {
+  if (spelling === "both") return name;
+  const names = NAMES.find((each) => each.includes(name));
+  return names ? (spelled(names, spelling)[0] ?? name) : name;
+}
+
+export function pitchClassName(
+  pitchClass: PitchClass,
+  notation: Notation,
+  spelling: Spelling = "both",
+): string {
+  const names = spelled(NAMES[pitchClass] ?? [], spelling);
   const american = names.join("/");
   const latin = names.map(toLatin).join("/");
   if (notation === "american") return american;

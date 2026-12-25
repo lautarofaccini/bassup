@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { chromium, expect, type Page, test } from "@playwright/test";
 import { drawNeck } from "../../../packages/vision/test/draw-neck.ts";
+import { go } from "./app.ts";
 import { CALIBRATION, saveInDownloads, writeBass } from "./bass.ts";
 
 /** Runs a trial with a recording as microphone, up to what `until` waits for. */
@@ -30,7 +31,8 @@ async function run(
         outside.push(request.url());
     });
     await page.goto("/");
-    await page.getByRole("button", { name: "Modo testeo" }).click();
+    await go(page, "Mi equipo");
+    await page.getByRole("button", { name: "Testeo" }).click();
     if (part) {
       const trial = page.locator(".actions", { has: page.getByRole("button", { name }) });
       await trial.getByText("Hacer una sola parte").click();
@@ -52,7 +54,8 @@ async function run(
     await expect(page.getByText("Guardado en las descargas")).toBeVisible();
     await page.getByRole("button", { name: "Volver" }).click();
     await page.getByRole("button", { name: "Volver" }).click();
-    await page.getByRole("button", { name: "Tu progreso" }).click();
+    await go(page, "Camino");
+    await page.getByRole("button", { name: "Lo que sé" }).click();
     // A trial is not practice.
     await expect(page.getByText(/bpm/)).toBeHidden();
     // What the player does never leaves the device.
