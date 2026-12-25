@@ -1,3 +1,4 @@
+import type { InstrumentKind } from "@bassup/core";
 import { For, onMount, Show } from "solid-js";
 import { DownloadOffer } from "./Download.tsx";
 import { Icon, Segments } from "./icons.tsx";
@@ -13,22 +14,45 @@ const dayName = (date: Date, weekday: "narrow" | "long") =>
     timeZone: "UTC",
   });
 
-/** The strings of a bass over its body. */
-const LINES = [
-  [176, 2],
-  [193, 4],
-  [211, 6],
-  [231, 9],
-] as const;
+/** The body of each instrument and its strings over it: where, and how thick. */
+const BODIES: Record<
+  InstrumentKind,
+  { hole: number; lines: readonly (readonly [number, number])[] }
+> = {
+  bass: {
+    hole: 36,
+    lines: [
+      [176, 2],
+      [193, 4],
+      [211, 6],
+      [231, 9],
+    ],
+  },
+  guitar: {
+    hole: 50,
+    lines: [
+      [176, 1.5],
+      [187, 2],
+      [198, 2.7],
+      [210, 3.6],
+      [222, 4.8],
+      [235, 6],
+    ],
+  },
+};
 
 function Hero(props: Moves) {
+  const body = () => BODIES[settings.instrument];
   const days = () => week(training()).streak;
   return (
     <header class="hero">
       <svg viewBox="0 0 390 268" aria-hidden="true">
+        <Show when={settings.instrument === "guitar"}>
+          <circle class="body-shape" cx="196" cy="230" r="80" />
+        </Show>
         <circle class="body-shape" cx="318" cy="222" r="112" />
-        <circle class="hole" cx="318" cy="222" r="36" />
-        <For each={LINES}>
+        <circle class="hole" cx="318" cy="222" r={body().hole} />
+        <For each={body().lines}>
           {([y, width]) => <line x1="-4000" x2="4000" y1={y} y2={y} stroke-width={width} />}
         </For>
       </svg>
@@ -61,7 +85,8 @@ export function Home(
       at="today"
       onGo={props.onGo}
       onTune={props.onTune}
-      hero={<Hero onGo={props.onGo} onTune={props.onTune} />}
+      onInstrument={props.onInstrument}
+      hero={<Hero {...props} />}
     >
       <Show when={props.error}>
         <p class="error" role="alert">

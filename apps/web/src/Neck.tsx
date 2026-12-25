@@ -1,4 +1,4 @@
-import { type Position, stringNumber } from "@bassup/core";
+import { type InstrumentKind, type Position, stringNumber } from "@bassup/core";
 import { For, Show } from "solid-js";
 import { isTall } from "./screen.ts";
 import { instrument, t, tuning } from "./settings.ts";
@@ -10,8 +10,8 @@ const isDouble = (fret: number) => fret % 12 === 0;
 /** A narrow screen only shows the frets around the notes: more than these are a whole neck. */
 const WINDOW = 5;
 const WIDEST_WINDOW = 7;
-const THINNEST = 4;
-const THICKEST = 12;
+/** The thinnest and the thickest string. */
+const THICK: Record<InstrumentKind, readonly [number, number]> = { bass: [4, 12], guitar: [2, 8] };
 
 /** A place on the neck, or between two while the finger moves. */
 export interface Place extends Position {
@@ -19,15 +19,33 @@ export interface Place extends Position {
   readonly lift?: number;
   /** Written inside: the finger that goes there. */
   readonly label?: string | undefined;
+  readonly finger?: number | null | undefined;
 }
 
 /** Inside the spot: the finger that goes there, when it is known. */
 export const labelOf = (fret: number, finger: number | null | undefined): string =>
   finger ? String(finger) : fret === 0 ? "0" : "";
 
-/** How thick a string is drawn: the lowest is the thickest, like on the bass. */
-export const thickness = (string: number, strings: number): number =>
-  strings < 2 ? THICKEST : THICKEST - (string * (THICKEST - THINNEST)) / (strings - 1);
+const textOf = ({ fret, label, finger }: Place) => label ?? labelOf(fret, finger);
+
+/** One finger over many strings: the first and the last one. */
+function barreOf(places: readonly Place[]): [Place, Place] | null {
+  const groups = new Map<string, Place[]>();
+  for (const place of places) {
+    if (!place.finger || place.fret === 0) continue;
+    const key = `${place.finger}@${place.fret}`;
+    groups.set(key, [...(groups.get(key) ?? []), place]);
+  }
+  const [longest] = [...groups.values()].toSorted((a, b) => b.length - a.length);
+  const [first, last] = [longest?.[0], longest?.at(-1)];
+  return first && last && first !== last ? [first, last] : null;
+}
+
+/** How thick a string is drawn: the lowest is the thickest. */
+export const thickness = (string: number, strings: number): number => {
+  const [thinnest, thickest] = THICK[instrument().kind];
+  return strings < 2 ? thickest : thickest - (string * (thickest - thinnest)) / (strings - 1);
+};
 
 /** Shows where a note is: the lowest string at the bottom, like a tab. */
 export function Neck(props: {
@@ -36,6 +54,8 @@ export function Neck(props: {
   around?: readonly Place[];
   /** The string to play on, when the place is not told. */
   string?: number | null | undefined;
+  /** The places are a whole chord: the strings without one do not sound. */
+  isChord?: boolean | undefined;
   /** Another note that was played instead. */
   played?: Position | undefined;
   state?: "right" | undefined;
@@ -70,6 +90,11 @@ export function Neck(props: {
     (isDouble(fret) ? [0.25, 0.75] : [0.5]).map((at) => at * bottom());
   const isAsked = (string: number) =>
     props.string === string || props.at.some((each) => each.string === string);
+  /** In a chord they would be almost all. */
+  const isLit = (string: number) => !props.isChord && isAsked(string);
+  const isSilent = (string: number) =>
+    props.isChord === true && props.at.length > 0 && !isAsked(string);
+  const barre = () => barreOf([...props.at, ...(props.around ?? [])]);
   const isAskedFret = (fret: number) => props.at.some((each) => Math.round(each.fret) === fret);
   const name = () =>
     props.at.map(({ fret }) => t().fret(Math.round(fret))).join(", ") || t().neckName;
@@ -119,27 +144,39 @@ export function Neck(props: {
       </For>
       <For each={tuning().strings}>
         {(_, string) => (
-          <g class="string" classList={{ asked: isAsked(string()) }}>
+          <g class="string" classList={{ asked: isLit(string()), silent: isSilent(string()) }}>
             <line
-              x1={x(isAsked(string()) ? 0 : LEFT)}
+              x1={x(isLit(string()) ? 0 : LEFT)}
               x2={x(width())}
               y1={y(string())}
               y2={y(string())}
-              stroke-width={thickness(string(), strings()) + (isAsked(string()) ? 10 : 0)}
+              stroke-width={thickness(string(), strings()) + (isLit(string()) ? 10 : 0)}
             />
             <rect x={Math.min(x(0), x(76))} y={y(string()) - 23} width="76" height="46" />
             <text x={x(38)} y={y(string()) + 9}>
-              {t().ordinal(stringNumber(tuning(), string()))}
+              {isSilent(string()) ? "×" : t().ordinal(stringNumber(tuning(), string()))}
             </text>
           </g>
         )}
       </For>
+      <Show when={barre()}>
+        {(ends) => (
+          <line
+            class="barre"
+            classList={{ on: props.isChord }}
+            x1={spot(ends()[0].fret)}
+            x2={spot(ends()[1].fret)}
+            y1={y(ends()[0].string)}
+            y2={y(ends()[1].string)}
+          />
+        )}
+      </Show>
       <For each={props.around}>
-        {({ string, fret, label }) => (
+        {(place) => (
           <>
-            <circle class="other" cx={spot(fret)} cy={y(string)} r="16" />
-            <text class="beside" x={spot(fret)} y={y(string) + 7}>
-              {label}
+            <circle class="other" cx={spot(place.fret)} cy={y(place.string)} r="16" />
+            <text class="beside" x={spot(place.fret)} y={y(place.string) + 7}>
+              {textOf(place)}
             </text>
           </>
         )}
@@ -164,21 +201,24 @@ export function Neck(props: {
         )}
       </Show>
       <For each={props.at}>
-        {({ string, fret, lift = 0, label }) => (
-          <>
-            <circle class="spot" cx={spot(fret)} cy={y(string - lift)} r="22" />
-            <Show
-              when={props.state === "right"}
-              fallback={
-                <text class="within" x={spot(fret)} y={y(string - lift) + 10}>
-                  {label}
-                </text>
-              }
-            >
-              <path class="tick" d={`M${spot(fret) - 10} ${y(string - lift) + 1}l7 7l13 -15`} />
-            </Show>
-          </>
-        )}
+        {(place) => {
+          const { string, fret, lift = 0 } = place;
+          return (
+            <>
+              <circle class="spot" cx={spot(fret)} cy={y(string - lift)} r="22" />
+              <Show
+                when={props.state === "right"}
+                fallback={
+                  <text class="within" x={spot(fret)} y={y(string - lift) + 10}>
+                    {textOf(place)}
+                  </text>
+                }
+              >
+                <path class="tick" d={`M${spot(fret) - 10} ${y(string - lift) + 1}l7 7l13 -15`} />
+              </Show>
+            </>
+          );
+        }}
       </For>
     </svg>
   );

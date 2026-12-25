@@ -21,6 +21,7 @@ import { type Past, saveFollowed } from "./progress.ts";
 import { createClock, createQuestions, type Limit, type Result } from "./questions.ts";
 import { Series, seriesHeading, seriesHint } from "./Series.tsx";
 import { instrument, neckOptions, PACES, setSettings, settings, t, tuning } from "./settings.ts";
+import { chordSounds } from "./strumming.ts";
 import { TempoChoice } from "./TempoChoice.tsx";
 
 interface FollowProps {
@@ -168,7 +169,11 @@ function FollowQuestions(props: FollowProps) {
   function reveal() {
     setShown(true);
     const target = pitch(step());
-    if (settings.sounds && target !== null) {
+    const { shape } = step();
+    if (settings.sounds && shape) {
+      cues.strum(chordSounds(shape, { at: 0, length: REVEAL / 1000 }), tuned.a4Hz, 0.05);
+      stopSound = cues.silence;
+    } else if (settings.sounds && target !== null) {
       stopSound = cues.listen([target], tuned.a4Hz, () => {});
     }
     later(REVEAL, advance);
@@ -202,7 +207,13 @@ function FollowQuestions(props: FollowProps) {
   /** The left hand would tell where it is. */
   const hands = () => {
     const fingers = handsOf(step());
-    return fingers && { ...fingers, left: shown() ? fingers.left : null };
+    return (
+      fingers && {
+        ...fingers,
+        left: shown() ? fingers.left : null,
+        chord: shown() ? fingers.chord : undefined,
+      }
+    );
   };
   return (
     <FollowStage
@@ -224,7 +235,7 @@ function FollowQuestions(props: FollowProps) {
       side={
         <Where
           title={stepTitle(step(), shown())}
-          string={step().string ?? (shown() ? step().at[0]?.string : null)}
+          string={step().string ?? (shown() && !step().shape ? step().at[0]?.string : null)}
           hands={hands()}
         />
       }
@@ -232,9 +243,14 @@ function FollowQuestions(props: FollowProps) {
         <Neck
           at={
             shown()
-              ? step().at.map((place) => ({ ...place, label: labelOf(place.fret, hands()?.left) }))
+              ? step().at.map((place, i) => ({
+                  ...place,
+                  label: labelOf(place.fret, step().shape?.fingers[i] ?? hands()?.left),
+                  finger: step().shape?.fingers[i],
+                }))
               : []
           }
+          isChord={step().shape !== null}
           string={step().string}
           around={step().guided ? step().around : []}
         />
@@ -333,7 +349,11 @@ function FollowTempo(props: FollowProps) {
       note={seriesHint(series())}
       side={
         <div class="side">
-          <Where title={title()} string={now()?.at[0]?.string} hands={handsOf(now())} />
+          <Where
+            title={title()}
+            string={now()?.shape ? null : now()?.at[0]?.string}
+            hands={handsOf(now())}
+          />
           <Series
             steps={series()}
             grid={grid()}
@@ -346,10 +366,12 @@ function FollowTempo(props: FollowProps) {
       }
       neck={
         <Neck
-          at={(now()?.at ?? []).map((place) => ({
-            ...place,
-            label: labelOf(place.fret, now()?.finger ?? handsOf(now())?.left),
-          }))}
+          at={(now()?.at ?? []).map((place, i) => {
+            const step = now();
+            const finger = step?.shape?.fingers[i] ?? step?.finger ?? handsOf(step)?.left;
+            return { ...place, label: labelOf(place.fret, finger), finger };
+          })}
+          isChord={now()?.shape !== null}
           around={series()[0]?.around ?? []}
         />
       }

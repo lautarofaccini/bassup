@@ -91,15 +91,25 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [x] Rediseño con identidad propia ([ADR 0032](adr/0032-rediseno.md)).
 - [x] Digitación de las dos manos, cómoda y corregible ([ADR 0033](adr/0033-digitacion.md)).
 - [ ] Ajustar la digitación con [el bajo](pruebas/tablaturas.md).
-- [ ] Pulgar, anular y púa.
+- [ ] Pulgar y anular.
 
-## 9. Publicación
+## 9. Guitarra (beta)
+
+- [x] Elegir instrumento, con progreso, camino y ajustes propios ([ADR 0037](adr/0037-guitarra.md)).
+- [x] Acordes, cambios, rasguido, púa alternada y riffs.
+- [ ] Medirla con [una guitarra](pruebas/guitarra.md), y sumar grabaciones a la medición de precisión.
+- [ ] Decir qué cuerda de un acorde no sonó.
+- [ ] Comprobar la dirección de la púa.
+- [ ] Medidas de la guitarra para la cámara.
+- [ ] Arpegios con los dedos, ligados y bends.
+
+## 10. Publicación
 
 - [ ] Cuentas opcionales, sincronización y copia en la nube.
 - [x] Botón para actualizar la app de escritorio.
 - [x] Botón en la web para descargarla.
 - [ ] Pasar una grabación del celular a la computadora sin otra aplicación.
-- [x] Primer uso: idioma, bajo, afinación y mano ([ADR 0036](adr/0036-primer-uso-y-accesibilidad.md)).
+- [x] Primer uso: idioma, instrumento, afinación y mano ([ADR 0036](adr/0036-primer-uso-y-accesibilidad.md)).
 - [x] Control automático de contraste, teclado, lector de pantalla y tamaños desde 320 px.
 - [ ] Probarla con una persona que use lector de pantalla.
 - [ ] Licencias de las librerías de Rust en el escritorio. Las de la web ya están en **Licencias**.
@@ -109,4 +119,3 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 ## Más adelante
 
 - [ ] Si se vende: instalador firmado, datos del vendedor, política de privacidad y términos.
-- [ ] Guitarra.

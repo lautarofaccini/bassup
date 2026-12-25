@@ -1,11 +1,14 @@
-import { type Exercise, type Lesson, lessonOf } from "@bassup/content";
+import { type Exercise, lessonOf } from "@bassup/content";
 import { Show } from "solid-js";
 import { IconButton } from "./icons.tsx";
 import { setSettings, settings, t } from "./settings.ts";
 
+const told = ({ id }: Exercise) => lessonOf(id, settings.instrument);
+export type Lesson = NonNullable<ReturnType<typeof told>>;
+
 /** The lesson of an exercise, the first time that its concept appears. */
-export function newLesson({ id }: Exercise): Lesson | undefined {
-  const lesson = lessonOf(id);
+export function newLesson(exercise: Exercise): Lesson | undefined {
+  const lesson = told(exercise);
   return lesson && !settings.seen.includes(lesson.id) ? lesson : undefined;
 }
 
@@ -22,7 +25,7 @@ export const readingTime = (text: Lesson["text"]) =>
 export function HelpButton(props: { exercise: Exercise; onOpen?: () => void }) {
   let dialog: HTMLDialogElement | undefined;
   return (
-    <Show when={lessonOf(props.exercise.id)}>
+    <Show when={told(props.exercise)}>
       {(lesson) => (
         <>
           <IconButton

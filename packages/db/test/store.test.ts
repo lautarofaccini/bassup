@@ -66,12 +66,12 @@ test("sums up the latest attempts of each exercise", () => {
     store.append(attempt({ outcome }, NOON + (i < 15 ? 0 : DAY) + i));
   }
   store.append(attempt({ exerciseId: "triads", outcome: "timeout", played: null }));
-  const history = store.history(profile).toSorted((a, b) => b.asked - a.asked);
+  const history = store.history(profile, "bass").toSorted((a, b) => b.asked - a.asked);
   expect(history).toEqual([
     { exerciseId: "random", asked: 20, right: 18, days: 2, lastAt: NOON + DAY + 29 },
     { exerciseId: "triads", asked: 1, right: 0, days: 1, lastAt: NOON },
   ]);
-  expect(store.history("someone else")).toEqual([]);
+  expect(store.history("someone else", "bass")).toEqual([]);
 });
 
 test("a day is the one of the player", () => {
@@ -79,25 +79,29 @@ test("a day is the one of the player", () => {
   // 21:30 and 22:30 in Buenos Aires: another day in UTC.
   store.append(evening(-180, 20_000 * DAY + 30 * 60_000));
   store.append(evening(-180, 20_000 * DAY - 60 * 60_000));
-  expect(store.history(profile)[0]?.days).toBe(1);
+  expect(store.history(profile, "bass")[0]?.days).toBe(1);
 });
 
 test("keeps what is known of each item", () => {
   store.append(attempt());
   store.append(attempt({ itemKey: "string:28:2", outcome: "wrong_octave" }));
-  expect(Object.fromEntries(store.skills(profile))).toEqual({
+  expect(Object.fromEntries(store.skills(profile, "bass"))).toEqual({
     "string:28:0": { box: 1, dueAt: NOON + DAY },
     "string:28:2": { box: 0, dueAt: NOON },
   });
 });
 
 test("remembers where an exercise was left", () => {
-  expect(store.lastStep(profile, "triads")).toBeNull();
+  expect(store.lastStep(profile, "bass", "triads")).toBeNull();
   store.append(attempt({ exerciseId: "triads", step: 4 }));
   store.append(attempt({ exerciseId: "triads", step: 5 }));
   store.append(attempt());
-  expect(store.lastStep(profile, "triads")).toMatchObject({ index: 5, string: 0, pitchClass: 0 });
-  expect(store.lastStep(profile, "random")).toBeNull();
+  expect(store.lastStep(profile, "bass", "triads")).toMatchObject({
+    index: 5,
+    string: 0,
+    pitchClass: 0,
+  });
+  expect(store.lastStep(profile, "bass", "random")).toBeNull();
 });
 
 test("the derived tables come from the events alone", () => {
@@ -143,9 +147,11 @@ test("a run with metronome counts as one attempt", () => {
   };
   store.append(createEvent("run.recorded", profile, "s1", payload));
   store.append(createEvent("run.recorded", profile, "s1", { ...payload, clean: false }));
-  expect(store.history(profile)).toMatchObject([{ exerciseId: "tempo-pulse", asked: 2, right: 1 }]);
-  expect(store.tempos(profile).map(({ bpm }) => bpm)).toEqual([60, 60]);
-  expect(store.lastStep(profile, "tempo-pulse")).toBeNull();
+  expect(store.history(profile, "bass")).toMatchObject([
+    { exerciseId: "tempo-pulse", asked: 2, right: 1 },
+  ]);
+  expect(store.tempos(profile, "bass").map(({ bpm }) => bpm)).toEqual([60, 60]);
+  expect(store.lastStep(profile, "bass", "tempo-pulse")).toBeNull();
   const before = dump();
   store.rebuild();
   expect(dump()).toEqual(before);
@@ -191,14 +197,14 @@ test("joins the progress of two devices, in any direction", () => {
     ]);
     expect(
       each
-        .history(id)
+        .history(id, "bass")
         .map(({ exerciseId }) => exerciseId)
         .sort(),
     ).toEqual(["random", "triads"]);
   }
   // New attempts count for the same person, whatever the id.
   store.append(attempt());
-  expect(store.history(phone.id)).toEqual(store.history(profile));
+  expect(store.history(phone.id, "bass")).toEqual(store.history(profile, "bass"));
   const before = dump();
   store.rebuild();
   expect(dump()).toEqual(before);
@@ -238,7 +244,7 @@ test("deletes a profile with all of its ids, and nothing else", () => {
   store.append({ ...attempt(), profileId: "other" });
   store.append(createEvent("profile.deleted", profile, null, {}));
   expect(store.profiles().map(({ name }) => name)).toEqual(["Otra"]);
-  expect(store.history("other")).toHaveLength(1);
+  expect(store.history("other", "bass")).toHaveLength(1);
   expect(db.selectValues("SELECT DISTINCT type FROM events WHERE profile_id <> 'other'")).toEqual([
     "profile.deleted",
   ]);
@@ -267,7 +273,7 @@ test("the overview adds up items and days", () => {
   store.append(attempt({}, NOON));
   store.append(attempt({ outcome: "timeout" }, NOON + 60_000));
   store.append(attempt({ itemKey: "string:28:2" }, NOON + DAY));
-  const { items, days } = store.overview(profile);
+  const { items, days } = store.overview(profile, "bass");
   expect(items).toEqual([
     { itemKey: "string:28:0", asked: 2, right: 1, box: 0, dueAt: NOON + 60_000 },
     { itemKey: "string:28:2", asked: 1, right: 1, box: 1, dueAt: NOON + 2 * DAY },
@@ -282,14 +288,16 @@ test("an exercise is passed with eight of ten, and stays passed", () => {
   const answer = (right: boolean, i: number) =>
     store.append(attempt({ outcome: right ? "correct" : "timeout" }, NOON + i));
   [false, false, false, ...Array(7).fill(true)].forEach(answer);
-  expect(store.journey(profile, 0).passed).toEqual([]);
+  expect(store.journey(profile, "bass", 0).passed).toEqual([]);
   answer(true, 10);
-  expect(store.journey(profile, 0).passed).toEqual([{ exerciseId: "random", at: NOON + 10 }]);
+  expect(store.journey(profile, "bass", 0).passed).toEqual([
+    { exerciseId: "random", at: NOON + 10 },
+  ]);
   for (let i = 11; i < 30; i++) answer(false, i);
   const before = dump();
   store.rebuild();
   expect(dump()).toEqual(before);
-  expect(store.journey(profile, 0).passed).toHaveLength(1);
+  expect(store.journey(profile, "bass", 0).passed).toHaveLength(1);
 });
 
 test("an evaluation tells what was known, and is not practice", () => {
@@ -300,7 +308,7 @@ test("an evaluation tells what was known, and is not practice", () => {
   });
   store.append({ ...evaluated, occurredAt: NOON + 5, tzOffsetMin: 0 });
   store.append(attempt({ exerciseId: "octaves" }, NOON + 6));
-  expect(store.journey(profile, NOON)).toEqual({
+  expect(store.journey(profile, "bass", NOON)).toEqual({
     passed: [
       { exerciseId: "random", at: 0 },
       { exerciseId: "speed-fingers@60", at: 0 },
@@ -322,21 +330,21 @@ test("practice without a microphone counts for the day and not for the skill", (
     ms: 60_000,
   });
   store.append({ ...followed, occurredAt: NOON + DAY, tzOffsetMin: 0 });
-  expect(store.journey(profile, NOON + 1)).toEqual({
+  expect(store.journey(profile, "bass", NOON + 1)).toEqual({
     passed: [],
     assessed: [],
     practised: [{ exerciseId: "triads", answers: 12 }],
     days: [20_001, 20_000],
   });
-  expect(store.history(profile)).toContainEqual({
+  expect(store.history(profile, "bass")).toContainEqual({
     exerciseId: "triads",
     asked: 0,
     right: 0,
     days: 0,
     lastAt: NOON + DAY,
   });
-  expect(store.history(profile, NOON + DAY)).toHaveLength(1);
-  const { items, days } = store.overview(profile);
+  expect(store.history(profile, "bass", NOON + DAY)).toHaveLength(1);
+  const { items, days } = store.overview(profile, "bass");
   expect(items).toHaveLength(1);
   expect(days[0]).toEqual({ day: 20_001, asked: 0, right: 0, ms: 60_000 });
 });
@@ -349,4 +357,44 @@ test("updates the database of the first version", async () => {
     INSERT INTO events VALUES ('e1', 'd', 1, 'p', NULL, 'profile.created', 1, 5, 0, '{"name":""}')`);
   const updated = openStore(old);
   expect(updated.profiles()).toEqual([{ id: "p", name: "", settings: null }]);
+});
+
+test("each instrument has its own progress, and the days are of the person", () => {
+  const start = (kind: string, session: string) =>
+    store.append({
+      ...createEvent("session.started", profile, session, {
+        exerciseId: "random",
+        instrument: { kind, frets: 20, handedness: "right" },
+        tuning: { strings: ["E2", "A2", "D3", "G3", "B3", "E4"], a4Hz: 440 },
+        options: { maxFret: 12, accidentals: false, skippedStrings: [], skippedNotes: [] },
+        feedback: "immediate",
+      }),
+      occurredAt: NOON - 1,
+    });
+  start("bass", "s1");
+  start("guitar", "s2");
+  for (let i = 0; i < 10; i++) store.append(attempt({}, NOON + i));
+  store.append({ ...attempt({ outcome: "wrong_note" }, NOON + DAY), sessionId: "s2" });
+  store.append({
+    ...createEvent("level.assessed", profile, null, {
+      discipline: "chords",
+      passed: ["first-chords"],
+      instrument: "guitar",
+    }),
+    occurredAt: NOON,
+  });
+  const bass = store.journey(profile, "bass", 0);
+  const guitar = store.journey(profile, "guitar", 0);
+  expect(bass.passed.map(({ exerciseId }) => exerciseId)).toEqual(["random"]);
+  expect(guitar.passed.map(({ exerciseId }) => exerciseId)).toEqual(["first-chords"]);
+  expect([bass.assessed, guitar.assessed]).toEqual([[], ["chords"]]);
+  expect([bass.days, guitar.days]).toEqual([
+    [20_001, 20_000],
+    [20_001, 20_000],
+  ]);
+  expect(store.skills(profile, "bass").get("string:28:0")?.box).toBe(1);
+  expect(store.skills(profile, "guitar").get("string:28:0")?.box).toBe(0);
+  expect(store.history(profile, "guitar")).toMatchObject([{ exerciseId: "random", asked: 1 }]);
+  expect(store.overview(profile, "guitar").items).toHaveLength(1);
+  expect(store.lastStep(profile, "guitar", "triads")).toBeNull();
 });

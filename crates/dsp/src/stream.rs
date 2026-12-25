@@ -98,6 +98,8 @@ pub struct Stream {
     pending: Option<Pending>,
     pitch: Option<Pitch>,
     note: Option<Note>,
+    /// Where the last block had a pluck, whatever it turns out to be.
+    attack: Option<u64>,
     /// Where a pluck without any note started.
     hit: Option<u64>,
     too_soon: u64,
@@ -123,6 +125,7 @@ impl Stream {
             pending: None,
             pitch: None,
             note: None,
+            attack: None,
             hit: None,
             too_soon: (sample_rate * TOO_SOON) as u64,
             ringing: None,
@@ -147,6 +150,7 @@ impl Stream {
     pub fn push(&mut self) -> bool {
         self.note = None;
         self.hit = None;
+        self.attack = None;
         let quiet = self.attacks.loudness(self.ringing);
         let level = self.level();
         if let Some(offset) = self.attacks.push(&self.input) {
@@ -157,6 +161,7 @@ impl Stream {
                 .map(|p| p.attack)
                 .filter(|attack| self.time - attack > self.too_soon);
             self.attacks.set_note(None);
+            self.attack = Some(self.time + offset as u64);
             self.pending = Some(Pending {
                 attack: self.time + offset as u64,
                 hz: 0.0,
@@ -268,6 +273,12 @@ impl Stream {
     /// knock. It is known a moment later.
     pub fn hit(&self) -> Option<u64> {
         self.hit
+    }
+
+    /// Sample where the last block had a pluck, known at once. Many strings
+    /// together have no single note, but they do start.
+    pub fn attack(&self) -> Option<u64> {
+        self.attack
     }
 
     /// Loudest sample of the last block, to notice when the player stops.

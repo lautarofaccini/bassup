@@ -6,6 +6,7 @@ import {
   tabLabel,
 } from "@bassup/core";
 import { createEffect, createMemo, For, Show } from "solid-js";
+import { pluckSign } from "./fingering.ts";
 import { t } from "./settings.ts";
 
 const BEAT = 104;
@@ -177,9 +178,11 @@ export function SongTab(props: {
                           </text>
                         </Show>
                         <Show when={!mark() && fingers()?.right}>
-                          <text class="right-finger" x={x(note.at) + side} y={lines() + 14}>
-                            {fingers()?.right}
-                          </text>
+                          {(finger) => (
+                            <text class="right-finger" x={x(note.at) + side} y={lines() + 14}>
+                              {pluckSign(finger())}
+                            </text>
+                          )}
                         </Show>
                         <Show when={mark()}>
                           {(now) => (

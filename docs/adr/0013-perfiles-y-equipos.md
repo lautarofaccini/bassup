@@ -13,7 +13,7 @@
 
 ## Diferencia con el modelo aprobado
 
-Instrumento y afinación no son entidades con eventos propios: van dentro de los ajustes del perfil. Alcanza mientras cada perfil tenga un solo bajo. Cada sesión copia el instrumento y la afinación que usó, así que separarlos después no pierde datos.
+Instrumento y afinación no son entidades con eventos propios: van dentro de los ajustes del perfil. Alcanzaba con un solo bajo por perfil; desde el [ADR 0037](0037-guitarra.md) los ajustes se recuerdan por instrumento. Cada sesión copia el instrumento y la afinación que usó, así que separarlos después no pierde datos.
 
 ## Qué queda para después
 

@@ -100,6 +100,12 @@ impl Capture {
     pub fn recording(&self) -> Vec<f32> {
         self.shared.recording()
     }
+
+    /// What sounded between two moments, in seconds since it was opened.
+    pub fn sound(&self, from: f64, to: f64) -> Vec<f32> {
+        let sample = |time: f64| (time * f64::from(self.info.sample_rate)).round() as usize;
+        self.shared.sound(sample(from), sample(to))
+    }
 }
 
 impl Drop for Capture {
@@ -173,7 +179,8 @@ impl Input {
             return Err(OpenError::UnsupportedFormat);
         }
         let rate = format.get_samplespersec();
-        let shared = Arc::new(Shared::new((options.record_seconds * rate) as usize));
+        let samples = (options.record_seconds * rate) as usize;
+        let shared = Arc::new(Shared::new(samples, options.loops));
         let (min, max) = (options.min_hz, options.max_hz);
         let engine = Engine::new(rate as f32, min, max, shared.clone())
             .ok_or(OpenError::UnsupportedFormat)?;

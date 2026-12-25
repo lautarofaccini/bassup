@@ -12,7 +12,7 @@ import type { Overview } from "@bassup/db";
 import { createMemo, createResource, createSignal, For, Show } from "solid-js";
 import { Choice } from "./fields.tsx";
 import { saveFiles } from "./files.ts";
-import { noteName, shortName, stringName } from "./names.ts";
+import { chordTitle, moduleName, noteName, shortName, stringName } from "./names.ts";
 import {
   createProfile,
   deleteProfile,
@@ -51,9 +51,10 @@ function week({ days }: Overview) {
 function itemName(key: string): string | null {
   const [kind, first = "", second = ""] = key.split(":");
   if (kind === "pattern" || kind === "ear" || kind === "theory") {
-    const prefix = kind === "pattern" ? "" : `${t().modules[kind]}, `;
+    const prefix = kind === "pattern" ? "" : `${moduleName(kind)}, `;
     return `${prefix}${patternName(first)?.[settings.language] ?? first}: ${degreeName(Number(second))}`;
   }
+  if (kind === "chord") return chordTitle(Number(first), second);
   const string = tuning().strings.findIndex(({ midi }) => String(midi) === first);
   if (kind !== "string" || string < 0) return null;
   return `${stringName(string)}, ${noteName(Number(second))}`;
@@ -80,7 +81,7 @@ function summary(all: Overview): string {
   });
   const weak = weakest(all);
   return [
-    "Bassup",
+    `Bassup · ${t().instruments[settings.instrument]}`,
     days > 0 ? `${t().week(days, minutes)}. ${t().score(right, asked)}.` : t().weekNone,
     ...exercises.map((line) => `- ${line}`),
     ...(weak.length > 0 ? [`${t().weakest}: ${weak.join("; ")}`] : []),
@@ -165,6 +166,28 @@ function Patterns(props: { items: readonly Item[]; kind: "pattern" | "ear" | "th
   );
 }
 
+function Chords(props: { items: readonly Item[] }) {
+  const known = () =>
+    props.items.flatMap((item) => {
+      const [kind, root, chord = ""] = item.itemKey.split(":");
+      return kind === "chord" ? [{ name: chordTitle(Number(root), chord), item }] : [];
+    });
+  return (
+    <Show when={known().length > 0}>
+      <h2>{moduleName("chords")}</h2>
+      <p class="legend">
+        <For each={known()}>
+          {({ name, item }) => (
+            <span class={levelOf(item)} title={t().levels[levelOf(item)]}>
+              {name}
+            </span>
+          )}
+        </For>
+      </p>
+    </Show>
+  );
+}
+
 /** The tempo that each exercise is at. */
 function Tempos() {
   const [runs] = createResource(() => settings.profileId, tempos);
@@ -200,10 +223,11 @@ export function Known(props: { onBack: () => void }) {
             <h2>{t().neckNotes}</h2>
             <NeckLevels items={byKey()} />
             <Patterns items={now().items} kind="pattern" />
+            <Chords items={now().items} />
             <For each={["ear", "theory"] as const}>
               {(kind) => (
                 <Show when={now().items.some(({ itemKey }) => itemKey.startsWith(`${kind}:`))}>
-                  <h2>{t().modules[kind]}</h2>
+                  <h2>{moduleName(kind)}</h2>
                   <Patterns items={now().items} kind={kind} />
                 </Show>
               )}

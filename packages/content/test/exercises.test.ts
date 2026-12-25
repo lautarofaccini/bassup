@@ -1,20 +1,39 @@
-import { hasSteps } from "@bassup/core";
+import { exerciseSteps, hasSteps, INSTRUMENTS, pitchClassName } from "@bassup/core";
 import * as v from "valibot";
 import { expect, it } from "vitest";
 import {
   exerciseLibrary,
   exerciseLibrarySchema,
+  exercisesFor,
   MODULES,
   patternName,
-  tuningLibrary,
+  tuningsFor,
 } from "../src/index.ts";
 
-it.each(exerciseLibrary)("$id can be played in every tuning", (exercise) => {
-  for (const { strings } of tuningLibrary) {
-    const bass = { kind: "bass", frets: 20, handedness: "right" } as const;
+const played = INSTRUMENTS.flatMap((kind) =>
+  exercisesFor(kind).map((each) => ({ ...each, on: kind })),
+);
+
+it.each(played)("$id can be played in every tuning of the $on", ({ on, ...exercise }) => {
+  for (const { id, strings } of tuningsFor(on)) {
+    const instrument = { kind: on, frets: 20, handedness: "right" } as const;
     const options = { maxFret: 12, accidentals: false };
-    expect(hasSteps(exercise, bass, { strings, a4Hz: 440 }, options)).toBe(true);
+    expect(hasSteps(exercise, instrument, { strings, a4Hz: 440 }, options), id).toBe(true);
   }
+});
+
+it("asks for the chords that the shapes say, in standard tuning", () => {
+  const guitar = { kind: "guitar", frets: 20, handedness: "right" } as const;
+  const tuning = { strings: tuningsFor("guitar")[0]?.strings ?? [], a4Hz: 440 };
+  const names = exerciseLibrary
+    .filter(({ kind }) => kind === "chords")
+    .flatMap((each) => exerciseSteps(each, guitar, tuning, { maxFret: 12, accidentals: false }))
+    .flatMap(({ shape }) =>
+      shape ? [`${pitchClassName(shape.root, "american")}${shape.chord}`] : [],
+    );
+  expect([...new Set(names)].join(" ")).toBe(
+    "Em Am E A D Dm C G E5 A5 G5 C5 F5 D5 A7 D7 E7 G7 C7 B7 F Bm Fm A#/Bb Cm",
+  );
 });
 
 it("has exercises in every module and a name for every pattern", () => {

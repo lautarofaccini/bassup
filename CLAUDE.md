@@ -1,6 +1,6 @@
 # Bassup
 
-App para practicar bajo sin tocar la pantalla, en la web y en Windows. Tiene que ser usable y estándar para bajistas de cualquier país, nuevos o expertos. Por ahora no se vende.
+App para practicar bajo, y guitarra en beta, sin tocar la pantalla, en la web y en Windows. Tiene que ser usable y estándar para músicos de cualquier país, nuevos o expertos. Por ahora no se vende.
 
 ## Qué leer
 
@@ -56,6 +56,7 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 **Producto**
 
 - Instrumento, afinación, idioma, notación y plan son datos. Nunca van fijos en el código, tampoco los del caso piloto.
+- Lo que se agrega se piensa para el bajo y para la guitarra ([ADR 0037](docs/adr/0037-guitarra.md)): textos, dibujos, dedos o púa, y lo que se oye. El progreso y los ajustes de tocar van por instrumento.
 - Los textos van por i18n, en español e inglés. Dicen solo lo que hace falta para usar la app: sin eslóganes, sin explicar un arreglo y sin aclaraciones de más. Lo mismo en la documentación.
 - Lo que dice el dueño sobre cómo se toca es un punto de partida: hay que pensar los demás escenarios.
 - Cada pantalla pasa `accessibility.spec.ts`: teclado, lector de pantalla, contraste y desde 320 px. Una pantalla nueva se suma a esa prueba.

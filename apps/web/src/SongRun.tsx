@@ -1,8 +1,14 @@
 import { type HeardNote, soundWasLost } from "@bassup/audio";
 import {
+  AFTER_PICK,
   type AskedMoment,
   askSong,
+  BEFORE_PICK,
+  CHORD_FROM,
+  CHORD_LENGTH,
   CLEAN_RUNS,
+  chromaOf,
+  findStrums,
   fitSong,
   GESTURE_SLOWEST,
   hzToMidi,
@@ -11,10 +17,12 @@ import {
   type PlacedNote,
   type PlayedPluck,
   pitchClassOf,
+  pluckedNote,
   type SongMark,
   type SongResult,
   songPlace,
   songTime,
+  soundsLike,
 } from "@bassup/core";
 import { createSignal, onCleanup } from "solid-js";
 import { createCues } from "./cues.ts";
@@ -30,6 +38,7 @@ import { SongTab } from "./SongTab.tsx";
 import { FINGER_STAYS, otherFinger, seenAt } from "./seen.ts";
 import { instrument, settings, t, tuning } from "./settings.ts";
 import { FULL_SPEED, type KeptSong, SLOWEST_SPEED, type SongPlace } from "./songs.ts";
+import { listenPlay, notesOfNeck } from "./strumming.ts";
 import { TempoChoice } from "./TempoChoice.tsx";
 
 /** Seconds to get the hands ready before the count. */
@@ -44,6 +53,13 @@ const SILENT_RUNS = 2;
 const STILL_REPORTS = 2;
 const REPORT = 0.043;
 const STEP = 5;
+
+/** How far a strum may be from its moment, with the delay of the equipment, in seconds. */
+const CHORD_REACH = 0.45;
+/** Notes that the detector finds this close to a strum are part of it, in seconds. */
+const CHORD_NOTES = [-0.06, 0.2] as const;
+/** Before the first beat, in seconds. */
+const EARLY = 0.15;
 
 type Phase = "ready" | "count" | "run" | "result" | "paused";
 const TROUBLES = ["wrong", "missed", "early", "late", "short", "long"] as const;
@@ -75,6 +91,8 @@ export function SongRun(props: {
   const [marks, setMarks] = createSignal<ReadonlyMap<PlacedNote, SongMark>>(new Map());
   let asked: readonly AskedMoment[] = [];
   let played: { attack: number; midi: number; end: number }[] = [];
+  /** When the strings went quiet. */
+  let stops: number[] = [];
   let silent = 0;
   let calm = 0;
   /** Notes from before this do not resume a pause. */
@@ -111,6 +129,7 @@ export function SongRun(props: {
     const first = start + beats * spacing;
     const before = input.report();
     played = [];
+    stops = [];
     for (let i = 0; i < beats; i++) cues.click(LEAD + i * spacing, i === 0 ? "accent" : "count");
     if (settings.metronome) {
       const time = songTime(song.bars, from, speed);
@@ -134,13 +153,74 @@ export function SongRun(props: {
       }
       if (passed < seconds + LAST_NOTE) frame = requestAnimationFrame(follow);
       else if (soundWasLost(before, input.report())) prepare();
-      else judge(first, notes);
+      else void judge(first, seconds, notes);
     };
     follow();
   }
 
-  function judge(first: number, notes: readonly PlacedNote[][]) {
-    const heard = played.map(
+  /**
+   * The detector follows one string. Chords, and a string while others ring, are looked for
+   * in the sound: what it heard at that moment is left out.
+   */
+  async function withRinging(first: number, seconds: number) {
+    const from = first - EARLY;
+    const sound = await input.sound(from, first + seconds + LAST_NOTE).catch(() => null);
+    if (!sound) return played;
+    const { samples, sampleRate } = sound;
+    const all = findStrums(samples, sampleRate);
+    const neck = notesOfNeck();
+    const found = all.flatMap((at, i) => {
+      const attack = from + at;
+      const near = asked
+        .filter((each) => Math.abs(first + each.at - attack) < CHORD_REACH)
+        .toSorted((a, b) => Math.abs(first + a.at - attack) - Math.abs(first + b.at - attack));
+      const isHeard = played.some(
+        (note) =>
+          Math.abs(note.attack - attack) < CHORD_NOTES[1] &&
+          near.some(({ midis }) => midis.length === 1 && midis[0] === note.midi),
+      );
+      if (near.length === 0 || isHeard) return [];
+      const next = all[i + 1] ?? Number.POSITIVE_INFINITY;
+      const piece = ([start, stop]: readonly [number, number]) =>
+        samples.subarray(
+          Math.max(0, at + start) * sampleRate,
+          Math.min(at + stop, next) * sampleRate,
+        );
+      const chords = near.filter(({ midis }) => midis.length > 1);
+      const chroma =
+        chords.length > 0
+          ? chromaOf(piece([CHORD_FROM, CHORD_FROM + CHORD_LENGTH]), sampleRate, tuned.a4Hz)
+          : null;
+      const chord = chords.find(({ midis }) =>
+        soundsLike(chroma, [...new Set(midis.map(pitchClassOf))]),
+      );
+      const string =
+        !chord && chords.length < near.length
+          ? pluckedNote(piece(BEFORE_PICK), piece(AFTER_PICK), sampleRate, tuned.a4Hz, neck)
+          : null;
+      const midi =
+        chord?.midis[0] ??
+        near.find(({ midis }) => midis.length === 1 && midis[0] === string)?.midis[0];
+      const end = Math.min(
+        from + next,
+        stops.find((stop) => stop > attack) ?? Number.POSITIVE_INFINITY,
+      );
+      return midi === undefined ? [] : [{ attack, midi, end }];
+    });
+    const isPart = ({ attack }: { attack: number }) =>
+      found.some(
+        (each) => attack > each.attack + CHORD_NOTES[0] && attack < each.attack + CHORD_NOTES[1],
+      );
+    return [...played.filter((note) => !isPart(note)), ...found].sort(
+      (a, b) => a.attack - b.attack,
+    );
+  }
+
+  async function judge(first: number, seconds: number, notes: readonly PlacedNote[][]) {
+    const all = await withRinging(first, seconds);
+    // It was paused while the sound was read.
+    if (phase() !== "run") return;
+    const heard = all.map(
       ({ attack, midi, end }): PlayedPluck => ({
         attack: attack - first,
         midi,
@@ -224,6 +304,11 @@ export function SongRun(props: {
   }
 
   onCleanup(
+    listenPlay(input, (attack) => {
+      if (attack >= deafUntil && phase() === "paused") prepare();
+    }),
+  );
+  onCleanup(
     input.onNote((note: HeardNote) => {
       const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
       const last = played.at(-1);
@@ -245,6 +330,7 @@ export function SongRun(props: {
     input.onLevel((level) => {
       calm = level < listening.loudness().gate ? calm + 1 : 0;
       const last = played.at(-1);
+      if (calm === STILL_REPORTS) stops.push(input.now() - STILL_REPORTS * REPORT);
       if (!last || calm < STILL_REPORTS) return;
       last.end = Math.min(last.end, input.now() - STILL_REPORTS * REPORT);
     }),

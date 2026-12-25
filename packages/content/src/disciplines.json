@@ -1,373 +1,806 @@
-[
-  {
-    "id": "fretboard",
-    "measures": {
-      "es": "Encontrar cada nota en cada cuerda, de memoria.",
-      "en": "Finding each note on each string, from memory."
+{
+  "bass": [
+    {
+      "id": "fretboard",
+      "measures": {
+        "es": "Encontrar cada nota en cada cuerda, de memoria.",
+        "en": "Finding each note on each string, from memory."
+      },
+      "needs": [],
+      "steps": [
+        {
+          "exercise": "open-strings",
+          "probe": true
+        },
+        {
+          "exercise": "random-low",
+          "probe": true
+        },
+        {
+          "exercise": "one-note"
+        },
+        {
+          "exercise": "random-five",
+          "probe": true
+        },
+        {
+          "exercise": "dots"
+        },
+        {
+          "exercise": "random",
+          "probe": true
+        },
+        {
+          "exercise": "same-pitch"
+        },
+        {
+          "exercise": "random-sharps",
+          "probe": true
+        },
+        {
+          "exercise": "chromatic"
+        }
+      ]
     },
-    "needs": [],
-    "steps": [
-      {
-        "exercise": "open-strings",
-        "probe": true
+    {
+      "id": "tempo",
+      "measures": {
+        "es": "Tocar parejo y respetar los silencios.",
+        "en": "Playing evenly and keeping the rests."
       },
-      {
-        "exercise": "random-low",
-        "probe": true
-      },
-      {
-        "exercise": "one-note"
-      },
-      {
-        "exercise": "random-five",
-        "probe": true
-      },
-      {
-        "exercise": "dots"
-      },
-      {
-        "exercise": "random",
-        "probe": true
-      },
-      {
-        "exercise": "same-pitch"
-      },
-      {
-        "exercise": "random-sharps",
-        "probe": true
-      },
-      {
-        "exercise": "chromatic"
-      }
-    ]
-  },
-  {
-    "id": "tempo",
-    "measures": {
-      "es": "Tocar parejo y respetar los silencios.",
-      "en": "Playing evenly and keeping the rests."
+      "needs": [],
+      "steps": [
+        {
+          "exercise": "tempo-pulse",
+          "probe": true
+        },
+        {
+          "exercise": "tempo-open-strings"
+        },
+        {
+          "exercise": "rhythm-rests",
+          "probe": true
+        },
+        {
+          "exercise": "rhythm-eighths",
+          "probe": true
+        },
+        {
+          "exercise": "rhythm-syncopation",
+          "probe": true
+        },
+        {
+          "exercise": "rhythm-triplets",
+          "probe": true
+        },
+        {
+          "exercise": "rhythm-sixteenths",
+          "probe": true
+        }
+      ]
     },
-    "needs": [],
-    "steps": [
-      {
-        "exercise": "tempo-pulse",
-        "probe": true
+    {
+      "id": "technique",
+      "measures": {
+        "es": "Un dedo por traste, en cualquier orden, y cambiar de posición.",
+        "en": "One finger per fret, in any order, and changing position."
       },
-      {
-        "exercise": "tempo-open-strings"
-      },
-      {
-        "exercise": "rhythm-rests",
-        "probe": true
-      },
-      {
-        "exercise": "rhythm-eighths",
-        "probe": true
-      },
-      {
-        "exercise": "rhythm-syncopation",
-        "probe": true
-      },
-      {
-        "exercise": "rhythm-triplets",
-        "probe": true
-      },
-      {
-        "exercise": "rhythm-sixteenths",
-        "probe": true
-      }
-    ]
-  },
-  {
-    "id": "technique",
-    "measures": {
-      "es": "Un dedo por traste, en cualquier orden, y cambiar de posición.",
-      "en": "One finger per fret, in any order, and changing position."
+      "needs": [
+        {
+          "discipline": "tempo",
+          "steps": 1
+        },
+        {
+          "discipline": "fretboard",
+          "steps": 2
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "finger-per-fret",
+          "probe": true
+        },
+        {
+          "exercise": "finger-orders",
+          "probe": true
+        },
+        {
+          "exercise": "position-shifts",
+          "probe": true
+        }
+      ]
     },
-    "needs": [
-      {
-        "discipline": "tempo",
-        "steps": 1
+    {
+      "id": "intervals",
+      "measures": {
+        "es": "Tocar un intervalo desde cualquier nota.",
+        "en": "Playing an interval from any note."
       },
-      {
-        "discipline": "fretboard",
-        "steps": 2
-      }
-    ],
-    "steps": [
-      {
-        "exercise": "finger-per-fret",
-        "probe": true
-      },
-      {
-        "exercise": "finger-orders",
-        "probe": true
-      },
-      {
-        "exercise": "position-shifts",
-        "probe": true
-      }
-    ]
-  },
-  {
-    "id": "intervals",
-    "measures": {
-      "es": "Tocar un intervalo desde cualquier nota.",
-      "en": "Playing an interval from any note."
+      "needs": [
+        {
+          "discipline": "fretboard",
+          "steps": 2
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "octaves",
+          "probe": true
+        },
+        {
+          "exercise": "fourths-fifths",
+          "probe": true
+        },
+        {
+          "exercise": "thirds",
+          "probe": true
+        },
+        {
+          "exercise": "seconds",
+          "probe": true
+        },
+        {
+          "exercise": "cycle-fourths"
+        },
+        {
+          "exercise": "sixths-sevenths",
+          "probe": true
+        },
+        {
+          "exercise": "tritone"
+        },
+        {
+          "exercise": "cycle-fifths",
+          "probe": true
+        }
+      ]
     },
-    "needs": [
-      {
-        "discipline": "fretboard",
-        "steps": 2
-      }
-    ],
-    "steps": [
-      {
-        "exercise": "octaves",
-        "probe": true
+    {
+      "id": "ear",
+      "measures": {
+        "es": "Repetir un intervalo que se escucha.",
+        "en": "Repeating an interval that you hear."
       },
-      {
-        "exercise": "fourths-fifths",
-        "probe": true
-      },
-      {
-        "exercise": "thirds",
-        "probe": true
-      },
-      {
-        "exercise": "seconds",
-        "probe": true
-      },
-      {
-        "exercise": "cycle-fourths"
-      },
-      {
-        "exercise": "sixths-sevenths",
-        "probe": true
-      },
-      {
-        "exercise": "tritone"
-      },
-      {
-        "exercise": "cycle-fifths",
-        "probe": true
-      }
-    ]
-  },
-  {
-    "id": "ear",
-    "measures": {
-      "es": "Repetir un intervalo que se escucha.",
-      "en": "Repeating an interval that you hear."
+      "needs": [
+        {
+          "discipline": "intervals",
+          "steps": 1
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "ear-fifths-octaves",
+          "probe": true
+        },
+        {
+          "exercise": "ear-thirds",
+          "probe": true
+        },
+        {
+          "exercise": "ear-fourths-fifths",
+          "probe": true
+        },
+        {
+          "exercise": "ear-seconds-thirds",
+          "probe": true
+        },
+        {
+          "exercise": "ear-all",
+          "probe": true
+        }
+      ]
     },
-    "needs": [
-      {
-        "discipline": "intervals",
-        "steps": 1
-      }
-    ],
-    "steps": [
-      {
-        "exercise": "ear-fifths-octaves",
-        "probe": true
+    {
+      "id": "scales",
+      "measures": {
+        "es": "Tocar escalas de memoria, de ida y de vuelta.",
+        "en": "Playing scales from memory, up and down."
       },
-      {
-        "exercise": "ear-thirds",
-        "probe": true
-      },
-      {
-        "exercise": "ear-fourths-fifths",
-        "probe": true
-      },
-      {
-        "exercise": "ear-seconds-thirds",
-        "probe": true
-      },
-      {
-        "exercise": "ear-all",
-        "probe": true
-      }
-    ]
-  },
-  {
-    "id": "scales",
-    "measures": {
-      "es": "Tocar escalas de memoria, de ida y de vuelta.",
-      "en": "Playing scales from memory, up and down."
+      "needs": [
+        {
+          "discipline": "intervals",
+          "steps": 2
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "pentatonics",
+          "probe": true
+        },
+        {
+          "exercise": "major-scale",
+          "probe": true
+        },
+        {
+          "exercise": "major-from-root"
+        },
+        {
+          "exercise": "minor-scale",
+          "probe": true
+        },
+        {
+          "exercise": "blues",
+          "probe": true
+        }
+      ]
     },
-    "needs": [
-      {
-        "discipline": "intervals",
-        "steps": 2
-      }
-    ],
-    "steps": [
-      {
-        "exercise": "pentatonics",
-        "probe": true
+    {
+      "id": "chords",
+      "measures": {
+        "es": "Tocar las notas de un acorde, una por una.",
+        "en": "Playing the notes of a chord, one by one."
       },
-      {
-        "exercise": "major-scale",
-        "probe": true
-      },
-      {
-        "exercise": "major-from-root"
-      },
-      {
-        "exercise": "minor-scale",
-        "probe": true
-      },
-      {
-        "exercise": "blues",
-        "probe": true
-      }
-    ]
-  },
-  {
-    "id": "chords",
-    "measures": {
-      "es": "Tocar las notas de un acorde, una por una.",
-      "en": "Playing the notes of a chord, one by one."
+      "needs": [
+        {
+          "discipline": "intervals",
+          "steps": 3
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "triads",
+          "probe": true
+        },
+        {
+          "exercise": "tempo-triads"
+        },
+        {
+          "exercise": "seventh-chords",
+          "probe": true
+        }
+      ]
     },
-    "needs": [
-      {
-        "discipline": "intervals",
-        "steps": 3
-      }
-    ],
-    "steps": [
-      {
-        "exercise": "triads",
-        "probe": true
+    {
+      "id": "theory",
+      "measures": {
+        "es": "Saber qué nota es, sin una figura que la muestre.",
+        "en": "Knowing which note it is, without a shape to show it."
       },
-      {
-        "exercise": "tempo-triads"
-      },
-      {
-        "exercise": "seventh-chords",
-        "probe": true
-      }
-    ]
-  },
-  {
-    "id": "theory",
-    "measures": {
-      "es": "Saber qué nota es, sin una figura que la muestre.",
-      "en": "Knowing which note it is, without a shape to show it."
+      "needs": [
+        {
+          "discipline": "intervals",
+          "steps": 2
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "theory-fifths",
+          "probe": true
+        },
+        {
+          "exercise": "theory-thirds",
+          "probe": true
+        },
+        {
+          "exercise": "theory-relatives",
+          "probe": true
+        },
+        {
+          "exercise": "theory-sevenths",
+          "probe": true
+        },
+        {
+          "exercise": "theory-all",
+          "probe": true
+        }
+      ]
     },
-    "needs": [
-      {
-        "discipline": "intervals",
-        "steps": 2
-      }
-    ],
-    "steps": [
-      {
-        "exercise": "theory-fifths",
-        "probe": true
+    {
+      "id": "speed",
+      "measures": {
+        "es": "El tempo más alto al que tocás parejo.",
+        "en": "The fastest tempo you play evenly at."
       },
-      {
-        "exercise": "theory-thirds",
-        "probe": true
-      },
-      {
-        "exercise": "theory-relatives",
-        "probe": true
-      },
-      {
-        "exercise": "theory-sevenths",
-        "probe": true
-      },
-      {
-        "exercise": "theory-all",
-        "probe": true
-      }
-    ]
-  },
-  {
-    "id": "speed",
-    "measures": {
-      "es": "El tempo más alto al que tocás parejo.",
-      "en": "The fastest tempo you play evenly at."
+      "needs": [
+        {
+          "discipline": "technique",
+          "steps": 1
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "speed-fingers",
+          "bpm": 60,
+          "probe": true
+        },
+        {
+          "exercise": "tempo-pentatonic"
+        },
+        {
+          "exercise": "speed-fingers",
+          "bpm": 80,
+          "probe": true
+        },
+        {
+          "exercise": "tempo-major-scale"
+        },
+        {
+          "exercise": "speed-fingers",
+          "bpm": 100,
+          "probe": true
+        },
+        {
+          "exercise": "speed-fingers",
+          "bpm": 120,
+          "probe": true
+        },
+        {
+          "exercise": "speed-fingers",
+          "bpm": 140,
+          "probe": true
+        }
+      ]
     },
-    "needs": [
-      {
-        "discipline": "technique",
-        "steps": 1
-      }
-    ],
-    "steps": [
-      {
-        "exercise": "speed-fingers",
-        "bpm": 60,
-        "probe": true
+    {
+      "id": "lines",
+      "measures": {
+        "es": "Líneas y melodías completas, a tempo.",
+        "en": "Whole lines and tunes, in time."
       },
-      {
-        "exercise": "tempo-pentatonic"
+      "needs": [
+        {
+          "discipline": "intervals",
+          "steps": 1
+        },
+        {
+          "discipline": "tempo",
+          "steps": 2
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "line-roots-fifths"
+        },
+        {
+          "exercise": "line-octaves"
+        },
+        {
+          "exercise": "song-frere-jacques"
+        },
+        {
+          "exercise": "line-rock"
+        },
+        {
+          "exercise": "song-ode-to-joy"
+        },
+        {
+          "exercise": "line-blues"
+        },
+        {
+          "exercise": "line-two-five-one"
+        }
+      ]
+    }
+  ],
+  "guitar": [
+    {
+      "id": "fretboard",
+      "measures": {
+        "es": "Encontrar cada nota en cada cuerda, de memoria.",
+        "en": "Finding each note on each string, from memory."
       },
-      {
-        "exercise": "speed-fingers",
-        "bpm": 80,
-        "probe": true
-      },
-      {
-        "exercise": "tempo-major-scale"
-      },
-      {
-        "exercise": "speed-fingers",
-        "bpm": 100,
-        "probe": true
-      },
-      {
-        "exercise": "speed-fingers",
-        "bpm": 120,
-        "probe": true
-      },
-      {
-        "exercise": "speed-fingers",
-        "bpm": 140,
-        "probe": true
-      }
-    ]
-  },
-  {
-    "id": "lines",
-    "measures": {
-      "es": "Líneas y melodías completas, a tempo.",
-      "en": "Whole lines and tunes, in time."
+      "needs": [],
+      "steps": [
+        {
+          "exercise": "open-strings",
+          "probe": true
+        },
+        {
+          "exercise": "random-low",
+          "probe": true
+        },
+        {
+          "exercise": "one-note"
+        },
+        {
+          "exercise": "random-five",
+          "probe": true
+        },
+        {
+          "exercise": "dots"
+        },
+        {
+          "exercise": "random",
+          "probe": true
+        },
+        {
+          "exercise": "same-pitch"
+        },
+        {
+          "exercise": "random-sharps",
+          "probe": true
+        },
+        {
+          "exercise": "chromatic"
+        }
+      ]
     },
-    "needs": [
-      {
-        "discipline": "intervals",
-        "steps": 1
+    {
+      "id": "tempo",
+      "measures": {
+        "es": "Tocar parejo y respetar los silencios.",
+        "en": "Playing evenly and keeping the rests."
       },
-      {
-        "discipline": "tempo",
-        "steps": 2
-      }
-    ],
-    "steps": [
-      {
-        "exercise": "line-roots-fifths"
+      "needs": [],
+      "steps": [
+        {
+          "exercise": "tempo-pulse",
+          "probe": true
+        },
+        {
+          "exercise": "tempo-open-strings"
+        },
+        {
+          "exercise": "rhythm-rests",
+          "probe": true
+        },
+        {
+          "exercise": "rhythm-eighths",
+          "probe": true
+        },
+        {
+          "exercise": "rhythm-syncopation",
+          "probe": true
+        },
+        {
+          "exercise": "rhythm-triplets",
+          "probe": true
+        },
+        {
+          "exercise": "rhythm-sixteenths",
+          "probe": true
+        }
+      ]
+    },
+    {
+      "id": "chords",
+      "measures": {
+        "es": "Que suenen todas las cuerdas de un acorde.",
+        "en": "Making every string of a chord sound."
       },
-      {
-        "exercise": "line-octaves"
+      "needs": [],
+      "steps": [
+        {
+          "exercise": "first-chords",
+          "probe": true
+        },
+        {
+          "exercise": "open-chords",
+          "probe": true
+        },
+        {
+          "exercise": "power-chords",
+          "probe": true
+        },
+        {
+          "exercise": "open-sevenths",
+          "probe": true
+        },
+        {
+          "exercise": "barre-chords",
+          "probe": true
+        },
+        {
+          "exercise": "triads",
+          "probe": true
+        },
+        {
+          "exercise": "tempo-triads"
+        },
+        {
+          "exercise": "seventh-chords",
+          "probe": true
+        }
+      ]
+    },
+    {
+      "id": "changes",
+      "measures": {
+        "es": "Cambiar de acorde sin cortar el ritmo.",
+        "en": "Changing chords without stopping the rhythm."
       },
-      {
-        "exercise": "song-frere-jacques"
+      "needs": [
+        {
+          "discipline": "chords",
+          "steps": 1
+        },
+        {
+          "discipline": "tempo",
+          "steps": 1
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "changes-two",
+          "probe": true
+        },
+        {
+          "exercise": "changes-four",
+          "probe": true
+        },
+        {
+          "exercise": "changes-power",
+          "probe": true
+        },
+        {
+          "exercise": "strumming",
+          "probe": true
+        },
+        {
+          "exercise": "changes-four",
+          "bpm": 80,
+          "probe": true
+        },
+        {
+          "exercise": "strumming",
+          "bpm": 90,
+          "probe": true
+        }
+      ]
+    },
+    {
+      "id": "technique",
+      "measures": {
+        "es": "Un dedo por traste, en cualquier orden, y cambiar de posición.",
+        "en": "One finger per fret, in any order, and changing position."
       },
-      {
-        "exercise": "line-rock"
+      "needs": [
+        {
+          "discipline": "tempo",
+          "steps": 1
+        },
+        {
+          "discipline": "fretboard",
+          "steps": 2
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "finger-per-fret",
+          "probe": true
+        },
+        {
+          "exercise": "alternate-picking",
+          "probe": true
+        },
+        {
+          "exercise": "finger-orders",
+          "probe": true
+        },
+        {
+          "exercise": "position-shifts",
+          "probe": true
+        }
+      ]
+    },
+    {
+      "id": "intervals",
+      "measures": {
+        "es": "Tocar un intervalo desde cualquier nota.",
+        "en": "Playing an interval from any note."
       },
-      {
-        "exercise": "song-ode-to-joy"
+      "needs": [
+        {
+          "discipline": "fretboard",
+          "steps": 2
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "octaves",
+          "probe": true
+        },
+        {
+          "exercise": "fourths-fifths",
+          "probe": true
+        },
+        {
+          "exercise": "thirds",
+          "probe": true
+        },
+        {
+          "exercise": "seconds",
+          "probe": true
+        },
+        {
+          "exercise": "cycle-fourths"
+        },
+        {
+          "exercise": "sixths-sevenths",
+          "probe": true
+        },
+        {
+          "exercise": "tritone"
+        },
+        {
+          "exercise": "cycle-fifths",
+          "probe": true
+        }
+      ]
+    },
+    {
+      "id": "ear",
+      "measures": {
+        "es": "Repetir un intervalo que se escucha.",
+        "en": "Repeating an interval that you hear."
       },
-      {
-        "exercise": "line-blues"
+      "needs": [
+        {
+          "discipline": "intervals",
+          "steps": 1
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "ear-fifths-octaves",
+          "probe": true
+        },
+        {
+          "exercise": "ear-thirds",
+          "probe": true
+        },
+        {
+          "exercise": "ear-fourths-fifths",
+          "probe": true
+        },
+        {
+          "exercise": "ear-seconds-thirds",
+          "probe": true
+        },
+        {
+          "exercise": "ear-all",
+          "probe": true
+        }
+      ]
+    },
+    {
+      "id": "scales",
+      "measures": {
+        "es": "Tocar escalas de memoria, de ida y de vuelta.",
+        "en": "Playing scales from memory, up and down."
       },
-      {
-        "exercise": "line-two-five-one"
-      }
-    ]
-  }
-]
+      "needs": [
+        {
+          "discipline": "intervals",
+          "steps": 2
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "pentatonics",
+          "probe": true
+        },
+        {
+          "exercise": "major-scale",
+          "probe": true
+        },
+        {
+          "exercise": "major-from-root"
+        },
+        {
+          "exercise": "minor-scale",
+          "probe": true
+        },
+        {
+          "exercise": "blues",
+          "probe": true
+        }
+      ]
+    },
+    {
+      "id": "theory",
+      "measures": {
+        "es": "Saber qué nota es, sin una figura que la muestre.",
+        "en": "Knowing which note it is, without a shape to show it."
+      },
+      "needs": [
+        {
+          "discipline": "intervals",
+          "steps": 2
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "theory-fifths",
+          "probe": true
+        },
+        {
+          "exercise": "theory-thirds",
+          "probe": true
+        },
+        {
+          "exercise": "theory-relatives",
+          "probe": true
+        },
+        {
+          "exercise": "theory-sevenths",
+          "probe": true
+        },
+        {
+          "exercise": "theory-all",
+          "probe": true
+        }
+      ]
+    },
+    {
+      "id": "speed",
+      "measures": {
+        "es": "El tempo más alto al que tocás parejo.",
+        "en": "The fastest tempo you play evenly at."
+      },
+      "needs": [
+        {
+          "discipline": "technique",
+          "steps": 1
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "speed-fingers",
+          "bpm": 60,
+          "probe": true
+        },
+        {
+          "exercise": "tempo-pentatonic"
+        },
+        {
+          "exercise": "speed-fingers",
+          "bpm": 80,
+          "probe": true
+        },
+        {
+          "exercise": "tempo-major-scale"
+        },
+        {
+          "exercise": "speed-fingers",
+          "bpm": 100,
+          "probe": true
+        },
+        {
+          "exercise": "speed-fingers",
+          "bpm": 120,
+          "probe": true
+        },
+        {
+          "exercise": "speed-fingers",
+          "bpm": 140,
+          "probe": true
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "measures": {
+        "es": "Riffs y melodías completas, a tempo.",
+        "en": "Whole riffs and tunes, in time."
+      },
+      "needs": [
+        {
+          "discipline": "intervals",
+          "steps": 1
+        },
+        {
+          "discipline": "tempo",
+          "steps": 2
+        }
+      ],
+      "steps": [
+        {
+          "exercise": "riff-pentatonic"
+        },
+        {
+          "exercise": "song-frere-jacques"
+        },
+        {
+          "exercise": "riff-pedal"
+        },
+        {
+          "exercise": "song-ode-to-joy"
+        },
+        {
+          "exercise": "line-blues"
+        }
+      ]
+    }
+  ]
+}

@@ -45,7 +45,13 @@
       "es": "La misma nota se puede tocar en más de un lugar. Con cuerdas afinadas por cuartas, el traste 5 de una suena igual que la siguiente al aire. Elegir el lugar evita saltos de la mano.",
       "en": "The same note can be played in more than one place. With strings tuned in fourths, fret 5 of one sounds like the next one open. Choosing the place saves jumps of the hand."
     },
-    "exercises": ["same-pitch"]
+    "exercises": ["same-pitch"],
+    "guitar": {
+      "text": {
+        "es": "La misma nota se puede tocar en más de un lugar. El traste 5 de una cuerda suena igual que la siguiente al aire, menos entre la G y la B, donde es el traste 4. Elegir el lugar evita saltos de la mano.",
+        "en": "The same note can be played in more than one place. Fret 5 of a string sounds like the next one open, except from the G to the B, where it is fret 4. Choosing the place saves jumps of the hand."
+      }
+    }
   },
   {
     "id": "intervals",
@@ -57,7 +63,13 @@
       "es": "Un intervalo es la distancia entre dos notas. En el bajo cada distancia tiene una forma, y esa forma sirve en todo el mástil. Los números cuentan desde la tónica: 5 es la quinta y b3 la tercera menor.",
       "en": "An interval is the distance between two notes. On the bass each distance has a shape, and the shape works all over the neck. Numbers count from the root: 5 is the fifth and b3 the minor third."
     },
-    "exercises": ["octaves", "fourths-fifths", "thirds", "seconds", "sixths-sevenths", "tritone"]
+    "exercises": ["octaves", "fourths-fifths", "thirds", "seconds", "sixths-sevenths", "tritone"],
+    "guitar": {
+      "text": {
+        "es": "Un intervalo es la distancia entre dos notas. Cada distancia tiene una forma en el mástil, que se corre un traste al cruzar de la cuerda G a la B. Los números cuentan desde la tónica: 5 es la quinta y b3 la tercera menor.",
+        "en": "An interval is the distance between two notes. Each distance has a shape on the neck, which moves one fret when it crosses from the G string to the B. Numbers count from the root: 5 is the fifth and b3 the minor third."
+      }
+    }
   },
   {
     "id": "cycles",
@@ -207,7 +219,13 @@
       "es": "Una semicorchea es un cuarto de tiempo: se cuenta 1 e y a. El galope calla la segunda. Alterná índice y mayor para no cansar la mano.",
       "en": "A sixteenth note is a quarter of a beat: count 1 e and a. The gallop leaves out the second. Alternate index and middle so the hand does not tire."
     },
-    "exercises": ["rhythm-sixteenths"]
+    "exercises": ["rhythm-sixteenths"],
+    "guitar": {
+      "text": {
+        "es": "Una semicorchea es un cuarto de tiempo: se cuenta 1 e y a. El galope calla la segunda. Con púa, la mano baja en el 1 y en el y, y sube en las otras dos.",
+        "en": "A sixteenth note is a quarter of a beat: count 1 e and a. The gallop leaves out the second. With a pick, the hand goes down on the 1 and the and, and up on the other two."
+      }
+    }
   },
   {
     "id": "fingers",
@@ -249,7 +267,17 @@
       "line-octaves",
       "line-blues",
       "line-two-five-one"
-    ]
+    ],
+    "guitar": {
+      "title": {
+        "es": "Blues de 12 compases",
+        "en": "12-bar blues"
+      },
+      "text": {
+        "es": "El blues de 12 compases usa tres acordes. La línea toca las notas de cada uno: la tónica (1) en el primer tiempo y las demás llevan al siguiente. Arriba se ve el acorde de cada compás.",
+        "en": "The 12-bar blues uses three chords. The line plays the notes of each one: the root (1) on the first beat, and the others lead to the next. The chord of each bar is shown on top."
+      }
+    }
   },
   {
     "id": "tunes",
@@ -298,5 +326,89 @@
       "en": "Speed comes from playing evenly and relaxed. Keep the fingers close to the strings. If the hand gets tense, slow down."
     },
     "exercises": ["speed-fingers"]
+  },
+  {
+    "id": "chord-shapes",
+    "title": {
+      "es": "Acordes",
+      "en": "Chords"
+    },
+    "text": {
+      "es": "Un acorde son varias notas a la vez. Primero se toca cuerda por cuerda: si una no suena, arqueá más los dedos o acercalos al traste. Después se rasguean todas juntas.",
+      "en": "A chord is several notes at once. First play it string by string: if one does not sound, curve the fingers more or bring them closer to the fret. Then strum them all together."
+    },
+    "exercises": ["first-chords", "open-chords", "open-sevenths"]
+  },
+  {
+    "id": "power-chords",
+    "title": {
+      "es": "Power chords",
+      "en": "Power chords"
+    },
+    "text": {
+      "es": "Son la tónica y la quinta, sin tercera: no son mayores ni menores. La misma forma sirve en cualquier traste. Las cuerdas que no se tocan se apagan con los dedos que sobran.",
+      "en": "They are the root and the fifth, without a third: neither major nor minor. The same shape works at any fret. Mute the strings that are not played with the spare fingers."
+    },
+    "exercises": ["power-chords", "changes-power"]
+  },
+  {
+    "id": "barre",
+    "title": {
+      "es": "Cejilla",
+      "en": "Barre chords"
+    },
+    "text": {
+      "es": "El índice pisa varias cuerdas a la vez, apoyado un poco de costado y pegado al traste. Así un acorde abierto se puede llevar a cualquier lugar del mástil. Cuesta al principio: descansá la mano.",
+      "en": "The index presses several strings at once, slightly on its side and right next to the fret. It takes an open chord anywhere on the neck. It is hard at first: rest the hand."
+    },
+    "exercises": ["barre-chords"]
+  },
+  {
+    "id": "changes",
+    "title": {
+      "es": "Cambiar de acorde",
+      "en": "Changing chords"
+    },
+    "text": {
+      "es": "Movés todos los dedos juntos, y si uno sirve en los dos acordes se queda en su lugar. Lo que importa es llegar al primer tiempo: soltá el acorde un poco antes.",
+      "en": "Move all the fingers together, and if one works in both chords leave it in place. What matters is to be there on the first beat: let go of the chord a little before."
+    },
+    "exercises": ["changes-two", "changes-four"]
+  },
+  {
+    "id": "strumming",
+    "title": {
+      "es": "Rasguido",
+      "en": "Strumming"
+    },
+    "text": {
+      "es": "La mano no para: baja en los números y sube en los y. En un silencio hace el mismo movimiento sin tocar las cuerdas.",
+      "en": "The hand never stops: down on the numbers and up on the ands. On a rest it makes the same move without touching the strings."
+    },
+    "exercises": ["strumming"]
+  },
+  {
+    "id": "picking",
+    "title": {
+      "es": "Púa alternada",
+      "en": "Alternate picking"
+    },
+    "text": {
+      "es": "Una nota hacia abajo y la siguiente hacia arriba, siempre. Alcanza con la punta de la púa y un movimiento chico de la muñeca.",
+      "en": "One note down and the next one up, always. The tip of the pick and a small move of the wrist are enough."
+    },
+    "exercises": ["alternate-picking"]
+  },
+  {
+    "id": "riffs",
+    "title": {
+      "es": "Riffs",
+      "en": "Riffs"
+    },
+    "text": {
+      "es": "Un riff es una frase corta que se repite. Los números son los lugares de la escala: 1 es la tónica. Con nota pedal, la tónica vuelve entre las demás.",
+      "en": "A riff is a short phrase that repeats. The numbers are places in the scale: 1 is the root. With a pedal note, the root comes back between the others."
+    },
+    "exercises": ["riff-pentatonic", "riff-pedal"]
   }
 ]

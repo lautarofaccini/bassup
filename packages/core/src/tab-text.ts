@@ -1,13 +1,20 @@
+import type { InstrumentKind } from "./instrument.ts";
 import { pitchClassOf } from "./notation.ts";
 import { parseNote } from "./note.ts";
 import type { Song, SongBar, SongNote } from "./song.ts";
 import type { TabTechnique } from "./tab.ts";
 
-/** The usual open strings of a bass, the lowest first. */
-const USUAL: Record<number, readonly number[]> = {
-  4: [28, 33, 38, 43],
-  5: [23, 28, 33, 38, 43],
-  6: [23, 28, 33, 38, 43, 48],
+/** The usual open strings, the lowest first. */
+const USUAL: Record<InstrumentKind, Record<number, readonly number[]>> = {
+  bass: {
+    4: [28, 33, 38, 43],
+    5: [23, 28, 33, 38, 43],
+    6: [23, 28, 33, 38, 43, 48],
+  },
+  guitar: {
+    6: [40, 45, 50, 55, 59, 64],
+    7: [35, 40, 45, 50, 55, 59, 64],
+  },
 };
 const BPM = 100;
 /** Sixteenths: what a text can tell. */
@@ -32,14 +39,19 @@ interface Row {
 
 /**
  * Reads a tablature written with characters. It does not say the rhythm: each note goes
- * to the sixteenth where it is drawn. Null when there is no tablature.
+ * to the sixteenth where it is drawn. With six lines without names, it is for the
+ * instrument of the player. Null when there is no tablature.
  */
-export function parseTabText(text: string, title: string): Song | null {
+export function parseTabText(
+  text: string,
+  title: string,
+  player: InstrumentKind = "bass",
+): Song | null {
   const lines = text.replace(/\t/g, " ").split(/\r?\n/);
   const systems: Row[][] = [];
   let current: Row[] = [];
   const close = () => {
-    if (USUAL[current.length]) systems.push(current);
+    if (USUAL.bass[current.length] || USUAL.guitar[current.length]) systems.push(current);
     current = [];
   };
   for (const line of lines) {
@@ -53,7 +65,10 @@ export function parseTabText(text: string, title: string): Song | null {
   if (!first) return null;
   const same = systems.filter(({ length }) => length === first.length);
   const bpm = Number(/(\d{2,3})\s*bpm/i.exec(text)?.[1] ?? BPM);
-  const strings = tuningOf(first.toReversed().map(({ name }) => name));
+  const strings = tuningOf(
+    first.toReversed().map(({ name }) => name),
+    player,
+  );
   const bars: SongBar[] = [];
   const notes: SongNote[] = [];
   for (const system of same) {
@@ -128,9 +143,23 @@ function tokens(text: string) {
   return found;
 }
 
-/** The names say the note but not the octave: the closest to a usual bass. */
-function tuningOf(names: readonly (string | undefined)[]): number[] {
-  return (USUAL[names.length] ?? []).map((usual, i) => {
+/** The names say the note but not the octave: the closest to a usual instrument. */
+function tuningOf(names: readonly (string | undefined)[], player: InstrumentKind): number[] {
+  const other: InstrumentKind = player === "bass" ? "guitar" : "bass";
+  const [closest] = [player, other]
+    .flatMap((kind) => {
+      const usual = USUAL[kind][names.length];
+      if (!usual) return [];
+      const strings = near(usual, names);
+      const away = strings.reduce((sum, midi, i) => sum + Math.abs(midi - (usual[i] ?? 0)), 0);
+      return [{ strings, away }];
+    })
+    .toSorted((a, b) => a.away - b.away);
+  return closest?.strings ?? [];
+}
+
+function near(open: readonly number[], names: readonly (string | undefined)[]): number[] {
+  return open.map((usual, i) => {
     const name = names[i];
     const exact = name && parseNote(name[0]?.toUpperCase() + name.slice(1));
     if (exact) return exact.midi;

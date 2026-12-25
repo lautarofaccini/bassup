@@ -15,7 +15,7 @@ fn notes_levels_and_recording() {
     };
     let melody = [28, 33, 38, 43];
     let (sound, played) = play(&melody, &phrase);
-    let shared = Arc::new(Shared::new(1000));
+    let shared = Arc::new(Shared::new(1000, false));
     let (low, high) = (midi_to_hz(27.0), midi_to_hz(64.0));
     let mut engine = Engine::new(RATE, low, high, shared.clone()).unwrap();
     for _ in 0..19 {
@@ -34,6 +34,7 @@ fn notes_levels_and_recording() {
     }
     let mut heard = Vec::new();
     let mut sounding = 0;
+    let mut attacks = 0;
     for event in &events {
         match *event {
             Event::Note {
@@ -57,19 +58,21 @@ fn notes_levels_and_recording() {
                 assert_eq!((gaps, latency_ms), (1, 10));
                 sounding += (hz > 0.0 && clarity > 0.9) as u32;
             }
+            Event::Attack { .. } => attacks += 1,
             Event::Lost => panic!("lost"),
         }
     }
     assert_eq!(heard.iter().map(|h| h.1).collect::<Vec<_>>(), melody);
     assert_eq!(played.len(), heard.len());
     assert!(sounding > 20);
+    assert!(attacks >= heard.len());
     // It keeps what fits.
     assert_eq!(shared.recording(), &sound[100..1100]);
 }
 
 #[test]
 fn nothing_passes_a_high_gate() {
-    let shared = Arc::new(Shared::new(0));
+    let shared = Arc::new(Shared::new(0, false));
     shared.set_gate(0.9);
     let mut engine = Engine::new(RATE, 40.0, 400.0, shared).unwrap();
     for i in 0..48_000 {
@@ -79,5 +82,18 @@ fn nothing_passes_a_high_gate() {
             assert!(!matches!(event, Event::Note { .. }))
         });
     }
-    assert!(Engine::new(RATE, 400.0, 40.0, Arc::new(Shared::new(0))).is_none());
+    assert!(Engine::new(RATE, 400.0, 40.0, Arc::new(Shared::new(0, false))).is_none());
+}
+
+#[test]
+fn a_loop_keeps_the_latest_sound() {
+    let shared = Arc::new(Shared::new(1000, true));
+    let mut engine = Engine::new(RATE, 40.0, 400.0, shared.clone()).unwrap();
+    for i in 0..1500 {
+        engine.push(i as f32, |_| {});
+    }
+    let expected: Vec<f32> = (1200..1300).map(|i| i as f32).collect();
+    assert_eq!(shared.sound(1200, 1300), expected);
+    assert!(shared.sound(400, 700).is_empty());
+    assert!(shared.sound(1400, 1501).is_empty());
 }

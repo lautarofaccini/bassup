@@ -147,3 +147,14 @@ test("a muted hit is not judged, and a chord takes any of its notes", () => {
   ];
   expect(judgeSong(moments, played)).toMatchObject({ asked: 1, right: 1, extra: 0 });
 });
+
+test("six lines are a guitar when their names say so, or when who plays has one", () => {
+  const rows = (names: string) => [...names].map((name) => `${name}|--0-------|`).join("\n");
+  const guitar = [40, 45, 50, 55, 59, 64];
+  expect(parseTabText(rows("eBGDAE"), "Song")?.strings).toEqual(guitar);
+  expect(parseTabText(rows("eBGDAD"), "Song")?.strings).toEqual([38, ...guitar.slice(1)]);
+  expect(parseTabText(rows("CGDAEB"), "Song", "guitar")?.strings).toEqual([23, 28, 33, 38, 43, 48]);
+  const unnamed = rows("||||||");
+  expect(parseTabText(unnamed, "Song", "guitar")?.strings).toEqual(guitar);
+  expect(parseTabText(unnamed, "Song")?.strings).toEqual([23, 28, 33, 38, 43, 48]);
+});

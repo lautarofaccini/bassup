@@ -1,6 +1,7 @@
 import type { AudioInput } from "@bassup/audio";
-import type { DisciplineInfo, Exercise, Lesson, Trial } from "@bassup/content";
-import { songOfTab } from "@bassup/core";
+import type { DisciplineInfo, Exercise } from "@bassup/content";
+import type { Trial } from "@bassup/content/trials";
+import { type InstrumentKind, songOfTab } from "@bassup/core";
 import { createSignal, lazy, Match, onCleanup, Show, Switch } from "solid-js";
 import type { TestResult } from "./AmpTest.tsx";
 import { createBack, leaving } from "./back.ts";
@@ -8,21 +9,28 @@ import { Calibration, Dots } from "./Calibration.tsx";
 import { sight, useCamera } from "./camera.ts";
 import type { Clip } from "./clips.ts";
 import { Follow } from "./Follow.tsx";
-import { LessonScreen, newLesson } from "./Help.tsx";
+import { type Lesson, LessonScreen, newLesson } from "./Help.tsx";
 import { Home } from "./Home.tsx";
 import { type JamPlan, planJam } from "./jam.ts";
-import { JAM_SECONDS, TEST_SECONDS, TRIAL_SECONDS } from "./lengths.ts";
+import { JAM_SECONDS, SONG_LOOP_SECONDS, TEST_SECONDS, TRIAL_SECONDS } from "./lengths.ts";
 import { keepAwake, type Listening, openTuner, startListening } from "./listen.ts";
 import { Path } from "./Path.tsx";
 import { Play } from "./Play.tsx";
 import { Practice, Summary } from "./Practice.tsx";
-import { keepProgress, loadPast, type Past, saveProfileSettings } from "./progress.ts";
+import {
+  keepProgress,
+  loadPast,
+  type Past,
+  saveProfileSettings,
+  switchInstrument,
+} from "./progress.ts";
 import type { Progress } from "./questions.ts";
 import { Session, type SessionPlan, SessionSummary, type SessionSummaryData } from "./Session.tsx";
 import { PLACES, type PlaceName } from "./Shell.tsx";
 import { SightView } from "./SightView.tsx";
-import { saveSettings, settings, t } from "./settings.ts";
+import { saveSettings, setSettings, settings, t } from "./settings.ts";
 import { type KeptSong, newSong, type SongPlace, songs } from "./songs.ts";
+import { CHORD_SECONDS } from "./strumming.ts";
 import { Tempo, TempoSummary, type TempoSummaryData } from "./Tempo.tsx";
 import type { TrialReport } from "./Trials.tsx";
 import type { Take } from "./take.ts";
@@ -69,6 +77,13 @@ const SECONDS = {
   trial: TRIAL_SECONDS,
   jam: JAM_SECONDS,
   song: 0,
+};
+
+/** The latest sound, for what is played with many strings at once. */
+const LOOPS: Partial<Record<Request["kind"], number>> = {
+  free: CHORD_SECONDS,
+  session: CHORD_SECONDS,
+  song: SONG_LOOP_SECONDS,
 };
 
 type Screen =
@@ -182,7 +197,8 @@ export function App() {
   function goBack() {
     const { at } = screen();
     const parent = PARENT[at];
-    if (parent) show({ at: parent });
+    if (at === "welcome" && before()) stay();
+    else if (parent) show({ at: parent });
     else if (at === "tuner") go(place);
     else home();
   }
@@ -217,9 +233,11 @@ export function App() {
       if (!left) change(next);
     };
     try {
+      const loop = settings.instrument === "guitar" ? LOOPS[request.kind] : undefined;
       const listening = await startListening(
         {
-          recordSeconds: SECONDS[request.kind],
+          recordSeconds: loop ?? SECONDS[request.kind],
+          loops: loop !== undefined,
           fixed: request.kind === "ampTest",
           again: again || request.kind === "trial" || request.kind === "calibrate",
         },
@@ -272,6 +290,23 @@ export function App() {
     console.error(error);
   }
 
+  /** What was played before, to go back to it from an instrument that is new. */
+  const [before, setBefore] = createSignal<InstrumentKind | null>(null);
+  /** To another instrument. The first time it is prepared, like the app was. */
+  function learn(kind: InstrumentKind) {
+    const from = settings.instrument;
+    const started = [...new Set([...settings.started, from])];
+    setSettings("started", started);
+    switchInstrument(kind);
+    if (started.includes(kind)) return;
+    setBefore(from);
+    show({ at: "welcome" });
+  }
+  function stay() {
+    const from = before();
+    if (from) switchInstrument(from);
+    home();
+  }
   const heardNothing = () => show({ at: "play", error: t().nothingPlayed });
 
   async function tune() {
@@ -355,7 +390,11 @@ export function App() {
       </Show>
       <Switch>
         <Match when={screen().at === "welcome"}>
-          <Welcome onStart={() => home()} onAssess={() => assess(null)} />
+          <Welcome
+            onStart={() => home()}
+            onAssess={() => assess(null)}
+            onBack={before() ? stay : undefined}
+          />
         </Match>
         <Match when={when("today")}>
           {(now) => (
@@ -364,6 +403,7 @@ export function App() {
               onFollow={ifPossible(now().retry)}
               onStart={() => practice(daily())}
               onTune={tune}
+              onInstrument={learn}
               onGo={go}
             />
           )}
@@ -374,6 +414,7 @@ export function App() {
             onAssess={assess}
             onKnown={() => show({ at: "known" })}
             onTune={tune}
+            onInstrument={learn}
             onGo={go}
           />
         </Match>
@@ -388,6 +429,7 @@ export function App() {
               onOpenSong={(song) => show({ at: "song", song })}
               onOpenClip={(clip) => show({ at: "take", source: { clip } })}
               onTune={tune}
+              onInstrument={learn}
               onGo={go}
             />
           )}
@@ -400,6 +442,7 @@ export function App() {
             onTrials={() => show({ at: "trials" })}
             onLicenses={() => show({ at: "licenses" })}
             onTune={tune}
+            onInstrument={learn}
             onGo={go}
           />
         </Match>

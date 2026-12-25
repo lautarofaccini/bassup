@@ -1,10 +1,13 @@
 import type { Note } from "./note.ts";
 import { midiToHz } from "./pitch.ts";
 
+export const INSTRUMENTS = ["bass", "guitar"] as const;
+export type InstrumentKind = (typeof INSTRUMENTS)[number];
+
 export type Handedness = "right" | "left";
 
 export interface Instrument {
-  readonly kind: "bass";
+  readonly kind: InstrumentKind;
   readonly frets: number;
   /** Only changes how the neck is drawn, never which note a position plays. */
   readonly handedness: Handedness;

@@ -191,6 +191,7 @@ export function TakeScreen(props: {
         id: clip?.id ?? crypto.randomUUID(),
         profileId: settings.profileId,
         at,
+        instrument: settings.instrument,
         name: name().trim() || t().takeName(new Date(at)),
         bpm,
         bars: to() - from(),

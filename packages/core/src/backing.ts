@@ -9,6 +9,7 @@ export const CHORDS = {
   m7: [0, 3, 7, 10],
   maj7: [0, 4, 7, 11],
   dim: [0, 3, 6],
+  "5": [0, 7],
 } as const satisfies Record<string, readonly number[]>;
 export type ChordKind = keyof typeof CHORDS;
 
@@ -21,10 +22,12 @@ export interface Chord {
 export const chordRoot = (tonic: PitchClass, { degree }: Chord): PitchClass =>
   pitchClassOf(tonic + degree);
 
-/** A guitar plays it over the bass: from E3 up, each note close to the one before. */
-const LOWEST = 52;
-export function voicing(tonic: PitchClass, chord: Chord): number[] {
-  const root = LOWEST + pitchClassOf(chordRoot(tonic, chord) - LOWEST);
+/** The lowest note of a guitar over a bass, E3, and under another guitar, E2. */
+export const OVER_BASS = 52;
+export const UNDER_GUITAR = 40;
+/** The chord from this note up, each note close to the one before. */
+export function voicing(tonic: PitchClass, chord: Chord, lowest = OVER_BASS): number[] {
+  const root = lowest + pitchClassOf(chordRoot(tonic, chord) - lowest);
   const notes = CHORDS[chord.kind].map((semitones) => root + semitones);
   return [...notes, root + 12].sort((a, b) => a - b);
 }

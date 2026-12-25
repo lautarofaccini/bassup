@@ -8,6 +8,7 @@
 > | Tauri es una opción futura                     | Hay app de escritorio para Windows con audio nativo ([0010](docs/adr/0010-app-de-escritorio.md))     |
 > | No se avanza de fase sin probar la anterior    | Se sigue desarrollando, y las pruebas se acumulan en `docs/pruebas`                                  |
 > | Prueba de nivel corta que arma el plan inicial | Un nivel por disciplina, y se puede empezar de cero ([0027](docs/adr/0027-nivel-por-disciplina.md))  |
+> | Solo bajo                                      | También guitarra, en beta ([0037](docs/adr/0037-guitarra.md))                                        |
 > | Un PR por funcionalidad                        | Un PR con todo lo pedido                                                                             |
 > | Todo corre en cada PR, y el deploy después     | `main` no repite lo que el PR ya probó ([0035](docs/adr/0035-publicar-mas-rapido.md))                |
 > | Versionado y changelog automáticos             | Cada publicación es una versión, sin changelog aparte ([0035](docs/adr/0035-publicar-mas-rapido.md)) |

@@ -1,4 +1,11 @@
-import { exerciseSteps, hasSteps, isStepDone, stepKey, stepStates } from "@bassup/core";
+import {
+  exerciseSteps,
+  hasSteps,
+  INSTRUMENTS,
+  isStepDone,
+  stepKey,
+  stepStates,
+} from "@bassup/core";
 import * as v from "valibot";
 import { expect, test } from "vitest";
 import {
@@ -6,38 +13,45 @@ import {
   disciplinesSchema,
   exerciseLibrary,
   tuningLibrary,
+  tuningsFor,
 } from "../src/index.ts";
 
 test("the disciplines teach every exercise", () => {
-  const taught = disciplineLibrary.flatMap(({ steps }) => steps.map(({ exercise }) => exercise));
+  const taught = INSTRUMENTS.flatMap((kind) =>
+    disciplineLibrary[kind].flatMap(({ steps }) => steps.map(({ exercise }) => exercise)),
+  );
   expect([...new Set(taught)].toSorted()).toEqual(exerciseLibrary.map(({ id }) => id).toSorted());
 });
 
-test("learning whatever is open leads to everything", () => {
+test.each(INSTRUMENTS)("learning whatever is open leads to everything on a %s", (kind) => {
+  const disciplines = disciplineLibrary[kind];
   const passed = new Set<string>();
   for (let day = 0; day < 100; day++) {
-    for (const [id, states] of stepStates(disciplineLibrary, passed)) {
+    for (const [id, states] of stepStates(disciplines, passed)) {
       const at = states.indexOf("open");
-      const step = disciplineLibrary.find((each) => each.id === id)?.steps[at];
+      const step = disciplines.find((each) => each.id === id)?.steps[at];
       if (step) passed.add(stepKey(step));
     }
   }
-  for (const { steps } of disciplineLibrary) {
+  for (const { steps } of disciplines) {
     for (const step of steps) expect(isStepDone(step, passed)).toBe(true);
   }
 });
 
-test("a beginner starts with the strings and the pulse", () => {
-  const open = [...stepStates(disciplineLibrary, new Set())]
+test.each([
+  ["bass", ["fretboard", "tempo"]],
+  ["guitar", ["fretboard", "tempo", "chords"]],
+] as const)("what a beginner starts with on a %s", (kind, expected) => {
+  const open = [...stepStates(disciplineLibrary[kind], new Set())]
     .filter(([, states]) => states.includes("open"))
     .map(([id]) => id);
-  expect(open).toEqual(["fretboard", "tempo"]);
+  expect(open).toEqual(expected);
 });
 
-test("the evaluation can be played in every tuning", () => {
-  const bass = { kind: "bass", frets: 20, handedness: "right" } as const;
-  for (const { strings } of tuningLibrary) {
-    for (const { exercise } of disciplineLibrary.flatMap(({ steps }) => steps)) {
+test.each(INSTRUMENTS)("the evaluation can be played in every tuning of a %s", (kind) => {
+  const instrument = { kind, frets: 20, handedness: "right" } as const;
+  for (const { strings } of tuningsFor(kind)) {
+    for (const { exercise } of disciplineLibrary[kind].flatMap(({ steps }) => steps)) {
       const found = exerciseLibrary.find(({ id }) => id === exercise);
       if (!found) throw new Error(exercise);
       const options = { maxFret: 12, accidentals: false, ...found.neck } as const;
@@ -45,7 +59,7 @@ test("the evaluation can be played in every tuning", () => {
         maxFret: options.maxFret ?? 12,
         accidentals: options.accidentals ?? false,
       };
-      expect(hasSteps(found, bass, { strings, a4Hz: 440 }, neck), exercise).toBe(true);
+      expect(hasSteps(found, instrument, { strings, a4Hz: 440 }, neck), exercise).toBe(true);
     }
   }
 });

@@ -1,7 +1,13 @@
-import { detectionRange, formatNote } from "@bassup/core";
+import { detectionRange, formatNote, INSTRUMENTS } from "@bassup/core";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
-import { tuningLibrary, tuningLibrarySchema, tuningStrings } from "../src/index.ts";
+import {
+  STRING_COUNTS,
+  tuningLibrary,
+  tuningLibrarySchema,
+  tuningStrings,
+  tuningsFor,
+} from "../src/index.ts";
 
 const notes = (id: string) =>
   tuningLibrary
@@ -21,12 +27,13 @@ describe("tuning library", () => {
     expect(notes(id)).toBe(expected);
   });
 
-  it("covers basses with 4, 5 and 6 strings", () => {
-    expect(new Set(tuningLibrary.map((t) => t.strings.length))).toEqual(new Set([4, 5, 6]));
+  it.each(INSTRUMENTS)("covers a %s with any number of strings", (kind) => {
+    const counts = new Set(tuningsFor(kind).map((t) => t.strings.length));
+    expect([...counts]).toEqual(STRING_COUNTS[kind]);
   });
 
   it.each(tuningLibrary)("$id is consistent", ({ id, strings }) => {
-    expect(id.startsWith(`bass-${strings.length}-`)).toBe(true);
+    expect(id).toContain(`-${strings.length}-`);
     const midi = strings.map((s) => s.midi);
     expect(midi).toEqual([...midi].sort((a, b) => a - b));
     // Two periods must fit in the 4096-sample window (ADR 0001).
@@ -42,13 +49,15 @@ describe("validation", () => {
   it.each([
     [["E1", "A1", "D2"]],
     [["E1", "A1", "D2", "H2"]],
-    [["B0", "E1", "A1", "D2", "G2", "C3", "F3"]],
+    [["B0", "E1", "A1", "D2", "G2", "C3", "F3", "Bb3"]],
   ])("rejects custom strings %j", (strings) => {
     expect(v.safeParse(tuningStrings, strings).success).toBe(false);
   });
 
-  it("rejects duplicate ids", () => {
+  it("rejects duplicate ids, and those that lie", () => {
     const one = { id: "bass-4-x", name: { es: "x", en: "x" }, strings: ["E1", "A1", "D2", "G2"] };
+    const works = (id: string) => v.safeParse(tuningLibrarySchema, [{ ...one, id }]).success;
+    expect(["bass-4-x", "bass-5-x", "guitar-4-x"].map(works)).toEqual([true, false, false]);
     expect(v.safeParse(tuningLibrarySchema, [one, one]).success).toBe(false);
   });
 });

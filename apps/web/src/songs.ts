@@ -1,5 +1,6 @@
-import type { ChosenFingers, Song } from "@bassup/core";
+import type { ChosenFingers, InstrumentKind, Song } from "@bassup/core";
 import type { ReadScore } from "@bassup/scores";
+import { settings } from "./settings.ts";
 import { createStore } from "./store.ts";
 
 /** A tablature to practise, and where the player was. */
@@ -10,6 +11,8 @@ export interface KeptSong {
   readonly at: number;
   readonly name: string;
   readonly song: Song;
+  /** The first ones, all for bass, do not say it. */
+  readonly instrument?: InstrumentKind | undefined;
   /** Bars of the section: the second one is left out. */
   readonly from: number;
   readonly to: number;
@@ -45,7 +48,8 @@ export const newSong = (
     song.bars.findIndex(({ at, beats }) => first < at + beats - 0.001),
   );
   const to = Math.min(song.bars.length, from + SECTION);
-  return { id, profileId, at, name, song, from, to, speed: FIRST_SPEED };
+  const { instrument } = settings;
+  return { id, profileId, at, name, song, instrument, from, to, speed: FIRST_SPEED };
 };
 
 /** Much more than any tablature: something else would freeze the app. */
@@ -55,5 +59,5 @@ const LARGEST_FILE = 20_000_000;
 export async function readFile(file: File): Promise<ReadScore | null> {
   if (file.size > LARGEST_FILE) throw new Error("The file is too big");
   const { readScore } = await import("./scores.ts");
-  return readScore(new Uint8Array(await file.arrayBuffer()), file.name);
+  return readScore(new Uint8Array(await file.arrayBuffer()), file.name, settings.instrument);
 }

@@ -5,6 +5,9 @@ const integer = v.pipe(v.number(), v.integer());
 
 export const SCHEMA_VERSION = 1;
 
+/** What was practised when an event does not say it: at first there was nothing else. */
+export const FIRST_INSTRUMENT = "bass";
+
 /** Version 1 of each payload. A change of shape adds a version. */
 const payloads = {
   "profile.created": v.strictObject({ name: v.string() }),
@@ -55,9 +58,18 @@ const payloads = {
     clean: v.boolean(),
   }),
   /** The evaluation of a discipline, and what it showed as known. */
-  "level.assessed": v.strictObject({ discipline: id, passed: v.array(id) }),
+  "level.assessed": v.strictObject({
+    discipline: id,
+    passed: v.array(id),
+    instrument: v.optional(id),
+  }),
   /** Practice that the app did not listen to: it says nothing about the skill. */
-  "practice.followed": v.strictObject({ exerciseId: id, questions: integer, ms: integer }),
+  "practice.followed": v.strictObject({
+    exerciseId: id,
+    questions: integer,
+    ms: integer,
+    instrument: v.optional(id),
+  }),
   "attempt.recorded": v.strictObject({
     exerciseId: id,
     itemKey: id,

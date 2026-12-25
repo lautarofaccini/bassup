@@ -1,5 +1,5 @@
 import { isDesktop, nativeDevices } from "@bassup/audio";
-import { tuningLibrary } from "@bassup/content";
+import { STRING_COUNTS, tuningLibrary } from "@bassup/content";
 import {
   isNatural,
   NOTATIONS,
@@ -31,6 +31,7 @@ import {
   ZONES,
 } from "./settings.ts";
 import { VersionInfo } from "./Update.tsx";
+import { PlaysWith } from "./Welcome.tsx";
 
 /** Turns each one on or off. Keeps the ones that are off. */
 function Toggles(props: {
@@ -64,8 +65,8 @@ function Toggles(props: {
   );
 }
 
-const LOWEST = 21;
-const HIGHEST = 55;
+/** Lowest and highest open string. */
+const OPEN = { bass: [21, 55], guitar: [28, 67] } as const;
 /** Longest jump between two strings. */
 const JUMP = 12;
 const NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
@@ -74,6 +75,8 @@ const noteAt = (midi: number): Note | null =>
 
 /** Each string has to be higher than the one before. */
 function CustomTuning() {
+  const [LOWEST, HIGHEST] = OPEN[settings.instrument];
+  const isGuitar = settings.instrument === "guitar";
   const strings = () => tuning().strings;
   const change = (midi: readonly number[]) => {
     const rising: number[] = [];
@@ -84,12 +87,13 @@ function CustomTuning() {
   const midi = () => strings().map((note) => note.midi);
   const resize = (count: number) => {
     const all = midi();
-    // A fifth string is usually lower, and a sixth one higher.
+    // On a bass, a fifth string is usually lower, and a sixth one higher.
     while (all.length < count) {
-      if (all.length === 4 && (all[0] ?? 0) - 5 >= LOWEST) all.unshift((all[0] ?? 0) - 5);
+      if ((isGuitar || all.length === 4) && (all[0] ?? 0) - 5 >= LOWEST)
+        all.unshift((all[0] ?? 0) - 5);
       else all.push((all.at(-1) ?? 0) + 5);
     }
-    if (all.length > count && all.length === 6) all.pop();
+    if (!isGuitar && all.length > count && all.length === 6) all.pop();
     while (all.length > count) all.shift();
     change(all);
   };
@@ -106,7 +110,7 @@ function CustomTuning() {
       <Choice
         label={t().stringCount}
         value={strings().length}
-        options={[4, 5, 6].map((count) => [count, String(count)] as const)}
+        options={STRING_COUNTS[settings.instrument].map((count) => [count, String(count)] as const)}
         onChange={resize}
       />
       <For
@@ -142,8 +146,8 @@ const tuningName = () => {
   return found ? found.name[settings.language] : t().customTuning;
 };
 
-/** The strings of the bass, with their real thickness, and how to tune them. */
-function Bass(props: { onTune: () => void }) {
+/** The strings, with their real thickness, and how to tune them. */
+function Strings(props: { onTune: () => void }) {
   const strings = () => tuning().strings;
   const height = () => strings().length * 28;
   const y = (string: number) => (strings().length - 1 - string) * 28 + 14;
@@ -249,8 +253,13 @@ export function Gear(
   /** The name of the switch that was pressed last: an icon alone may not be enough. */
   const [told, setTold] = createSignal<string | null>(null);
   return (
-    <PlaceScreen at="gear" onGo={props.onGo} onTune={props.onTune}>
-      <Bass onTune={props.onTune} />
+    <PlaceScreen
+      at="gear"
+      onGo={props.onGo}
+      onTune={props.onTune}
+      onInstrument={props.onInstrument}
+    >
+      <Strings onTune={props.onTune} />
       <Device
         icon="mic"
         name={t().microphone}
@@ -347,16 +356,18 @@ export function Gear(
               onChange={(id) => setSettings("deviceId", id)}
             />
           </Show>
-          <Segments
-            label={t().goingDown}
-            shown
-            value={settings.rakes ? "rake" : "alternate"}
-            options={[
-              ["rake", t().goesDown.rake],
-              ["alternate", t().goesDown.alternate],
-            ]}
-            onChange={(how) => setSettings("rakes", how === "rake")}
-          />
+          <Show when={settings.instrument === "bass"} fallback={<PlaysWith />}>
+            <Segments
+              label={t().goingDown}
+              shown
+              value={settings.rakes ? "rake" : "alternate"}
+              options={[
+                ["rake", t().goesDown.rake],
+                ["alternate", t().goesDown.alternate],
+              ]}
+              onChange={(how) => setSettings("rakes", how === "rake")}
+            />
+          </Show>
           <Show when={Object.keys(settings.habits).length > 0}>
             <button type="button" onClick={() => setSettings("habits", reconcile({}))}>
               {t().forgetFingers}

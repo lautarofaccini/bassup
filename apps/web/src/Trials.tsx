@@ -1,5 +1,5 @@
 import { encodeWav, type HeardNote } from "@bassup/audio";
-import { type Trial, type TrialStep, trialLibrary } from "@bassup/content";
+import { type Trial, type TrialStep, trialLibrary } from "@bassup/content/trials";
 import { hzToMidi, pitchClassOf } from "@bassup/core";
 import type { HandsFrame } from "@bassup/vision/move";
 import { createSignal, For, lazy, Match, onCleanup, Show, Switch } from "solid-js";
@@ -16,6 +16,7 @@ import { BUILD, platform } from "./platform.ts";
 import { SaveFiles } from "./SaveFiles.tsx";
 import { Inner } from "./Shell.tsx";
 import { settings, t, tuning } from "./settings.ts";
+import { listenPlay } from "./strumming.ts";
 import { addSight, recognizeSound } from "./techniques.ts";
 
 /** Only who uses the camera loads it. */
@@ -90,7 +91,7 @@ export function Trials(props: {
   return (
     <Inner title={t().trials} onBack={props.onBack}>
       <p>{t().trialsHint}</p>
-      <For each={trialLibrary}>
+      <For each={trialLibrary.filter(({ instrument }) => instrument === settings.instrument)}>
         {(trial) => (
           <div class="actions">
             <button
@@ -234,13 +235,20 @@ export function TrialRun(props: {
     else begin();
   }
 
+  /** After some moment. Returns how to stop. */
+  function whenPlayed(from: number, then: () => void) {
+    const isLate = (attack: number) => attack > from && then();
+    const stops = [input.onNote(({ attack }) => isLate(attack)), listenPlay(input, isLate)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }
+
   /** The example ended: the player decides when to start. */
   function wait() {
     setPhase("yours");
     const from = input.now() + EXAMPLE_ECHO;
-    cancel = input.onNote(({ attack }) => {
-      if (attack > from) getReady();
-    });
+    cancel = whenPlayed(from, getReady);
   }
 
   /** The strings have to be still, and then it counts. */
@@ -304,6 +312,9 @@ export function TrialRun(props: {
         pitchClassOf(midi) === pitchClassOf(range[0]);
       setWrong(isRight ? null : t().playedInstead(noteName(midi), noteName(range[0])));
     });
+    // Many strings at once have no note, but they do start.
+    const attacks: number[] = [];
+    const stopAttacks = listenPlay(input, (attack) => attacks.push(round(attack - from, 2)));
     const stopLevels = input.onLevel((level) => {
       if (level < loudness().gate || (!started && input.now() - from < CLICK_ECHO)) return;
       lastSound = performance.now();
@@ -319,13 +330,15 @@ export function TrialRun(props: {
       }
       const rest = now.seconds - (at - started) / 1000;
       setLeft(Math.max(0, Math.ceil(rest)));
-      const isOver = notes.length >= now.expected && at - lastSound > CALM_MS;
+      const isOver =
+        Math.max(notes.length, attacks.length) >= now.expected && at - lastSound > CALM_MS;
       if (rest > 0 && !isOver) return;
       keep({
         from: round(from, 2),
         expected: now.expected,
         heard: notes.length,
         notes,
+        ...(attacks.length > 0 && { attacks }),
       });
       if (now.example.some(({ how }) => how !== "pluck")) void showResult(from, notes, frames);
       else goTo(index() + 1);
@@ -334,6 +347,7 @@ export function TrialRun(props: {
       stopFilm?.();
       clearInterval(timer);
       stopNotes();
+      stopAttacks();
       stopLevels();
     };
   }
@@ -391,9 +405,7 @@ export function TrialRun(props: {
     setLeft(null);
     setPhase("paused");
     const from = input.now() + PAUSE_DEAF;
-    cancel = input.onNote(({ attack }) => {
-      if (attack > from) goTo(index());
-    });
+    cancel = whenPlayed(from, () => goTo(index()));
   }
   /** The camera has a pause of their own. */
   const isOwn = () => phase() === "on" && step().kind !== "play";

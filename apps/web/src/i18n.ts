@@ -1,5 +1,16 @@
-import type { ExampleNote, Module } from "@bassup/content";
-import type { Answer, Gesture, Level, Notation, Spelling, StepState } from "@bassup/core";
+import type { Module } from "@bassup/content";
+import type { ExampleNote } from "@bassup/content/trials";
+import type {
+  Answer,
+  ChordKind,
+  Gesture,
+  InstrumentKind,
+  Level,
+  Notation,
+  PluckFinger,
+  Spelling,
+  StepState,
+} from "@bassup/core";
 import type { UpdateState } from "./update.ts";
 
 const es = {
@@ -8,7 +19,24 @@ const es = {
   notCalibrated: "sin calibrar",
   isOn: "en uso",
   isOff: "sin usar",
-  yourBass: "Tu bajo",
+  whichInstrument: "¿Qué tocás?",
+  changeInstrument: "Cambiar de instrumento",
+  instruments: { bass: "Bajo", guitar: "Guitarra" } as Record<InstrumentKind, string>,
+  yourInstrument: { bass: "Tu bajo", guitar: "Tu guitarra" } as Record<InstrumentKind, string>,
+  playsWith: "Tocás con",
+  pick: "Púa",
+  fingers: "Dedos",
+  strokes: { 1: "hacia abajo", 2: "hacia arriba" } as Record<PluckFinger, string>,
+  strumIt: "Todas sus cuerdas juntas",
+  chordKinds: {
+    "": "mayor",
+    m: "menor",
+    "7": "siete",
+    m7: "menor siete",
+    maj7: "mayor siete",
+    dim: "disminuido",
+    "5": "cinco",
+  } as Record<ChordKind, string>,
   hand: "Mano",
   hands: { right: "Diestra", left: "Zurda" },
   privacy:
@@ -52,8 +80,8 @@ const es = {
   whichPart: "¿Qué instrumento querés practicar?",
   lostNotes: (notes: number) =>
     notes === 1
-      ? "1 nota no existe en tu bajo con esta afinación."
-      : `${notes} notas no existen en tu bajo con esta afinación.`,
+      ? "1 nota no existe con esta afinación."
+      : `${notes} notas no existen con esta afinación.`,
   wholeSong: "Entera",
   practiseBars: (bars: number) =>
     bars === 1 ? "Practicar 1 compás" : `Practicar ${bars} compases`,
@@ -72,10 +100,13 @@ const es = {
   improvise: "Improvisar",
   metronome: "Metrónomo",
   key: "Tonalidad",
-  guitar: "Guitarra de fondo",
-  noGuitar: "Ninguna",
+  backing: { bass: "Guitarra de fondo", guitar: "Bajo y acordes de fondo" } as Record<
+    InstrumentKind,
+    string
+  >,
+  noBacking: "Nada",
   surpriseMe: "Sorpresa",
-  headphones: "Con auriculares, el micrófono escucha solo tu bajo.",
+  headphones: "Con auriculares, el micrófono escucha solo lo que tocás.",
   scale: "Escala",
   guide: "Mostrar en el mástil",
   guides: { none: "Nada", tonic: "La tónica", scale: "La escala" },
@@ -154,7 +185,7 @@ const es = {
   whichNote: "¿Qué nota es?",
   stepsKnown: (done: number, all: number) => `${done} de ${all}`,
   handsFree: (low: number, high: number, skip: string) =>
-    `Desde el bajo, tres toques rápidos al aire: ${low}ª cuerda, Pausa · ${high}ª cuerda, ${skip}`,
+    `Tres toques rápidos al aire: ${low}ª cuerda, Pausa · ${high}ª cuerda, ${skip}`,
   gestureNames: { pause: "Pausa", skip: "Saltar" } as Record<Gesture, string>,
   levelUp: (name: string, done: number, all: number) => `${name}: ahora ${done} de ${all}`,
   streakDays: (days: number) =>
@@ -216,7 +247,7 @@ const es = {
   },
   sounds: "Sonidos de acierto y error",
   voice: "Decir las consignas en voz alta",
-  bassControl: "Control desde el bajo",
+  bassControl: "Control con las cuerdas",
   gestures:
     "Tres toques rápidos al aire: en la cuerda más grave, pausa; en la más aguda, saltea la pregunta.",
   sharp: "sostenido",
@@ -226,11 +257,11 @@ const es = {
     string
   >,
   spokenString: (number: number) =>
-    `${["primera", "segunda", "tercera", "cuarta", "quinta", "sexta"][number - 1]} cuerda`,
+    `${["primera", "segunda", "tercera", "cuarta", "quinta", "sexta", "séptima"][number - 1]} cuerda`,
   soundsLike: (name: string) => `Suena ${name}`,
   allTuned: "Todo afinado",
   outOfTune: "Revisá la afinación.",
-  frets: "Trastes de tu bajo",
+  frets: "Cantidad de trastes",
   strings: "Cuerdas",
   notes: "Notas",
   zone: "Hasta el traste",
@@ -280,7 +311,10 @@ const es = {
     technique: "Técnica",
     speed: "Velocidad",
     lines: "Líneas y temas",
+    changes: "Cambios y rasguido",
   } as Record<Module, string>,
+  /** Those that have another name with a guitar. */
+  guitarModules: { lines: "Riffs y temas" } as Partial<Record<Module, string>>,
   /** Said between the beats, by notes per beat. */
   offbeats: { 2: ["y"], 4: ["e", "y", "a"] } as Record<number, string[]>,
   rhythmHint: "Apagá la cuerda en los silencios",
@@ -300,13 +334,16 @@ const es = {
   drags: "Te vas quedando",
   rushes: "Te vas apurando",
   extraNotes: (notes: number) => (notes === 1 ? "1 nota de más" : `${notes} notas de más`),
+  chordsRight: (right: number, all: number) => `${right} de ${all} acordes`,
+  extraStrums: (strums: number) =>
+    strums === 1 ? "1 rasguido de más" : `${strums} rasguidos de más`,
   late: (ms: number) => (ms > 0 ? `+${ms}` : String(ms)),
   cleanRuns: (clean: number, runs: number) => `${clean} de ${runs} series bien tocadas`,
   click: "Metrónomo mientras tocás",
   fromMemory: "De memoria",
   trials: "Testeo",
   trialsHint:
-    "Pruebas con el bajo que ayudan a mejorar la app. Se tocan sin usar la pantalla. La barra espaciadora, o un toque, hace una pausa.",
+    "Pruebas que ayudan a mejorar la app. Se tocan sin usar la pantalla. La barra espaciadora, o un toque, hace una pausa.",
   trialShare: "Se guardan juntos el resultado y las grabaciones.",
   backAgain: "Volvé otra vez para salir",
   saveAll: "Guardar todo",
@@ -386,7 +423,7 @@ const es = {
   quietHint: "Estoy midiendo el ruido de fondo.",
   calibrate: "Tocá tres notas",
   calibrateHint: "Con la fuerza que usás siempre.",
-  notHeard: "No te oigo. Acercá el micrófono al ampli y alejalo de otros ruidos.",
+  notHeard: "No te oigo. Acercá el micrófono a donde sale el sonido y alejalo de otros ruidos.",
   loud: "Hay mucho ruido de fondo. Puede perder las notas suaves.",
   stop: "Terminar",
   back: "Volver",
@@ -438,7 +475,24 @@ const en: typeof es = {
   notCalibrated: "not calibrated",
   isOn: "in use",
   isOff: "not in use",
-  yourBass: "Your bass",
+  whichInstrument: "What do you play?",
+  changeInstrument: "Change instrument",
+  instruments: { bass: "Bass", guitar: "Guitar" },
+  yourInstrument: { bass: "Your bass", guitar: "Your guitar" },
+  playsWith: "You play with",
+  pick: "Pick",
+  fingers: "Fingers",
+  strokes: { 1: "down", 2: "up" },
+  strumIt: "All its strings at once",
+  chordKinds: {
+    "": "major",
+    m: "minor",
+    "7": "seven",
+    m7: "minor seven",
+    maj7: "major seven",
+    dim: "diminished",
+    "5": "five",
+  },
   hand: "Hand",
   hands: { right: "Right", left: "Left" },
   privacy:
@@ -482,8 +536,8 @@ const en: typeof es = {
   whichPart: "Which instrument do you want to practice?",
   lostNotes: (notes) =>
     notes === 1
-      ? "1 note does not exist on your bass with this tuning."
-      : `${notes} notes do not exist on your bass with this tuning.`,
+      ? "1 note does not exist with this tuning."
+      : `${notes} notes do not exist with this tuning.`,
   wholeSong: "All of it",
   practiseBars: (bars) => (bars === 1 ? "Practice 1 bar" : `Practice ${bars} bars`),
   practiseTake: "Practice it",
@@ -500,10 +554,10 @@ const en: typeof es = {
   improvise: "Improvise",
   metronome: "Metronome",
   key: "Key",
-  guitar: "Backing guitar",
-  noGuitar: "None",
+  backing: { bass: "Backing guitar", guitar: "Backing bass and chords" },
+  noBacking: "None",
   surpriseMe: "Surprise me",
-  headphones: "With headphones, the microphone hears only your bass.",
+  headphones: "With headphones, the microphone hears only what you play.",
   scale: "Scale",
   guide: "Show on the neck",
   guides: { none: "Nothing", tonic: "The tonic", scale: "The scale" },
@@ -582,7 +636,7 @@ const en: typeof es = {
   whichNote: "Which note is it?",
   stepsKnown: (done, all) => `${done} of ${all}`,
   handsFree: (low, high, skip) =>
-    `From the bass, three quick open plucks: string ${low}, Pause · string ${high}, ${skip}`,
+    `Three quick open plucks: string ${low}, Pause · string ${high}, ${skip}`,
   gestureNames: { pause: "Pause", skip: "Skip" },
   levelUp: (name, done, all) => `${name}: now ${done} of ${all}`,
   streakDays: (days) =>
@@ -641,17 +695,17 @@ const en: typeof es = {
   },
   sounds: "Sounds for right and wrong",
   voice: "Say the questions out loud",
-  bassControl: "Control from the bass",
+  bassControl: "Control with the strings",
   gestures: "Three quick open plucks: the lowest string pauses, the highest skips the question.",
   sharp: "sharp",
   flat: "flat",
   spellings: { sharp: "Sharps (C#)", flat: "Flats (Db)", both: "Both" },
   spokenString: (number) =>
-    `${["first", "second", "third", "fourth", "fifth", "sixth"][number - 1]} string`,
+    `${["first", "second", "third", "fourth", "fifth", "sixth", "seventh"][number - 1]} string`,
   soundsLike: (name) => `Sounds like ${name}`,
   allTuned: "All in tune",
   outOfTune: "Check your tuning.",
-  frets: "Frets on your bass",
+  frets: "Number of frets",
   strings: "Strings",
   notes: "Notes",
   zone: "Up to fret",
@@ -695,7 +749,9 @@ const en: typeof es = {
     technique: "Technique",
     speed: "Speed",
     lines: "Lines and tunes",
+    changes: "Changes and strumming",
   },
+  guitarModules: { lines: "Riffs and tunes" },
   offbeats: { 2: ["&"], 4: ["e", "&", "a"] },
   rhythmHint: "Mute the string in the rests",
   guided: "See where it is and play it",
@@ -714,13 +770,15 @@ const en: typeof es = {
   drags: "You are slowing down",
   rushes: "You are speeding up",
   extraNotes: (notes) => (notes === 1 ? "1 extra note" : `${notes} extra notes`),
+  chordsRight: (right, all) => `${right} of ${all} chords`,
+  extraStrums: (strums) => (strums === 1 ? "1 extra strum" : `${strums} extra strums`),
   late: (ms) => (ms > 0 ? `+${ms}` : String(ms)),
   cleanRuns: (clean, runs) => `${clean} of ${runs} good series`,
   click: "Metronome while you play",
   fromMemory: "From memory",
   trials: "Tests",
   trialsHint:
-    "Tests with your bass that help improve the app. Hands off the screen. The space bar, or a tap, pauses.",
+    "Tests that help improve the app. Hands off the screen. The space bar, or a tap, pauses.",
   trialShare: "The result and the recordings are saved together.",
   backAgain: "Go back again to leave",
   saveAll: "Save everything",
@@ -799,7 +857,8 @@ const en: typeof es = {
   quietHint: "Measuring the background noise.",
   calibrate: "Play three notes",
   calibrateHint: "As hard as you usually play.",
-  notHeard: "I cannot hear you. Move the microphone closer to the amp and away from other noise.",
+  notHeard:
+    "I cannot hear you. Move the microphone closer to where the sound comes from and away from other noise.",
   loud: "There is a lot of background noise. Soft notes may be missed.",
   stop: "Finish",
   back: "Back",

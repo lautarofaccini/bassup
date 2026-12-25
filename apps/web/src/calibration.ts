@@ -1,6 +1,7 @@
 import type { AudioInput, Loudness, Noise } from "@bassup/audio";
 import { createSignal } from "solid-js";
 import * as v from "valibot";
+import { settings } from "./settings.ts";
 
 /** How loud the player sounded through each microphone. Stays on this device. */
 const KEY = "bassup.calibration";
@@ -18,20 +19,27 @@ function load() {
   return {};
 }
 
-const [isCalibrated, setIsCalibrated] = createSignal(Object.keys(load()).length > 0);
+/** Each instrument sounds in its own way through the same microphone. */
+const GUITAR = "guitar: ";
+const nameOf = ({ hardware }: AudioInput) =>
+  settings.instrument === "guitar" ? GUITAR + hardware : hardware;
 
-export { isCalibrated };
+const [names, setNames] = createSignal(Object.keys(load()));
 
-export const recall = (input: AudioInput): Remembered | undefined => load()[input.hardware];
+export const isCalibrated = () =>
+  names().some((name) => name.startsWith(GUITAR) === (settings.instrument === "guitar"));
 
-export function remember({ hardware }: AudioInput, { noise }: Noise, { playing }: Loudness) {
-  const { [hardware]: _, ...others } = load();
+export const recall = (input: AudioInput): Remembered | undefined => load()[nameOf(input)];
+
+export function remember(input: AudioInput, { noise }: Noise, { playing }: Loudness) {
+  const name = nameOf(input);
+  const { [name]: _, ...others } = load();
   const latest = Object.entries(others).slice(1 - MICROPHONES);
   try {
     localStorage.setItem(
       KEY,
-      JSON.stringify({ ...Object.fromEntries(latest), [hardware]: { playing, noise } }),
+      JSON.stringify({ ...Object.fromEntries(latest), [name]: { playing, noise } }),
     );
-    setIsCalibrated(true);
+    setNames((now) => [...now, name]);
   } catch {}
 }

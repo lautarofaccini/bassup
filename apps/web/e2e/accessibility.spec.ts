@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { go, practise, withoutMicrophone } from "./app.ts";
+import { returning } from "./returning.ts";
 
 /** With everything a screen can show, also what only a computer with Windows has. */
 test.use({ locale: "es-AR", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140" });
@@ -87,6 +88,35 @@ test("the first screen too", async ({ browser, baseURL }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Empezar de cero" })).toBeVisible();
   await look(page, "welcome");
+  await page.getByRole("button", { name: /^Guitarra/ }).click();
+  await look(page, "welcome with a guitar");
+  await context.close();
+});
+
+test("and the ones of the guitar", async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
+  const context = await browser.newContext({
+    locale: "es-AR",
+    storageState: returning(baseURL, false, "guitar"),
+    ...(baseURL && { baseURL }),
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.locator(".goals li").first()).toBeVisible();
+  await look(page, "today");
+  await page.getByRole("button", { name: /^Cambiar de instrumento/ }).click();
+  await look(page, "instruments");
+  await page.keyboard.press("Escape");
+  await go(page, "Camino");
+  await look(page, "path");
+  await go(page, "Tocar");
+  await look(page, "play");
+  await go(page, "Mi equipo");
+  await look(page, "gear");
+  await withoutMicrophone(page);
+  await practise(page, "Acordes", "Acordes con cejilla");
+  await expect(page.locator(".neck")).toBeAttached();
+  await look(page, "chords");
   await context.close();
 });
 

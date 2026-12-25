@@ -3,7 +3,7 @@ import { createSignal, onCleanup, Show } from "solid-js";
 import { sight } from "./camera.ts";
 import { createCues } from "./cues.ts";
 import { IconButton } from "./icons.tsx";
-import { chordName, guitarBar, type JamPlan } from "./jam.ts";
+import { backingBar, chordName, type JamPlan } from "./jam.ts";
 import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { JAM_SECONDS } from "./lengths.ts";
@@ -66,7 +66,7 @@ export function Jam(props: {
       const wait = first + ready * bar - now;
       const chord = chordAt(ready);
       if (wait > 0) {
-        if (chord) cues.strum(guitarBar(tonic, chord, bpm), settings.a4Hz, wait);
+        if (chord) cues.strum(backingBar(tonic, chord, bpm), settings.a4Hz, wait);
         if (plan.click) {
           for (let i = 0; i < BEATS; i++) cues.click(wait + i * beat, i === 0 ? "count" : "soft");
         }

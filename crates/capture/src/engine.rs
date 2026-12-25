@@ -25,6 +25,8 @@ pub enum Event {
         /// Loudest sample around the note, from 0 to 1.
         level: f32,
     },
+    /// A pluck, before knowing its note. Many strings at once have none.
+    Attack { attack: f64 },
     Level {
         time: f64,
         level: f32,
@@ -45,16 +47,18 @@ pub struct Shared {
     gate: AtomicU32,
     samples: Box<[AtomicU32]>,
     recorded: AtomicUsize,
+    loops: bool,
     is_recording: AtomicBool,
 }
 
 impl Shared {
     /// Reserves the whole recording up front.
-    pub fn new(record_samples: usize) -> Self {
+    pub fn new(record_samples: usize, loops: bool) -> Self {
         Self {
             gate: AtomicU32::new(Settings::default().gate.to_bits()),
             samples: (0..record_samples).map(|_| AtomicU32::new(0)).collect(),
             recorded: AtomicUsize::new(0),
+            loops,
             is_recording: AtomicBool::new(true),
         }
     }
@@ -74,12 +78,27 @@ impl Shared {
         recorded.iter().map(sample).collect()
     }
 
+    /// What a loop has between two samples, counted since the input was opened.
+    /// Empty when it is not there anymore, or yet.
+    pub fn sound(&self, from: usize, to: usize) -> Vec<f32> {
+        let len = self.samples.len();
+        let end = self.recorded.load(Acquire);
+        if !self.loops || from + len < end + BLOCK || to > end {
+            return Vec::new();
+        }
+        let sample = |i: usize| f32::from_bits(self.samples[i % len].load(Relaxed));
+        (from..to).map(sample).collect()
+    }
+
     fn record(&self, sample: f32) {
         if !self.is_recording.load(Relaxed) {
             return;
         }
         let at = self.recorded.load(Relaxed);
-        if let Some(place) = self.samples.get(at) {
+        if self.loops && !self.samples.is_empty() {
+            self.samples[at % self.samples.len()].store(sample.to_bits(), Relaxed);
+            self.recorded.store(at + 1, Release);
+        } else if let Some(place) = self.samples.get(at) {
             place.store(sample.to_bits(), Relaxed);
             self.recorded.store(at + 1, Release);
         }
@@ -166,6 +185,10 @@ impl Engine {
         self.stream.push();
         self.level = self.level.max(self.stream.level());
         let time = self.stream.time() as f64 / self.rate;
+        if let Some(attack) = self.stream.attack() {
+            let attack = attack as f64 / self.rate;
+            send(Event::Attack { attack });
+        }
         if let Some(note) = self.stream.note() {
             send(Event::Note {
                 attack: note.attack as f64 / self.rate,

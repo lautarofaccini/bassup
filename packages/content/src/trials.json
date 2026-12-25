@@ -770,5 +770,952 @@
         ]
       }
     ]
+  },
+  {
+    "id": "guitar",
+    "version": 1,
+    "instrument": "guitar",
+    "name": {
+      "es": "Notas, acordes y púa",
+      "en": "Notes, chords and pick"
+    },
+    "steps": [
+      {
+        "kind": "play",
+        "id": "open-strings",
+        "name": {
+          "es": "Cuerdas al aire",
+          "en": "Open strings"
+        },
+        "seconds": 20,
+        "expected": 6,
+        "say": {
+          "es": "Las cuerdas al aire, de la más grave a la más aguda. Apagá cada una antes de la siguiente.",
+          "en": "The open strings, from the lowest to the highest. Mute each one before the next."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 1.2,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.6,
+            "length": 1.2,
+            "string": 1,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 3.2,
+            "length": 1.2,
+            "string": 2,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 4.800000000000001,
+            "length": 1.2,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 6.4,
+            "length": 1.2,
+            "string": 4,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 8,
+            "length": 1.2,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          }
+        ]
+      },
+      {
+        "kind": "play",
+        "id": "chord-strings",
+        "name": {
+          "es": "Un acorde, cuerda por cuerda",
+          "en": "A chord, string by string"
+        },
+        "seconds": 16,
+        "expected": 6,
+        "say": {
+          "es": "Apretá Mi menor y pulsá sus cuerdas de a una, sin apagarlas.",
+          "en": "Press E minor and pick its strings one by one, letting them ring."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 5.4,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.8,
+            "length": 4.6000000000000005,
+            "string": 1,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 1.6,
+            "length": 3.8000000000000003,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 2.4000000000000004,
+            "length": 3,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 3.2,
+            "length": 2.2,
+            "string": 4,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 4,
+            "length": 1.4000000000000004,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          }
+        ]
+      },
+      {
+        "kind": "play",
+        "id": "strums",
+        "name": {
+          "es": "Rasguidos",
+          "en": "Strums"
+        },
+        "seconds": 16,
+        "expected": 8,
+        "say": {
+          "es": "Mi menor hacia abajo, ocho veces, parejo.",
+          "en": "E minor, eight even downstrokes."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.75,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.75,
+            "string": 1,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.75,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.75,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.75,
+            "string": 4,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.75,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.8,
+            "length": 0.75,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.8,
+            "length": 0.75,
+            "string": 1,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 0.8,
+            "length": 0.75,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 0.8,
+            "length": 0.75,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.8,
+            "length": 0.75,
+            "string": 4,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0.8,
+            "length": 0.75,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.6,
+            "length": 0.75,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.6,
+            "length": 0.75,
+            "string": 1,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 1.6,
+            "length": 0.75,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 1.6,
+            "length": 0.75,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.6,
+            "length": 0.75,
+            "string": 4,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1.6,
+            "length": 0.75,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 2.4000000000000004,
+            "length": 0.75,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 2.4000000000000004,
+            "length": 0.75,
+            "string": 1,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 2.4000000000000004,
+            "length": 0.75,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 2.4000000000000004,
+            "length": 0.75,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 2.4000000000000004,
+            "length": 0.75,
+            "string": 4,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 2.4000000000000004,
+            "length": 0.75,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          }
+        ]
+      },
+      {
+        "kind": "play",
+        "id": "changes",
+        "name": {
+          "es": "Cambios de acorde",
+          "en": "Chord changes"
+        },
+        "seconds": 24,
+        "expected": 8,
+        "say": {
+          "es": "Mi menor, La menor, Do y Sol. Cada uno dos veces.",
+          "en": "E minor, A minor, C and G. Each one twice."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.95,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.95,
+            "string": 1,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.95,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.95,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.95,
+            "string": 4,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.95,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.95,
+            "string": 0,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.95,
+            "string": 1,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.95,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.95,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.95,
+            "string": 4,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.95,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.95,
+            "string": 1,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.95,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.95,
+            "string": 3,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.95,
+            "string": 4,
+            "fret": 1,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.95,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.95,
+            "string": 1,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.95,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.95,
+            "string": 3,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.95,
+            "string": 4,
+            "fret": 1,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.95,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 4,
+            "length": 0.95,
+            "string": 1,
+            "fret": 3,
+            "how": "pluck"
+          },
+          {
+            "at": 4,
+            "length": 0.95,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 4,
+            "length": 0.95,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 4,
+            "length": 0.95,
+            "string": 4,
+            "fret": 1,
+            "how": "pluck"
+          },
+          {
+            "at": 4,
+            "length": 0.95,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 5,
+            "length": 0.95,
+            "string": 1,
+            "fret": 3,
+            "how": "pluck"
+          },
+          {
+            "at": 5,
+            "length": 0.95,
+            "string": 2,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 5,
+            "length": 0.95,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 5,
+            "length": 0.95,
+            "string": 4,
+            "fret": 1,
+            "how": "pluck"
+          },
+          {
+            "at": 5,
+            "length": 0.95,
+            "string": 5,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 6,
+            "length": 0.95,
+            "string": 0,
+            "fret": 3,
+            "how": "pluck"
+          },
+          {
+            "at": 6,
+            "length": 0.95,
+            "string": 1,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 6,
+            "length": 0.95,
+            "string": 2,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 6,
+            "length": 0.95,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 6,
+            "length": 0.95,
+            "string": 4,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 6,
+            "length": 0.95,
+            "string": 5,
+            "fret": 3,
+            "how": "pluck"
+          },
+          {
+            "at": 7,
+            "length": 0.95,
+            "string": 0,
+            "fret": 3,
+            "how": "pluck"
+          },
+          {
+            "at": 7,
+            "length": 0.95,
+            "string": 1,
+            "fret": 2,
+            "how": "pluck"
+          },
+          {
+            "at": 7,
+            "length": 0.95,
+            "string": 2,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 7,
+            "length": 0.95,
+            "string": 3,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 7,
+            "length": 0.95,
+            "string": 4,
+            "fret": 0,
+            "how": "pluck"
+          },
+          {
+            "at": 7,
+            "length": 0.95,
+            "string": 5,
+            "fret": 3,
+            "how": "pluck"
+          }
+        ]
+      },
+      {
+        "kind": "play",
+        "id": "power-chords",
+        "name": {
+          "es": "Power chords",
+          "en": "Power chords"
+        },
+        "seconds": 14,
+        "expected": 8,
+        "say": {
+          "es": "Traste 5 de la cuerda más grave: ocho veces seguidas, hacia abajo.",
+          "en": "Fret 5 of the lowest string: eight downstrokes in a row."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.45,
+            "string": 0,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.45,
+            "string": 1,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 0,
+            "length": 0.45,
+            "string": 2,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.45,
+            "string": 0,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.45,
+            "string": 1,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 0.5,
+            "length": 0.45,
+            "string": 2,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.45,
+            "string": 0,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.45,
+            "string": 1,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 1,
+            "length": 0.45,
+            "string": 2,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 1.5,
+            "length": 0.45,
+            "string": 0,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1.5,
+            "length": 0.45,
+            "string": 1,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 1.5,
+            "length": 0.45,
+            "string": 2,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.45,
+            "string": 0,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.45,
+            "string": 1,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 2,
+            "length": 0.45,
+            "string": 2,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 2.5,
+            "length": 0.45,
+            "string": 0,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2.5,
+            "length": 0.45,
+            "string": 1,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 2.5,
+            "length": 0.45,
+            "string": 2,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.45,
+            "string": 0,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.45,
+            "string": 1,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.45,
+            "string": 2,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 3.5,
+            "length": 0.45,
+            "string": 0,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3.5,
+            "length": 0.45,
+            "string": 1,
+            "fret": 7,
+            "how": "pluck"
+          },
+          {
+            "at": 3.5,
+            "length": 0.45,
+            "string": 2,
+            "fret": 7,
+            "how": "pluck"
+          }
+        ]
+      },
+      {
+        "kind": "play",
+        "id": "alternate",
+        "name": {
+          "es": "Púa alternada",
+          "en": "Alternate picking"
+        },
+        "seconds": 12,
+        "expected": 16,
+        "say": {
+          "es": "Tercera cuerda, traste 5: abajo y arriba, dieciséis veces.",
+          "en": "Third string, fret 5: down and up, sixteen times."
+        },
+        "example": [
+          {
+            "at": 0,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0.3,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0.6,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 0.8999999999999999,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1.2,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1.5,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 1.7999999999999998,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2.1,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2.4,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 2.6999999999999997,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3.3,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3.5999999999999996,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 3.9,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 4.2,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          },
+          {
+            "at": 4.5,
+            "length": 0.28,
+            "string": 3,
+            "fret": 5,
+            "how": "pluck"
+          }
+        ]
+      }
+    ]
   }
 ]

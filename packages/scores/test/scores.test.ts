@@ -19,9 +19,9 @@ test("reads the parts of a Guitar Pro file, with repeats, ties and techniques", 
 \\ro 3.4.4 5.4.8 -.4.8 x.3.4 r.4 | \\rc 2 \\tempo 120 \\ts 3 4 0.3{h}.4 2.3.4 (3.4 5.2).4`);
   const score = readScore(file, "file.gp") ?? expect.fail("Not read");
   expect(score.title).toBe("Band – Riff");
-  expect(score.parts.map(({ name, isBass }) => [name, isBass])).toEqual([
-    ["Guitar", false],
-    ["Bass", true],
+  expect(score.parts.map(({ name, instrument }) => [name, instrument])).toEqual([
+    ["Guitar", "guitar"],
+    ["Bass", "bass"],
   ]);
   const song = score.parts[1]?.song;
   expect(song?.strings).toEqual([28, 33, 38, 43]);

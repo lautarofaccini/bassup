@@ -1154,5 +1154,188 @@
     "kind": "fingers",
     "orders": [[1, 2, 3, 4]],
     "fret": 5
+  },
+  {
+    "id": "first-chords",
+    "module": "chords",
+    "name": {
+      "es": "Primeros acordes",
+      "en": "First chords"
+    },
+    "kind": "chords",
+    "shapes": ["em", "am", "e", "a"]
+  },
+  {
+    "id": "open-chords",
+    "module": "chords",
+    "name": {
+      "es": "Acordes abiertos",
+      "en": "Open chords"
+    },
+    "kind": "chords",
+    "shapes": ["d", "dm", "c", "g"]
+  },
+  {
+    "id": "power-chords",
+    "module": "chords",
+    "name": {
+      "es": "Power chords",
+      "en": "Power chords"
+    },
+    "kind": "chords",
+    "shapes": ["e-power", "a-power", "g-power", "c-power", "f-power", "d-power"]
+  },
+  {
+    "id": "open-sevenths",
+    "module": "chords",
+    "name": {
+      "es": "Acordes abiertos con séptima",
+      "en": "Open seventh chords"
+    },
+    "kind": "chords",
+    "shapes": ["a-seven", "d-seven", "e-seven", "g-seven", "c-seven", "b-seven"]
+  },
+  {
+    "id": "barre-chords",
+    "module": "chords",
+    "name": {
+      "es": "Acordes con cejilla",
+      "en": "Barre chords"
+    },
+    "kind": "chords",
+    "shapes": ["f-barre", "bm-barre", "fm-barre", "bb-barre", "g-barre", "cm-barre"]
+  },
+  {
+    "id": "changes-two",
+    "module": "changes",
+    "name": {
+      "es": "De un acorde a otro",
+      "en": "From one chord to another"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "changes",
+    "progressions": [["em", "am"], ["am", "dm"], ["a", "d"], ["c", "am"], ["e", "a"], ["g", "c"]],
+    "figure": "x---"
+  },
+  {
+    "id": "changes-four",
+    "module": "changes",
+    "name": {
+      "es": "Vueltas de cuatro acordes",
+      "en": "Four chord loops"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "changes",
+    "progressions": [
+      ["g", "d", "em", "c"],
+      ["am", "dm", "c", "d"],
+      ["c", "am", "dm", "g"],
+      ["a", "d", "a", "d"]
+    ],
+    "figure": "x-x-"
+  },
+  {
+    "id": "changes-power",
+    "module": "changes",
+    "name": {
+      "es": "Power chords a tempo",
+      "en": "Power chords in time"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 1
+    },
+    "kind": "changes",
+    "progressions": [
+      ["a-power", "c-power", "d-power", "c-power"],
+      ["e-power", "g-power", "a-power", "g-power"],
+      ["f-power", "c-power", "g-power", "d-power"]
+    ],
+    "figure": "xxxx"
+  },
+  {
+    "id": "strumming",
+    "module": "changes",
+    "name": {
+      "es": "Rasguido en corcheas",
+      "en": "Eighth-note strumming"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "changes",
+    "progressions": [["am", "d"], ["em", "c"], ["g", "d", "em", "c"], ["a", "d", "a", "d"]],
+    "figure": "x-xx-xxx"
+  },
+  {
+    "id": "alternate-picking",
+    "module": "technique",
+    "name": {
+      "es": "Púa alternada",
+      "en": "Alternate picking"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "pulse",
+    "notes": 16
+  },
+  {
+    "id": "riff-pentatonic",
+    "module": "lines",
+    "name": {
+      "es": "Riff pentatónico",
+      "en": "Pentatonic riff"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "line",
+    "bars": [
+      {
+        "root": 0,
+        "chord": "m",
+        "notes": [0, null, 3, 5, null, 3, 0, null]
+      },
+      {
+        "root": 0,
+        "chord": "m",
+        "notes": [0, null, 3, 5, null, 7, 5, 3]
+      }
+    ]
+  },
+  {
+    "id": "riff-pedal",
+    "module": "lines",
+    "name": {
+      "es": "Riff con nota pedal",
+      "en": "Pedal note riff"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "line",
+    "bars": [
+      {
+        "root": 0,
+        "chord": "m",
+        "notes": [0, 0, 3, 0, 0, 5, 0, 3]
+      },
+      {
+        "root": 0,
+        "chord": "m",
+        "notes": [0, 0, 7, 0, 0, 5, 3, 0]
+      }
+    ]
   }
 ]

@@ -1,5 +1,6 @@
 import type { ExerciseSpec } from "@bassup/core";
 import * as v from "valibot";
+import { chordLibrary } from "./chords.ts";
 import exercises from "./exercises.json" with { type: "json" };
 import { localized } from "./localized.ts";
 import patterns from "./patterns.json" with { type: "json" };
@@ -9,6 +10,7 @@ export const MODULES = [
   "intervals",
   "scales",
   "chords",
+  "changes",
   "theory",
   "ear",
   "tempo",
@@ -32,6 +34,16 @@ const pattern = v.strictObject({
   ),
   semitones: v.pipe(v.array(distance), v.minLength(1), ascending),
 });
+
+const shape = v.pipe(
+  v.string(),
+  v.rawTransform(({ dataset, addIssue, NEVER }) => {
+    const found = chordLibrary.find(({ id }) => id === dataset.value);
+    if (found) return found;
+    addIssue({ message: `Unknown chord: ${dataset.value}` });
+    return NEVER;
+  }),
+);
 
 const lineBar = v.strictObject({
   root: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(11)),
@@ -96,6 +108,18 @@ export const exerciseLibrarySchema = v.pipe(
       }),
       v.strictObject({
         ...base,
+        kind: v.literal("chords"),
+        shapes: v.pipe(v.array(shape), v.minLength(1)),
+      }),
+      v.strictObject({
+        ...base,
+        kind: v.literal("changes"),
+        progressions: v.pipe(v.array(v.pipe(v.array(shape), v.minLength(2))), v.minLength(1)),
+        /** A whole bar, for each chord. */
+        figure: v.pipe(v.string(), v.regex(/^x[x-]*$/)),
+      }),
+      v.strictObject({
+        ...base,
         kind: v.literal("shifts"),
         frets: v.pipe(v.array(v.pipe(fret, v.minValue(1))), v.minLength(2), ascending),
       }),
@@ -132,6 +156,14 @@ export const exerciseLibrarySchema = v.pipe(
           each.bars.every(({ notes }) => notes.length === 4 * (each.tempo?.notesPerBeat ?? 0)),
       ),
     "A line needs a tempo and whole bars",
+  ),
+  v.check(
+    (list) =>
+      list.every(
+        (each) =>
+          each.kind !== "changes" || each.figure.length === 4 * (each.tempo?.notesPerBeat ?? 0),
+      ),
+    "The changes need a tempo and a whole bar",
   ),
   v.check((list) => new Set(list.map((e) => e.id)).size === list.length, "Duplicate exercise id"),
 );

@@ -1,4 +1,4 @@
-import type { ExampleNote } from "@bassup/content";
+import type { ExampleNote } from "@bassup/content/trials";
 import { createSignal, onCleanup, onMount } from "solid-js";
 import { createCues, type Sounding } from "./cues.ts";
 import { Neck, type Place } from "./Neck.tsx";
@@ -40,7 +40,11 @@ const TOUCH: Record<ExampleNote["how"], Touch> = {
   slap: "slap",
 };
 
-const sounding = (note: ExampleNote): Sounding => ({
+/** Of each string of a chord: together they are as loud as one. */
+const TOGETHER = 0.3;
+
+const sounding = (note: ExampleNote, _: number, all: readonly ExampleNote[]): Sounding => ({
+  ...(all.filter(({ at }) => at === note.at).length > 1 && { volume: TOGETHER }),
   at: note.at,
   length: note.length,
   midi: midiOf(note),

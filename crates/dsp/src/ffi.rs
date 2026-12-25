@@ -32,7 +32,7 @@ pub unsafe extern "C" fn bassup_input(stream: *mut Stream) -> *mut f32 {
 }
 
 /// Returns 1 when there is a new estimate, plus 2 when a note was confirmed,
-/// plus 4 when a pluck turned out to have no note.
+/// plus 4 when a pluck turned out to have no note, plus 8 when a pluck started.
 ///
 /// # Safety
 /// `stream` must come from `bassup_new`.
@@ -40,7 +40,10 @@ pub unsafe extern "C" fn bassup_input(stream: *mut Stream) -> *mut f32 {
 pub unsafe extern "C" fn bassup_push(stream: *mut Stream) -> u32 {
     let stream = unsafe { &mut *stream };
     let estimate = stream.push() as u32;
-    estimate + 2 * stream.note().is_some() as u32 + 4 * stream.hit().is_some() as u32
+    estimate
+        + 2 * stream.note().is_some() as u32
+        + 4 * stream.hit().is_some() as u32
+        + 8 * stream.attack().is_some() as u32
 }
 
 /// Sample where the pluck without a note started, or -1.
@@ -50,6 +53,15 @@ pub unsafe extern "C" fn bassup_push(stream: *mut Stream) -> u32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bassup_hit_attack(stream: *const Stream) -> f64 {
     unsafe { (*stream).hit() }.map_or(-1.0, |attack| attack as f64)
+}
+
+/// Sample where the last block had a pluck, or -1.
+///
+/// # Safety
+/// `stream` must come from `bassup_new`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bassup_attack(stream: *const Stream) -> f64 {
+    unsafe { (*stream).attack() }.map_or(-1.0, |attack| attack as f64)
 }
 
 /// Pitch of the last estimate, or 0 when there is none.

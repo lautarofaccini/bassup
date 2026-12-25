@@ -1,6 +1,7 @@
+import type { InstrumentKind } from "@bassup/core";
 import * as v from "valibot";
 import disciplines from "./disciplines.json" with { type: "json" };
-import { exerciseLibrary, MODULES } from "./exercises.ts";
+import { type Exercise, exerciseLibrary, MODULES } from "./exercises.ts";
 import { localized } from "./localized.ts";
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(1));
@@ -52,6 +53,18 @@ export const disciplinesSchema = v.pipe(
   ),
 );
 
-/** What there is to be good at. Each one has a level of its own. */
-export const disciplineLibrary = v.parse(disciplinesSchema, disciplines);
-export type DisciplineInfo = (typeof disciplineLibrary)[number];
+export type DisciplineInfo = v.InferOutput<typeof disciplinesSchema>[number];
+
+/** What there is to be good at with each instrument. Each one has a level of its own. */
+export const disciplineLibrary: Record<InstrumentKind, readonly DisciplineInfo[]> = v.parse(
+  v.strictObject({ bass: disciplinesSchema, guitar: disciplinesSchema }),
+  disciplines,
+);
+
+/** The exercises that an instrument has in its path. */
+export function exercisesFor(instrument: InstrumentKind): Exercise[] {
+  const taught = new Set(
+    disciplineLibrary[instrument].flatMap(({ steps }) => steps.map(({ exercise }) => exercise)),
+  );
+  return exerciseLibrary.filter(({ id }) => taught.has(id));
+}

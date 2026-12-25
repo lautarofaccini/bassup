@@ -1,3 +1,4 @@
+import { INSTRUMENTS } from "@bassup/core";
 import * as v from "valibot";
 import { finger } from "./exercises.ts";
 import { localized } from "./localized.ts";
@@ -17,7 +18,7 @@ const example = v.pipe(
       at: seconds,
       length: seconds,
       /** Counted from the lowest, or below zero from the highest: -1 is the highest. */
-      string: v.pipe(v.number(), v.integer(), v.minValue(-2), v.maxValue(1)),
+      string: v.pipe(v.number(), v.integer(), v.minValue(-2), v.maxValue(5)),
       fret: index,
       /** Where a slide ends. */
       to: v.optional(index),
@@ -53,13 +54,14 @@ const step = v.variant("kind", [
   }),
 ]);
 
-/** What has to be measured with a real bass. Remove a trial once it is answered. */
+/** What has to be measured with a real instrument. Remove a trial once it is answered. */
 export const trialsSchema = v.pipe(
   v.array(
     v.strictObject({
       id,
       /** Raise it to ask for the trial again. */
       version: count,
+      instrument: v.optional(v.picklist(INSTRUMENTS), "bass"),
       name: localized,
       steps: v.pipe(
         v.array(step),
