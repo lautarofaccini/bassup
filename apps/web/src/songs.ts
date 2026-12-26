@@ -16,7 +16,7 @@ export interface KeptSong {
   /** Bars of the section: the second one is left out. */
   readonly from: number;
   readonly to: number;
-  /** Part of the written tempo, from 0 to 100. */
+  /** Part of the written tempo: 100 is all of it. */
   readonly speed: number;
   /** Fingers that the player chose, by where the note is. */
   readonly fingers?: SongFingers | undefined;
@@ -33,8 +33,10 @@ export const songs = createStore<KeptSong>("bassup-songs", "songs");
 /** What fits in the hands at first. */
 const SECTION = 4;
 const FIRST_SPEED = 70;
-export const SLOWEST_SPEED = 40;
 export const FULL_SPEED = 100;
+/** What a part of the written tempo is, and back. */
+export const bpmAt = (speed: number, written: number) => Math.round((written * speed) / FULL_SPEED);
+export const speedAt = (bpm: number, written: number) => (FULL_SPEED * bpm) / written;
 
 export const newSong = (
   name: string,

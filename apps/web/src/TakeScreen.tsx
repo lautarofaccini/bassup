@@ -12,11 +12,22 @@ import {
   tabText,
   writeFret,
 } from "@bassup/core";
-import { createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+} from "solid-js";
 import { type Clip, clips } from "./clips.ts";
 import { createCues, type Sounding, soundOf } from "./cues.ts";
 import { Check } from "./fields.tsx";
 import { type FileToSave, timestamp } from "./files.ts";
+import { type Film, filmExtension, readyToMove } from "./film.ts";
 import { Icon } from "./icons.tsx";
 import { SaveFiles } from "./SaveFiles.tsx";
 import { Inner } from "./Shell.tsx";
@@ -35,8 +46,8 @@ import {
 /** Sound kept before the first bar, in seconds: the first note may be early. */
 const EARLY = 0.1;
 const WAIT = 0.15;
-/** Between the two digits of a fret, in milliseconds. */
-const TYPING = 900;
+/** The film may be this far from the sound, in seconds. */
+const OUT_OF_STEP = 0.25;
 /** By the key of each one. */
 const TECHNIQUES: Readonly<Record<string, TabTechnique>> = {
   h: "hammer",
@@ -84,6 +95,8 @@ export function TakeScreen(props: {
   const [to, setTo] = createSignal(1);
   const [name, setName] = createSignal(clip?.name ?? t().takeName(new Date(at)));
   const [withSound, setWithSound] = createSignal(clip ? clip.audio !== null : true);
+  const [film, setFilm] = createSignal<Film | null>(null);
+  const [withFilm, setWithFilm] = createSignal(clip ? Boolean(clip.film) : true);
   const [sight, setSight] = createSignal<SeenTake | null>(null);
   const [failed, setFailed] = createSignal(false);
   /** As it was kept the last time. */
@@ -93,17 +106,19 @@ export function TakeScreen(props: {
   onMount(async () => {
     try {
       if ("clip" in source) {
-        const { audio, lead } = source.clip;
+        const { audio, lead, film, filmLead = 0 } = source.clip;
         setNotes(source.clip.notes);
         setBars(source.clip.bars);
         setTo(source.clip.bars);
         if (source.clip.notes[0]) goTo(source.clip.notes[0].slot, source.clip.notes[0].string);
         if (audio) setSound({ ...(await readSound(audio)), lead });
+        if (film) setFilm({ blob: film, from: lead - filmLead });
       } else {
         const { take } = source;
         const { samples, sampleRate } = take;
         const { notes, delay, sight } = await writeTab(take);
         setSight(sight);
+        setFilm(take.film);
         const heard = Math.floor((samples.length / sampleRate - take.lead - delay) / bar);
         const all = Math.max(barsFor(notes), heard, 1);
         const first = notes[0] ? Math.floor(notes[0].slot / SLOTS_PER_BAR) : 0;
@@ -121,6 +136,23 @@ export function TakeScreen(props: {
     }
   });
 
+  /** Where the film is shown. */
+  let video: HTMLVideoElement | undefined;
+  const filmUrl = createMemo(() => {
+    const blob = film()?.blob;
+    if (!blob) return null;
+    const url = URL.createObjectURL(blob);
+    onCleanup(() => URL.revokeObjectURL(url));
+    return url;
+  });
+  /** The film at a bar of the sound. It goes on by itself, and is only moved if it falls behind. */
+  function show(place: number, isFirst = false) {
+    const [filmed, recorded] = [film(), sound()];
+    if (!video || !filmed || !recorded) return;
+    const at = Math.max(0, recorded.lead + place * bar - filmed.from);
+    if (isFirst || Math.abs(video.currentTime - at) > OUT_OF_STEP) video.currentTime = at;
+  }
+
   /** Bar that sounds now, with its fraction. */
   const [now, setNow] = createSignal<number | null>(null);
   let stop = () => {};
@@ -129,6 +161,7 @@ export function TakeScreen(props: {
     stop();
     cancelAnimationFrame(frame);
     cues.silence();
+    video?.pause();
     setNow(null);
   }
   onCleanup(halt);
@@ -142,6 +175,8 @@ export function TakeScreen(props: {
       const { samples, sampleRate, lead } = recorded;
       const place = (index: number) => Math.max(0, Math.round((lead + index * bar) * sampleRate));
       cues.sample(samples.slice(place(first), place(last)), sampleRate, WAIT);
+      show(first, true);
+      video?.play().catch(console.warn);
     }
     const soundingOf = (note: TabNote): Sounding => ({
       at: note.slot * slot,
@@ -156,6 +191,7 @@ export function TakeScreen(props: {
       const place = first + (cues.now() - start) / bar;
       if (place >= last) return halt();
       setNow(Math.max(first, place));
+      if (what === "sound" && place > first) show(place);
       frame = requestAnimationFrame(follow);
     };
     follow();
@@ -194,10 +230,22 @@ export function TakeScreen(props: {
     const last = moved();
     return last ? equalNotes(notes(), last.from).length : 0;
   };
-  let typed = { digits: "", at: 0 };
+  /** Where the fret is written. */
+  let field: HTMLInputElement | undefined;
+  const fretText = () => {
+    const note = chosen();
+    return note ? (note.fret === null ? "x" : String(note.fret)) : "";
+  };
+  function showFret() {
+    if (!field) return;
+    field.value = fretText();
+    if (document.activeElement === field) field.select();
+  }
+  createEffect(on([cursor, state], showFret));
+  // What is being written stays as it is.
+  createEffect(() => field?.value !== fretText() && showFret());
 
   function goTo(slot: number, string: number) {
-    typed = { digits: "", at: 0 };
     setMoved(null);
     setCursor({
       slot: Math.min(bars() * SLOTS_PER_BAR - 1, Math.max(0, slot)),
@@ -225,13 +273,15 @@ export function TakeScreen(props: {
     const from = isMore ? moved()?.from : before;
     setMoved(from && to && from.fret !== to.fret ? { from, to } : null);
   }
-  /** Two digits one after the other are a single fret. */
-  function type(digit: string) {
-    const isMore = performance.now() - typed.at < TYPING && Number(typed.digits) > 0;
-    const both = typed.digits + digit;
-    const digits = isMore && Number(both) <= instrument().frets ? both : digit;
-    typed = { digits, at: performance.now() };
-    setFret(Number(digits), digits === both && isMore);
+  function writeField() {
+    if (!field) return;
+    const digits = field.value.replace(/\D/g, "");
+    // It may be about to be written again.
+    if (!digits) return;
+    const fits = Number(digits) <= instrument().frets;
+    const fret = Number(fits ? digits : digits.slice(-1));
+    field.value = String(fret);
+    setFret(fret, fits && digits.length > 1);
   }
   function setHow(how: TabTechnique) {
     const note = chosen();
@@ -282,8 +332,7 @@ export function TakeScreen(props: {
       return true;
     }
     const how = TECHNIQUES[key.toLowerCase()];
-    if (/^[0-9]$/.test(key)) type(key);
-    else if (key.toLowerCase() === "x") setFret(null);
+    if (key.toLowerCase() === "x") setFret(null);
     else if (key === "Delete" || key === "Backspace") remove();
     else if (key === "+") lengthen(1);
     else if (key === "-") lengthen(-1);
@@ -295,7 +344,16 @@ export function TakeScreen(props: {
   }
   const onKey = (event: KeyboardEvent) => {
     const at = event.target as HTMLElement | null;
-    if (state() !== "ready" || event.altKey || at?.closest("input, select, dialog")) return;
+    if (state() !== "ready" || event.altKey) return;
+    if (at !== field && at?.closest("input, select, dialog")) return;
+    const isDigit = /^[0-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey;
+    if (isDigit) {
+      // The number goes to the field, from anywhere.
+      if (at !== field) field?.focus();
+      return;
+    }
+    const isPart = field && field.selectionStart !== 0 && field.value !== "";
+    if (at === field && event.key === "Backspace" && isPart) return;
     // A button that has the focus answers to its own keys.
     if ((event.key === " " || event.key === "Enter") && at?.closest("button")) return;
     if (press(event)) event.preventDefault();
@@ -303,7 +361,11 @@ export function TakeScreen(props: {
   document.addEventListener("keydown", onKey);
   onCleanup(() => document.removeEventListener("keydown", onKey));
 
-  const choose = ({ note, slot, string }: TabPlace) => goTo(note?.slot ?? slot, string);
+  const choose = ({ note, slot, string }: TabPlace) => {
+    goTo(note?.slot ?? slot, string);
+    // On a phone this opens the keyboard.
+    if (!note) field?.focus();
+  };
   /** Everything a sixteenth earlier or later. */
   function shift(by: 1 | -1) {
     const last = bars() * SLOTS_PER_BAR;
@@ -322,6 +384,7 @@ export function TakeScreen(props: {
       const start = recorded ? Math.max(0, recorded.lead + from() * bar - EARLY) : 0;
       const audio =
         recorded && (await cutSound(recorded, start, recorded.lead + to() * bar + EARLY));
+      const filmed = recorded && withFilm() ? film() : null;
       const kept: Clip = {
         id: clip?.id ?? crypto.randomUUID(),
         profileId: settings.profileId,
@@ -334,6 +397,8 @@ export function TakeScreen(props: {
         tuning: { ...tuned, strings: tuned.strings.map((each) => ({ ...each })) },
         audio,
         lead: recorded ? recorded.lead + from() * bar - start : 0,
+        film: filmed?.blob ?? null,
+        filmLead: filmed && recorded ? recorded.lead + from() * bar - filmed.from : 0,
       };
       await clips.save(kept);
       setSaved(kept);
@@ -345,6 +410,7 @@ export function TakeScreen(props: {
       setFiles([
         { name: `${title}.txt`, blob: new Blob([text], { type: "text/plain" }) },
         ...(audio ? [{ name: `${title}.wav`, blob: audio }] : []),
+        ...(filmed ? [{ name: `${title}.${filmExtension(filmed.blob)}`, blob: filmed.blob }] : []),
       ]);
     } catch (error) {
       console.error(error);
@@ -367,21 +433,19 @@ export function TakeScreen(props: {
   );
   const editor = () => (
     <section class="editor" aria-label={t().correct}>
-      <div class="frets">
-        <For each={Array.from({ length: instrument().frets + 1 }, (_, fret) => fret)}>
-          {(fret) => (
-            <button
-              type="button"
-              aria-label={`${t().fretLabel} ${fret}`}
-              aria-pressed={chosen()?.fret === fret}
-              onClick={() => setFret(fret)}
-            >
-              {fret}
-            </button>
-          )}
-        </For>
-      </div>
       <div class="tools">
+        <label>
+          {t().fretLabel}
+          <input
+            ref={field}
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            onFocus={() => field?.select()}
+            onInput={writeField}
+            onBlur={showFret}
+          />
+        </label>
         {tool(t().mutedHit, "x", "X", () => setFret(null))}
         <For each={Object.entries(TECHNIQUES)}>
           {([key, how]) => (
@@ -491,8 +555,32 @@ export function TakeScreen(props: {
             {move(t().allLater, "→", () => shift(1))}
           </div>
         </div>
-        <Show when={sight()}>{(saw) => <p>{t().cameraSaw(saw().seen, saw().all)}</p>}</Show>
-        {editor()}
+        <div class="work">
+          {editor()}
+          <Show when={filmUrl() || sight()}>
+            <figure class="film">
+              <Show when={filmUrl()}>
+                {(url) => (
+                  <video
+                    ref={(element) => {
+                      video = element;
+                      readyToMove(element)
+                        .then(() => show(from(), true))
+                        .catch(console.warn);
+                    }}
+                    src={url()}
+                    aria-label={t().camera}
+                    muted
+                    playsinline
+                  />
+                )}
+              </Show>
+              <Show when={sight()}>
+                {(saw) => <figcaption>{t().cameraSaw(saw().seen, saw().all)}</figcaption>}
+              </Show>
+            </figure>
+          </Show>
+        </div>
         <Tab
           notes={notes()}
           bars={bars()}
@@ -525,6 +613,18 @@ export function TakeScreen(props: {
                 setWithSound(on);
               }}
             />
+          </Show>
+          <Show when={withSound() && film()}>
+            {(filmed) => (
+              <Check
+                label={t().keepFilm(Math.max(1, Math.round(filmed().blob.size / 1e6)))}
+                checked={withFilm()}
+                onChange={(on) => {
+                  setFiles(null);
+                  setWithFilm(on);
+                }}
+              />
+            )}
           </Show>
           <Show
             when={files()}

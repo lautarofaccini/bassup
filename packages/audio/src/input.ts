@@ -63,6 +63,8 @@ export interface AudioInput {
   readonly deviceId: string;
   /** Tells microphones apart, also behind the system default. The same every day. */
   readonly hardware: string;
+  /** What the browser hears. Null when the sound does not go through it. */
+  readonly stream: MediaStream | null;
   /** Seconds of the input clock, comparable with `HeardNote.attack`. */
   now(): number;
   /** Quieter sounds are ignored from now on. */
@@ -196,6 +198,7 @@ async function connect(
   return {
     deviceId: settings.deviceId ?? "",
     hardware: `${settings.deviceId}/${track?.label}`,
+    stream,
     now: () => context.currentTime,
     setGate: (gate) => node.port.postMessage({ gate, minClarity: MIN_CLARITY, stable: STABLE }),
     record: (on) => node.port.postMessage({ record: on }),

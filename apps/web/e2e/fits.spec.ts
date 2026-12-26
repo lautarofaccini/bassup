@@ -97,3 +97,22 @@ test("the first screen neither", async ({ browser, baseURL }) => {
   await fits(page, "welcome with a guitar");
   await context.close();
 });
+
+test("the microphone and the camera are chosen in the gear", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    locale: "es-AR",
+    permissions: ["microphone", "camera"],
+    storageState: returning(baseURL, true),
+    ...(baseURL && { baseURL }),
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  await go(page, "Mi equipo");
+  const microphone = page.getByLabel("Elegir micrófono");
+  await microphone.selectOption({ label: "Fake Audio Input 2" });
+  await expect(page.getByLabel("Elegir cámara").locator("option")).not.toHaveCount(1);
+  await page.reload();
+  await go(page, "Mi equipo");
+  await expect(microphone.locator("option:checked")).toHaveText("Fake Audio Input 2");
+  await context.close();
+});

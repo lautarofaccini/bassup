@@ -5,14 +5,15 @@ import {
   bassInputs,
   chooseNotes,
   createSurroundings,
+  FOLLOWED_INPUTS,
   findRises,
+  followNotes,
   hearRiff,
   type MaybeNote,
   midiToHz,
   TAKE_RATE,
   toTakeRate,
   withoutNoise,
-  withPlucks,
 } from "../src/index.ts";
 
 /** A string that is plucked at each moment, and rings. */
@@ -75,18 +76,35 @@ test("the network is told how loud each thing is next to the loudest, whatever t
 
 const sure = (at: number, ...all: [number, number][]): MaybeNote => ({ at, sure: new Map(all) });
 
-test("what the live detector hears counts, and a faint noise does not", () => {
-  const maybe = [sure(1, [40, 0.1], [28, 0.12]), sure(2, [40, 0.5]), sure(3, [40, 0.5])];
+test("a faint noise is not a note, unless the live detector heard it", () => {
+  const maybe = [sure(1, [40, 0.5]), sure(2, [40, 0.5]), sure(3, [40, 0.5])];
   const plucks = [{ at: 1.01, midi: 40.1, level: 0.1 }];
-  const joined = withPlucks(maybe, plucks);
-  expect(chooseNotes(joined).map(({ midi }) => midi)).toEqual([40, 40, 40]);
   const levels = new Map([
     [1, 0.01],
     [2, 0.01],
     [3, 0.08],
   ]);
-  const loud = withoutNoise(joined, plucks, (at) => levels.get(at) ?? 0);
+  const loud = withoutNoise(maybe, plucks, (at) => levels.get(at) ?? 0);
   expect(loud.map(({ at }) => at)).toEqual([1, 3]);
+});
+
+test("a new note grows, and one that was ringing does not", async () => {
+  const sound = pluck(
+    [
+      { at: 0.5, midi: 33 },
+      { at: 1.2, midi: 40 },
+    ],
+    2,
+    TAKE_RATE,
+  );
+  const maybe = [sure(1.2, [33, 0.6], [40, 0.6])];
+  const followed = await followNotes(sound, maybe, [{ at: 1.21, midi: 40 }], 440);
+  const growthOf = (midi: number) => followed.find((each) => each.midi === midi)?.inputs[5] ?? 0;
+  expect(followed.every(({ inputs }) => inputs.length === FOLLOWED_INPUTS)).toBe(true);
+  // Tens of decibels.
+  expect(growthOf(40)).toBeGreaterThan(1.5);
+  // They share an overtone, which grows.
+  expect(growthOf(33)).toBeLessThan(growthOf(40) / 2);
 });
 
 test("the camera helps to choose between two notes, and never makes one up", () => {

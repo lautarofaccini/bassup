@@ -94,8 +94,8 @@ test("three clean runs speed it up, and five failed ones in a row slow it down",
   expect(after(start, true, true, false, true, true)).toEqual({ bpm: 65, streak: 0 });
   expect(after(start, false, false, false, false)).toEqual({ bpm: 60, streak: -4 });
   expect(after(start, false, false, false, false, false)).toEqual({ bpm: 55, streak: 0 });
-  expect(after({ bpm: 40, streak: 0 }, false, false, false, false, false).bpm).toBe(40);
-  expect(after({ bpm: 200, streak: 0 }, true, true, true).bpm).toBe(200);
+  expect(after({ bpm: 20, streak: 0 }, false, false, false, false, false).bpm).toBe(20);
+  expect(after({ bpm: 300, streak: 0 }, true, true, true).bpm).toBe(300);
 });
 
 test("who already plays goes faster at once, until it is hard", () => {

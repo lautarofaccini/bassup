@@ -21,12 +21,14 @@ import modelUrl from "@bassup/vision/hand.task?url&no-inline";
 import loaderUrl from "@mediapipe/tasks-vision/vision_wasm_internal.js?url&no-inline";
 import wasmUrl from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url&no-inline";
 import { createSignal, For, onCleanup, Show } from "solid-js";
+import { chooseDevice, chosenDevice } from "./devices.ts";
+import { filmType } from "./film.ts";
 import { IconButton } from "./icons.tsx";
 import { onToggle } from "./keys.ts";
 import type { Listening } from "./listen.ts";
 import { Neck } from "./Neck.tsx";
 import { noteName, stringName } from "./names.ts";
-import { instrument, setSettings, settings, t, tuning } from "./settings.ts";
+import { instrument, t, tuning } from "./settings.ts";
 
 type CameraStep = Extract<TrialStep, { kind: "camera" }>;
 type FilmStep = Extract<TrialStep, { kind: "film" }>;
@@ -157,7 +159,7 @@ export function CameraTrial(props: {
       camera?.close();
       camera = await openCamera(deviceId);
       if (gone) return camera.close();
-      if (deviceId) setSettings("cameraId", camera.deviceId);
+      if (deviceId) chooseDevice("camera", camera.deviceId, camera.label);
       setCameras(await listCameras());
       video.srcObject = camera.stream;
       await video.play();
@@ -270,9 +272,7 @@ export function CameraTrial(props: {
   function record() {
     const stream = camera?.stream;
     if (!stream || !("MediaRecorder" in window)) return;
-    const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/mp4"].find((type) =>
-      MediaRecorder.isTypeSupported(type),
-    );
+    const mimeType = filmType();
     try {
       recorder = new MediaRecorder(stream, {
         ...(mimeType && { mimeType }),
@@ -540,7 +540,7 @@ export function CameraTrial(props: {
     return <line x1={x(a.x)} y1={y(a.y)} x2={x(b.x)} y2={y(b.y)} />;
   };
   const isPhoto = () => phase() === "marking" || phase() === "checking";
-  void open(settings.cameraId);
+  void chosenDevice("camera").then(open);
 
   return (
     <main class="stage" classList={{ mistake: wrong() !== null, resting: phase() === "paused" }}>
@@ -563,7 +563,7 @@ export function CameraTrial(props: {
         </Show>
         <Show when={phase() === "failed"}>
           <h1 class="small">{error()}</h1>
-          <button type="button" onClick={() => open(settings.cameraId)}>
+          <button type="button" onClick={() => chosenDevice("camera").then(open)}>
             {t().again}
           </button>
         </Show>

@@ -59,7 +59,7 @@ Anotar si en algún momento la app y vos quedaron en posiciones distintas, y si 
 
 Anotar cuántas notas quedaron mal, si los golpes muteados aparecen como **x** donde iban y si todo quedó corrido respecto del pulso.
 
-Con la cámara, anotar también en cuántas notas dice que vio la mano, y si la cuerda es la que tocaste.
+Con la cámara, anotar también en cuántas notas dice que vio la mano, y si la cuerda es la que tocaste. Guardar con el video y pasar todos los archivos: con eso se mide cuánto ayuda.
 
 ## 11. Ejercicios con metrónomo
 

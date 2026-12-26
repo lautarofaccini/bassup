@@ -9,6 +9,7 @@ import {
 } from "@bassup/core";
 import { createSignal, For, type JSX, Show } from "solid-js";
 import { isCalibrated } from "./calibration.ts";
+import { DeviceChoice } from "./DeviceChoice.tsx";
 import { Download } from "./Download.tsx";
 import { Choice } from "./fields.tsx";
 import { Icon, IconButton, type IconName, Segments } from "./icons.tsx";
@@ -197,6 +198,7 @@ export function Gear(
         onToggle={(on) => setSettings("listens", on)}
       >
         <Show when={settings.listens}>
+          <DeviceChoice kind="microphone" />
           <IconButton icon="again" label={t().calibrateAgain} onClick={props.onCalibrate} />
         </Show>
       </Device>
@@ -212,6 +214,7 @@ export function Gear(
           onToggle={(on) => setSettings("camera", on)}
         >
           <Show when={settings.camera}>
+            <DeviceChoice kind="camera" />
             <IconButton icon="eye" label={t().testCamera} onClick={props.onCamera} />
           </Show>
         </Device>

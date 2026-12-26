@@ -1,6 +1,6 @@
 # ADR 0029: Improvisar y escribir la tablatura
 
-- Estado: aceptado. El [ADR 0040](0040-escribir-lo-que-se-toco.md) cambia cómo se escribe la tablatura del bajo
+- Estado: aceptado. El [ADR 0040](0040-escribir-lo-que-se-toco.md) cambia cómo se escribe la tablatura del bajo, y el [ADR 0041](0041-seguir-cada-nota.md) suma el video
 - Fecha: 2026-12-24
 
 ## Decisión

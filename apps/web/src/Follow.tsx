@@ -1,13 +1,5 @@
 import type { Exercise } from "@bassup/content";
-import {
-  exerciseSteps,
-  FASTEST_BPM,
-  gridOf,
-  SLOWEST_BPM,
-  type Step,
-  seriesOf,
-  tempoAfter,
-} from "@bassup/core";
+import { exerciseSteps, gridOf, type Step, seriesOf, tempoAfter } from "@bassup/core";
 import { createSignal, type JSX, onCleanup } from "solid-js";
 import { createCues, speak } from "./cues.ts";
 import { Panel, Stage, Where } from "./Exercise.tsx";
@@ -22,7 +14,7 @@ import { createClock, createQuestions, type Limit, type Result } from "./questio
 import { Series, seriesHeading, seriesHint } from "./Series.tsx";
 import { instrument, neckOptions, PACES, setSettings, settings, t, tuning } from "./settings.ts";
 import { chordSounds } from "./strumming.ts";
-import { TempoChoice } from "./TempoChoice.tsx";
+import { Stepper, TempoChoice } from "./TempoChoice.tsx";
 
 interface FollowProps {
   exercise: Exercise;
@@ -225,9 +217,8 @@ function FollowQuestions(props: FollowProps) {
       onPause={toggle}
       onFinish={() => props.onFinish(log.result())}
       controls={
-        <TempoChoice
+        <Stepper
           text={t().pace(settings.pace)}
-          by={1}
           names={[t().lessTime, t().moreTime]}
           onChange={changePace}
         />
@@ -313,8 +304,8 @@ function FollowTempo(props: FollowProps) {
     follow();
   }
 
-  function change(by: number) {
-    setBpm((now) => Math.min(FASTEST_BPM, Math.max(SLOWEST_BPM, now + by)));
+  function change(bpm: number) {
+    setBpm(bpm);
     if (!paused()) play();
   }
 
@@ -347,7 +338,7 @@ function FollowTempo(props: FollowProps) {
       paused={paused()}
       onPause={toggle}
       onFinish={() => props.onFinish(log.result())}
-      controls={<TempoChoice text={t().bpm(bpm())} by={5} onChange={change} />}
+      controls={<TempoChoice bpm={bpm()} onChange={change} />}
       text={current() < 0 ? COUNT_IN + 1 + current() : seriesHeading(now())}
       note={seriesHint(series())}
       side={
