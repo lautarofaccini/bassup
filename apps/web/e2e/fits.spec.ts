@@ -40,14 +40,14 @@ for (const kind of ["bass", "guitar"] as const) {
       await fits(page, "play");
       await go(page, "Mi equipo");
       await fits(page, "gear");
-      await press("Perfil");
+      await press(/^Perfil/);
       await heading("Perfil");
       await fits(page, "profile");
       await press("Volver");
-      await press("Más opciones");
+      await press(/^Más opciones/);
       await heading("Más opciones");
       await fits(page, "options");
-      await press("Testeo");
+      await press(/^Testeo/);
       await heading("Testeo");
       await fits(page, "trials");
       for (const name of ["Técnica", "Preguntas"]) {
@@ -58,9 +58,9 @@ for (const kind of ["bass", "guitar"] as const) {
       }
       await press("Volver");
       await press("Volver");
-      await press("Cámara");
+      await page.getByRole("switch", { name: "Cámara" }).click();
       await fits(page, "gear with a camera");
-      await press("Ver lo que ve la cámara");
+      await press("Ver cámara");
       await heading("Cámara");
       await fits(page, "camera");
       await press("Volver");

@@ -56,7 +56,7 @@ test.describe("one instrument and the other", () => {
     await expect(page.getByRole("heading", { name: "Improvisar" })).toBeVisible();
     await expect(page.getByRole("button", { name: /arpegio/ })).toHaveCount(0);
     await go(page, "Mi equipo");
-    await expect(page.getByRole("heading", { name: "Drop D" })).toBeVisible();
+    await expect(page.getByLabel("Afinación").locator("option:checked")).toContainText("Drop D");
     await go(page, "Camino");
     await expect(page.locator(".closed", { hasText: "Cambios y rasguido" })).toHaveCount(0);
   });
@@ -106,7 +106,7 @@ test("a series of chords follows the metronome", async ({ browser, baseURL }) =>
     ...(baseURL && { baseURL }),
   });
   await go(await page.goto("/").then(() => page), "Mi equipo");
-  await page.getByRole("button", { name: "Micrófono", exact: true }).click();
+  await page.getByRole("switch", { name: "Micrófono" }).click();
   await practise(page, "Cambios y rasguido", "De un acorde a otro");
   await expect(page.locator(".neck")).toBeAttached();
   await expect(page.locator(".pick").first()).toBeVisible();

@@ -46,7 +46,7 @@ async function look(page: Page, name: string) {
 
 test("every screen can be used with any size, a keyboard or a screen reader", async ({ page }) => {
   test.setTimeout(90_000);
-  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const press = (name: string | RegExp) => page.getByRole("button", { name, exact: true }).click();
   const heading = (name: string) =>
     expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await page.goto("/");
@@ -63,20 +63,20 @@ test("every screen can be used with any size, a keyboard or a screen reader", as
   await look(page, "play");
   await go(page, "Mi equipo");
   await look(page, "gear");
-  await press("Perfil");
+  await press(/^Perfil/);
   await heading("Perfil");
   await look(page, "profile");
   await press("Volver");
-  await press("Más opciones");
+  await press(/^Más opciones/);
   await heading("Más opciones");
   await look(page, "options");
   for (const name of ["Testeo", "Licencias"]) {
-    await press(name);
+    await press(new RegExp(`^${name}`));
     await heading(name);
     await look(page, name);
     await press("Volver");
   }
-  await press("Testeo");
+  await press(/^Testeo/);
   for (const name of ["Técnica", "Preguntas"]) {
     await page.getByRole("button", { name: new RegExp(`^${name}\\s*\\d+/`) }).click();
     await heading(name);

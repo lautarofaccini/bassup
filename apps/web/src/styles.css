@@ -632,9 +632,6 @@ a.button:active {
   .play .card {
     grid-row: span 2;
   }
-  .gear .bass {
-    grid-row: span 8;
-  }
   .play .tabs,
   .gear .bass {
     margin: 0;
@@ -732,8 +729,30 @@ a.button:active {
   .bass:first-child {
     margin-top: 0;
   }
+  .column {
+    gap: clamp(0.4rem, 1.4vh, 1rem);
+  }
+  .bass > svg {
+    max-height: 21vh;
+  }
+  .switch {
+    padding-block: clamp(0.1rem, 0.35vh, 0.4rem);
+  }
   .device {
-    padding-bottom: 0.3rem;
+    padding-bottom: clamp(0.2rem, 0.7vh, 0.6rem);
+  }
+  .ways > * {
+    padding-block: 0.1rem;
+  }
+  .device > * {
+    min-height: 2.4rem;
+    padding-block: 0;
+  }
+  .ways {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-column: 1 / -1;
   }
   .hero,
   .title {
@@ -984,7 +1003,7 @@ a.button:active {
 .bass:first-child {
   margin-top: -1rem;
 }
-.bass svg {
+.bass > svg {
   display: block;
   width: 100%;
 }
@@ -999,47 +1018,102 @@ a.button:active {
 .bass label {
   color: var(--paper);
 }
-.device {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding-bottom: 1rem;
-  border-bottom: var(--line);
-}
-.device p {
-  flex: 1;
-  font-size: 1.1rem;
-  font-weight: 700;
-}
-.device small {
+.hint {
   display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.25;
 }
-.device-choice {
-  flex: 0 1 15rem;
+label > .hint {
+  margin-top: -0.3rem;
+}
+.tuning {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+}
+.tuning > button {
+  border-color: var(--paper);
+}
+.column,
+.switches,
+.ways {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
   min-width: 0;
-  min-height: 2.75rem;
 }
-@media (max-width: 40rem) {
-  .device {
-    flex-wrap: wrap;
-  }
-  .device-choice {
-    order: 1;
-    flex: 1 1 100%;
+@media (min-width: 60rem) {
+  .ways {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-column: 1 / -1;
   }
 }
 .switches {
+  gap: 0;
+}
+.gear h2,
+.options h2 {
+  font-size: 1.15rem;
+}
+.switch {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-.switches .icon-button {
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.8rem;
   width: 100%;
-  height: 3.5rem;
+  padding: 0.35rem 0;
+  border-width: 0;
+  text-align: left;
 }
-.switches p {
-  grid-column: 1 / -1;
-  min-height: 1.4em;
+.switch:hover:enabled {
+  box-shadow: none;
+}
+.switches > .switch:not(:last-child):not(:has(+ .device)),
+.device {
+  border-bottom: 1px solid var(--steel);
+}
+/* The switch itself: filled and to the right when it is on. */
+.switch > i {
+  width: 3rem;
+  height: 1.6rem;
+  border: var(--line);
+  background: linear-gradient(var(--ink) 0 0) 3px center / 1rem 1rem no-repeat var(--paper);
+}
+.switch[aria-checked="true"] > i {
+  background-color: var(--red);
+  background-position-x: calc(100% - 3px);
+}
+.device {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.1rem 0 0.6rem 2.4rem;
+}
+.device-choice {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: 2.75rem;
+}
+.wide > span,
+.ways .button {
+  text-align: left;
+}
+
+.options section {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  align-items: end;
+  gap: 1rem;
 }
 
 .setup {
@@ -2614,17 +2688,6 @@ dialog::backdrop {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 2rem;
   }
-  .options form {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: end;
-    gap: clamp(0.5rem, 1.8vh, 1rem) 1.5rem;
-  }
-  .options .toggles {
-    grid-column: 1 / -1;
-  }
-  .options form {
-    margin: 0;
-  }
   .options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
@@ -2632,8 +2695,13 @@ dialog::backdrop {
   .options > :not(:nth-last-child(-n + 2)) {
     grid-column: 1 / -1;
   }
-  .switches [role="status"]:empty {
-    min-height: 0;
+  .options form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem;
+    margin: 0;
+  }
+  .options section {
+    gap: clamp(0.4rem, 1.5vh, 1rem);
   }
   .welcome {
     max-width: 62rem;

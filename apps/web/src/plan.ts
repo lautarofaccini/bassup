@@ -15,6 +15,7 @@ import {
   streak,
 } from "@bassup/core";
 import { SONG } from "@bassup/db";
+import { createMemo, createRoot } from "solid-js";
 import { history, type Training, training } from "./progress.ts";
 import { instrument, neckOptions, settings, tuning } from "./settings.ts";
 
@@ -26,8 +27,18 @@ export const disciplines = (): readonly DisciplineInfo[] => disciplineLibrary[se
 export const exerciseOf = (id: string): Exercise | undefined =>
   exerciseLibrary.find((each) => each.id === id);
 
-export const isPlayable = (exercise: Exercise): boolean =>
-  hasSteps(exercise, instrument(), tuning(), neckOptions(exercise));
+/** Looks at the whole neck for each exercise: only again when a setting changes. */
+const playableIds = createRoot(() =>
+  createMemo(() => {
+    const [kind, tuned] = [instrument(), tuning()];
+    const all = exercisesFor(settings.instrument);
+    return new Set(
+      all.filter((each) => hasSteps(each, kind, tuned, neckOptions(each))).map(({ id }) => id),
+    );
+  }),
+);
+
+export const isPlayable = ({ id }: Exercise): boolean => playableIds().has(id);
 
 /** Percent of right answers lately, or undefined if none was heard. */
 export function recentScore({ id }: Exercise): number | undefined {
@@ -37,11 +48,7 @@ export function recentScore({ id }: Exercise): number | undefined {
 
 /** What depends on what the player knows. */
 export function readLevels(passed: ReadonlySet<string>) {
-  const playable = new Set(
-    exercisesFor(settings.instrument)
-      .filter(isPlayable)
-      .map(({ id }) => id),
-  );
+  const playable = playableIds();
   const states = stepStates(disciplines(), passed, (id) => playable.has(id));
   const statesOf = ({ id }: DisciplineInfo) => states.get(id) ?? [];
   const candidates = (past: readonly ExerciseHistory[]): Candidate[] =>

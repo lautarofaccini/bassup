@@ -1,4 +1,5 @@
 import { Show } from "solid-js";
+import { Named } from "./fields.tsx";
 import { Icon } from "./icons.tsx";
 import { canInstall } from "./platform.ts";
 import { setSettings, settings, t } from "./settings.ts";
@@ -6,11 +7,13 @@ import { setSettings, settings, t } from "./settings.ts";
 /** Always the latest version. */
 const INSTALLER = "/desktop/Bassup-setup.exe";
 
-function DownloadLink() {
+function DownloadLink(props: { hint?: string }) {
   return (
     <a class="button" href={INSTALLER} download="Bassup-setup.exe">
       <Icon name="download" />
-      {t().download}
+      <span>
+        <Named name={t().download} hint={props.hint} />
+      </span>
     </a>
   );
 }
@@ -19,7 +22,7 @@ function DownloadLink() {
 export function Download() {
   return (
     <Show when={canInstall()}>
-      <DownloadLink />
+      <DownloadLink hint={t().hints.download} />
     </Show>
   );
 }

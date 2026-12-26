@@ -1,4 +1,4 @@
-import { STRING_COUNTS, tuningLibrary } from "@bassup/content";
+import { STRING_COUNTS } from "@bassup/content";
 import {
   NOTATIONS,
   type Note,
@@ -7,12 +7,12 @@ import {
   SPELLINGS,
   stringNumber,
 } from "@bassup/core";
-import { createSignal, For, type JSX, Show } from "solid-js";
+import { For, type JSX, Show } from "solid-js";
 import { isCalibrated } from "./calibration.ts";
 import { DeviceChoice } from "./DeviceChoice.tsx";
 import { Download } from "./Download.tsx";
-import { Choice } from "./fields.tsx";
-import { Icon, IconButton, type IconName, Segments } from "./icons.tsx";
+import { Choice, Switch, Way } from "./fields.tsx";
+import { Icon, Segments } from "./icons.tsx";
 import { thickness } from "./Neck.tsx";
 import { openName, shortName, tuningOptions } from "./names.ts";
 import { type Moves, PlaceScreen } from "./Shell.tsx";
@@ -84,11 +84,6 @@ function CustomTuning() {
   );
 }
 
-const tuningName = () => {
-  const found = tuningLibrary.find(({ id }) => id === settings.tuningId);
-  return found ? found.name[settings.language] : t().customTuning;
-};
-
 /** The strings, with their real thickness, and how to tune them. */
 function Strings(props: { onTune: () => void }) {
   const strings = () => tuning().strings;
@@ -96,10 +91,6 @@ function Strings(props: { onTune: () => void }) {
   const y = (string: number) => (strings().length - 1 - string) * 28 + 14;
   return (
     <section class="bass">
-      <div class="row">
-        <h2>{tuningName()}</h2>
-        <IconButton icon="fork" class="primary" label={t().tune} onClick={props.onTune} />
-      </div>
       <svg viewBox={`0 0 350 ${height()}`} aria-hidden="true">
         <For each={strings()}>
           {(note, string) => (
@@ -119,47 +110,27 @@ function Strings(props: { onTune: () => void }) {
         </For>
       </svg>
       <form onSubmit={(event) => event.preventDefault()}>
-        <Choice
-          label={t().tuning}
-          value={settings.tuningId}
-          options={[...tuningOptions(), [CUSTOM, t().customTuning]]}
-          onChange={(id) =>
-            id === CUSTOM
-              ? setCustomTuning(tuning().strings)
-              : setSettings({ tuningId: id, skippedStrings: [] })
-          }
-        />
+        <div class="tuning">
+          <Choice
+            label={t().tuning}
+            value={settings.tuningId}
+            options={[...tuningOptions(), [CUSTOM, t().customTuning]]}
+            onChange={(id) =>
+              id === CUSTOM
+                ? setCustomTuning(tuning().strings)
+                : setSettings({ tuningId: id, skippedStrings: [] })
+            }
+          />
+          <button type="button" class="primary" onClick={props.onTune}>
+            <Icon name="fork" />
+            {t().tune}
+          </button>
+        </div>
         <Show when={settings.tuningId === CUSTOM}>
           <CustomTuning />
         </Show>
       </form>
     </section>
-  );
-}
-
-/** A microphone or a camera: pressing its icon turns it on or off. */
-function Device(props: {
-  icon: IconName;
-  name: string;
-  state: string;
-  on: boolean;
-  onToggle: (on: boolean) => void;
-  children: JSX.Element;
-}) {
-  return (
-    <div class="device">
-      <IconButton
-        icon={props.icon}
-        label={props.name}
-        pressed={props.on}
-        onClick={() => props.onToggle(!props.on)}
-      />
-      <p>
-        {props.name}
-        <small>{props.state}</small>
-      </p>
-      {props.children}
-    </div>
   );
 }
 
@@ -179,9 +150,10 @@ export function Gear(
     onMore: () => void;
   },
 ): JSX.Element {
-  const inUse = (on: boolean) => (on ? t().isOn : t().isOff);
-  /** The name of the switch that was pressed last: an icon alone may not be enough. */
-  const [told, setTold] = createSignal<string | null>(null);
+  const listening = () => {
+    if (!settings.listens) return t().notListening;
+    return isCalibrated() ? t().hints.microphone : t().hints.notCalibrated;
+  };
   return (
     <PlaceScreen
       at="gear"
@@ -189,75 +161,79 @@ export function Gear(
       onTune={props.onTune}
       onInstrument={props.onInstrument}
     >
-      <Strings onTune={props.onTune} />
-      <Device
-        icon="mic"
-        name={t().microphone}
-        state={settings.listens ? (isCalibrated() ? t().isReady : t().notCalibrated) : t().isOff}
-        on={settings.listens}
-        onToggle={(on) => setSettings("listens", on)}
-      >
-        <Show when={settings.listens}>
-          <DeviceChoice kind="microphone" />
-          <IconButton icon="again" label={t().calibrateAgain} onClick={props.onCalibrate} />
-        </Show>
-      </Device>
-      <Show when={!settings.listens}>
-        <small>{t().notListening}</small>
-      </Show>
-      <Show when={settings.listens}>
-        <Device
-          icon="camera"
-          name={t().camera}
-          state={inUse(settings.camera)}
-          on={settings.camera}
-          onToggle={(on) => setSettings("camera", on)}
-        >
-          <Show when={settings.camera}>
-            <DeviceChoice kind="camera" />
-            <IconButton icon="eye" label={t().testCamera} onClick={props.onCamera} />
-          </Show>
-        </Device>
-      </Show>
-      <Segments
-        label={t().notation}
-        value={settings.notation}
-        options={NOTATIONS.map((each) => [each, t().notations[each]] as const)}
-        onChange={(notation) => setSettings("notation", notation)}
-      />
-      <Segments
-        label={t().spelling}
-        value={settings.spelling}
-        options={SPELLINGS.map((each) => [each, t().spellings[each]] as const)}
-        onChange={(spelling) => setSettings("spelling", spelling)}
-      />
-      <div class="switches">
-        <For each={SWITCHES}>
-          {([icon, setting, text]) => (
-            <IconButton
-              icon={icon}
-              label={t()[text]}
-              pressed={settings[setting]}
-              onClick={() => {
-                setSettings(setting, !settings[setting]);
-                setTold(
-                  `${t()[text]}: ${settings[setting] ? t().switchedOn : t().switchedOff}${setting === "bassControl" && settings[setting] ? `. ${t().gestures}` : ""}`,
-                );
-              }}
-            />
-          )}
-        </For>
-        <p role="status">{told()}</p>
+      <div class="column">
+        <Strings onTune={props.onTune} />
+        <Segments
+          label={t().notation}
+          shown
+          hint={t().hints.notation}
+          value={settings.notation}
+          options={NOTATIONS.map((each) => [each, t().notations[each]] as const)}
+          onChange={(notation) => setSettings("notation", notation)}
+        />
+        <Segments
+          label={t().spelling}
+          shown
+          hint={t().hints.spelling}
+          value={settings.spelling}
+          options={SPELLINGS.map((each) => [each, t().spellings[each]] as const)}
+          onChange={(spelling) => setSettings("spelling", spelling)}
+        />
       </div>
-      <Download />
-      <button type="button" class="wide" onClick={props.onProfile}>
-        <Icon name="user" />
-        {t().profile}
-      </button>
-      <button type="button" class="wide" onClick={props.onMore}>
-        <Icon name="gear" />
-        {t().more}
-      </button>
+      <div class="column">
+        <section class="switches">
+          <h2>{t().howItListens}</h2>
+          <Switch
+            icon="mic"
+            name={t().microphone}
+            hint={listening()}
+            on={settings.listens}
+            onChange={(on) => setSettings("listens", on)}
+          />
+          <Show when={settings.listens}>
+            <div class="device">
+              <DeviceChoice kind="microphone" />
+              <button type="button" onClick={props.onCalibrate}>
+                {isCalibrated() ? t().calibrateAgain : t().calibrateNow}
+              </button>
+            </div>
+            <Switch
+              icon="camera"
+              name={t().camera}
+              hint={t().hints.camera}
+              on={settings.camera}
+              onChange={(on) => setSettings("camera", on)}
+            />
+            <Show when={settings.camera}>
+              <div class="device">
+                <DeviceChoice kind="camera" />
+                <button type="button" onClick={props.onCamera}>
+                  {t().testCamera}
+                </button>
+              </div>
+            </Show>
+          </Show>
+        </section>
+        <section class="switches">
+          <h2>{t().whilePlaying}</h2>
+          <For each={SWITCHES}>
+            {([icon, setting, text]) => (
+              <Switch
+                icon={icon}
+                name={t()[text]}
+                hint={t().hints[text]}
+                on={settings[setting]}
+                onChange={(on) => setSettings(setting, on)}
+              />
+            )}
+          </For>
+        </section>
+      </div>
+      <div class="ways">
+        <Way icon="user" name={t().profile} hint={t().hints.profile} onClick={props.onProfile} />
+        <Way icon="gear" name={t().more} hint={t().hints.more} onClick={props.onMore} />
+        <Download />
+      </div>
     </PlaceScreen>
   );
 }

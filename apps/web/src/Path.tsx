@@ -1,5 +1,5 @@
 import type { DisciplineInfo, Exercise } from "@bassup/content";
-import { createSignal, For, Show } from "solid-js";
+import { createMemo, createRoot, createSignal, For, Show } from "solid-js";
 import { HelpButton } from "./Help.tsx";
 import { Icon, IconButton } from "./icons.tsx";
 import { moduleName } from "./names.ts";
@@ -23,7 +23,8 @@ const stepName = ({ exercise, bpm }: Step) => {
   return bpm === undefined ? name : `${name} · ${t().bpm(bpm)}`;
 };
 
-const levels = () => readLevels(passedIds(training()));
+/** Every step asks for them. */
+const levels = createRoot(() => createMemo(() => readLevels(passedIds(training()))));
 const known = (discipline: DisciplineInfo) =>
   t().stepsKnown(levels().doneOf(discipline), discipline.steps.length);
 
