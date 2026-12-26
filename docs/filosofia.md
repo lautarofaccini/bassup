@@ -98,7 +98,7 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 
 ## Pruebas con el bajo
 
-- Lo que haya que medir se pide en el **Modo testeo** de la app: se toca un botón, se toca el bajo y se comparte un reporte que ya dice en qué equipo se hizo, en pocos pasos.
+- Lo que haya que medir se pide en el **Modo testeo** de la app, y solo ahí. Recorre todos los ejercicios en lento y en rápido, enteros o por secciones, guarda cámara y sonido, y muestra los resultados. Lo que ya está respondido se saca. El reporte se comparte en pocos pasos y dice en qué equipo se hizo.
 - Antes de cada prueba, la app muestra y hace sonar un ejemplo. Cada parte se puede repetir sin hacer las otras.
 - Son pasajeras: la que ya contestó su pregunta se saca. Sus grabaciones ocupan lo menos posible.
 - Las grabaciones y los proyectos parecidos de otros sirven para mejorar el reconocimiento, respetando sus licencias.

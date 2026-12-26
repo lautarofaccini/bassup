@@ -21,4 +21,4 @@
 - La técnica se muestra y no se evalúa.
 - No se siguen los saltos escritos con palabras (D.C., D.S., Coda), los cambios de tempo dentro de un compás ni las notas de adorno.
 - Una vuelta no suma a la racha ni a los objetivos del día.
-- Los umbrales de tiempo y duración se probaron con sonidos sintéticos. Faltan [las pruebas con el bajo](../pruebas/tablaturas.md).
+- Los umbrales de tiempo y duración se probaron con sonidos sintéticos. Faltan [las pruebas con el bajo](../pruebas/modo-testeo.md).

@@ -1,9 +1,7 @@
 import type { AudioInput } from "@bassup/audio";
 import type { DisciplineInfo, Exercise } from "@bassup/content";
-import type { Trial } from "@bassup/content/trials";
 import { type InstrumentKind, songOfTab } from "@bassup/core";
 import { createSignal, lazy, Match, onCleanup, Show, Switch } from "solid-js";
-import type { TestResult } from "./AmpTest.tsx";
 import { createBack, leaving } from "./back.ts";
 import { Calibration, Dots } from "./Calibration.tsx";
 import { CameraCorner } from "./CameraCorner.tsx";
@@ -12,7 +10,7 @@ import type { Clip } from "./clips.ts";
 import { type Lesson, newLesson } from "./Help.tsx";
 import { Home } from "./Home.tsx";
 import { type JamPlan, planJam } from "./jam.ts";
-import { JAM_SECONDS, SONG_LOOP_SECONDS, TEST_SECONDS, TRIAL_SECONDS } from "./lengths.ts";
+import { JAM_SECONDS, SONG_LOOP_SECONDS, TEST_SECONDS } from "./lengths.ts";
 import { keepAwake, type Listening, openTuner, startListening } from "./listen.ts";
 import { Path } from "./Path.tsx";
 import { Play } from "./Play.tsx";
@@ -24,13 +22,13 @@ import {
   switchInstrument,
 } from "./progress.ts";
 import type { Progress } from "./questions.ts";
+import type { TestItem } from "./rounds.ts";
 import type { SessionPlan, SessionSummaryData } from "./Session.tsx";
 import { PLACES, type PlaceName } from "./Shell.tsx";
 import { saveSettings, setSettings, settings, t } from "./settings.ts";
 import { type KeptSong, newSong, type SongPlace, songs } from "./songs.ts";
 import { CHORD_SECONDS } from "./strumming.ts";
 import type { TempoSummaryData } from "./Tempo.tsx";
-import type { TrialReport } from "./Trials.tsx";
 import type { Take } from "./take.ts";
 import { Welcome } from "./Welcome.tsx";
 
@@ -55,12 +53,9 @@ const ProfileScreen = lazy(async () => ({ default: (await gearScreens()).Profile
 const Licenses = lazy(async () => ({ default: (await gearScreens()).Licenses }));
 const CameraCheck = lazy(async () => ({ default: (await gearScreens()).CameraCheck }));
 const Tuner = lazy(async () => ({ default: (await gearScreens()).Tuner }));
-const AmpTest = lazy(async () => ({ default: (await gearScreens()).AmpTest }));
-const TestSummary = lazy(async () => ({ default: (await gearScreens()).TestSummary }));
 const Trials = lazy(async () => ({ default: (await gearScreens()).Trials }));
-const TrialRun = lazy(async () => ({ default: (await gearScreens()).TrialRun }));
+const TrialRound = lazy(async () => ({ default: (await gearScreens()).TrialRound }));
 const Options = lazy(async () => ({ default: (await gearScreens()).Options }));
-const TrialSummary = lazy(async () => ({ default: (await gearScreens()).TrialSummary }));
 
 /** They are small, and nobody should wait for them later. */
 const PRELOAD_MS = 1500;
@@ -70,8 +65,8 @@ type FreeRequest = { kind: "free"; exercise: Exercise };
 type Request =
   | FreeRequest
   | { kind: "session"; plan: SessionPlan }
-  | { kind: "trial"; trial: Trial }
-  | { kind: "ampTest" }
+  /** To play, and the section to go back to. */
+  | { kind: "trial"; items: readonly TestItem[]; section: string | undefined }
   /** Learns again how loud the bass sounds, and nothing else. */
   | { kind: "calibrate" }
   | { kind: "jam"; plan: JamPlan }
@@ -82,8 +77,7 @@ const SECONDS = {
   free: 0,
   session: 0,
   calibrate: 0,
-  ampTest: TEST_SECONDS,
-  trial: TRIAL_SECONDS,
+  trial: 0,
   jam: JAM_SECONDS,
   song: 0,
 };
@@ -93,6 +87,7 @@ const LOOPS: Partial<Record<Request["kind"], number>> = {
   free: CHORD_SECONDS,
   session: CHORD_SECONDS,
   song: SONG_LOOP_SECONDS,
+  trial: TEST_SECONDS,
 };
 
 type Screen =
@@ -109,7 +104,6 @@ type Screen =
         | "profile"
         | "camera"
         | "options"
-        | "trials"
         | "licenses";
     }
   | { at: "play"; error?: string }
@@ -117,8 +111,8 @@ type Screen =
   | { at: "take"; source: { take: Take } | { clip: Clip } }
   | { at: "song"; song: KeptSong }
   | { at: "songRun"; song: KeptSong; listening: Listening }
-  | { at: "trial"; trial: Trial; listening: Listening }
-  | { at: "trialSummary"; report: TrialReport }
+  | { at: "trials"; section?: string | undefined; item?: string | undefined }
+  | { at: "trial"; items: readonly TestItem[]; section?: string | undefined; listening: Listening }
   | { at: "playing"; heard: number; input: AudioInput; gate: number; request: Request }
   | { at: "lesson"; lesson: Lesson; request: FreeRequest }
   | { at: "follow"; exercise: Exercise; past: Past }
@@ -128,9 +122,7 @@ type Screen =
   | { at: "practice"; exercise: Exercise; listening: Listening; past: Past }
   | { at: "tempo"; exercise: Exercise; listening: Listening; past: Past }
   | { at: "tempoSummary"; exercise: Exercise; summary: TempoSummaryData }
-  | { at: "test"; listening: Listening }
-  | { at: "summary"; exercise: Exercise; progress: Progress }
-  | { at: "testSummary"; result: TestResult };
+  | { at: "summary"; exercise: Exercise; progress: Progress };
 
 /** Where "back" goes. What is not here goes to the first place. */
 const PARENT: Partial<Record<Screen["at"], "path" | "play" | "gear" | "options" | "trials">> = {
@@ -147,9 +139,6 @@ const PARENT: Partial<Record<Screen["at"], "path" | "play" | "gear" | "options" 
   trials: "options",
   licenses: "options",
   trial: "trials",
-  trialSummary: "trials",
-  test: "trials",
-  testSummary: "trials",
   jam: "play",
   take: "play",
   song: "play",
@@ -166,9 +155,6 @@ const PLAYING = new Set<Screen["at"]>([
   "practice",
   "tempo",
   "trial",
-  "trialSummary",
-  "test",
-  "testSummary",
   "jam",
   "take",
   "songRun",
@@ -208,7 +194,11 @@ export function App() {
   function goBack() {
     const { at } = screen();
     const parent = PARENT[at];
-    if (at === "welcome" && before()) stay();
+    const tests = when("trials") ?? when("trial");
+    if (tests?.section) {
+      const isInside = "item" in tests && tests.item !== undefined;
+      show({ at: "trials", ...((isInside || at === "trial") && { section: tests.section }) });
+    } else if (at === "welcome" && before()) stay();
     else if (parent) show({ at: parent });
     else if (at === "tuner") go(place);
     else home();
@@ -249,8 +239,7 @@ export function App() {
         {
           recordSeconds: loop ?? SECONDS[request.kind],
           loops: loop !== undefined,
-          fixed: request.kind === "ampTest",
-          again: again || request.kind === "trial" || request.kind === "calibrate",
+          again: again || request.kind === "calibrate",
         },
         {
           onOpen(input) {
@@ -284,8 +273,10 @@ export function App() {
         closeCamera = useCamera(() => listening.input.now(), SONG_SECONDS);
         return move({ at: "songRun", song: request.song, listening });
       }
-      if (request.kind === "ampTest") return move({ at: "test", listening });
-      if (request.kind === "trial") return move({ at: "trial", trial: request.trial, listening });
+      if (request.kind === "trial") {
+        closeCamera = useCamera(() => listening.input.now(), TEST_SECONDS, 1, "filmsTests");
+        return move({ at: "trial", items: request.items, section: request.section, listening });
+      }
       if (request.kind === "session") return move({ at: "session", plan: request.plan, listening });
       const { exercise } = request;
       const past = await loadPast(exercise);
@@ -515,24 +506,21 @@ export function App() {
             />
           )}
         </Match>
-        <Match when={screen().at === "trials"}>
-          <Trials
-            onStart={(trial) => start({ kind: "trial", trial })}
-            onAmpTest={() => start({ kind: "ampTest" })}
-            onBack={goBack}
-          />
-        </Match>
-        <Match when={when("trial")} keyed>
-          {({ trial, listening }) => (
-            <TrialRun
-              trial={trial}
-              listening={listening}
-              onFinish={(report) => show({ at: "trialSummary", report })}
+        <Match when={when("trials")}>
+          {(now) => (
+            <Trials
+              section={now().section}
+              item={now().item}
+              onOpen={(section, item) => show({ at: "trials", section, item })}
+              onStart={(items, section) => start({ kind: "trial", items, section })}
+              onBack={goBack}
             />
           )}
         </Match>
-        <Match when={when("trialSummary")} keyed>
-          {({ report }) => <TrialSummary report={report} onBack={() => show({ at: "trials" })} />}
+        <Match when={when("trial")} keyed>
+          {({ items, listening }) => (
+            <TrialRound items={items} listening={listening} onFinish={goBack} />
+          )}
         </Match>
         <Match when={when("session")} keyed>
           {({ plan, listening }) => (
@@ -604,28 +592,11 @@ export function App() {
             />
           )}
         </Match>
-        <Match when={when("test")} keyed>
-          {({ listening }) => (
-            <AmpTest
-              listening={listening}
-              onFinish={(result) => show({ at: "testSummary", result })}
-            />
-          )}
-        </Match>
         <Match when={when("summary")}>
           {(now) => (
             <Summary
               progress={now().progress}
               onAgain={() => start({ kind: "free", exercise: now().exercise })}
-              onBack={goBack}
-            />
-          )}
-        </Match>
-        <Match when={when("testSummary")}>
-          {(now) => (
-            <TestSummary
-              result={now().result}
-              onAgain={() => start({ kind: "ampTest" })}
               onBack={goBack}
             />
           )}

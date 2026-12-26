@@ -32,7 +32,7 @@ const languages = Object.keys(LANGUAGES) as Language[];
 
 /** Each field falls back alone, so an old or broken value never blocks the app. */
 const schema = v.object({
-  /** These, `listens` and `camera` stay on this device. The rest belongs to the profile. */
+  /** These, `listens`, `camera` and `filmsTests` stay on this device. The rest belongs to the profile. */
   welcomed: v.fallback(v.boolean(), true),
   /** Recommends the desktop app at the start. */
   offersDesktop: v.fallback(v.boolean(), true),
@@ -81,6 +81,8 @@ const schema = v.object({
   listens: v.fallback(v.boolean(), true),
   /** The camera checks where each note is played. */
   camera: v.fallback(v.boolean(), true),
+  /** The test mode films what is played. */
+  filmsTests: v.fallback(v.boolean(), true),
   /** Minutes of the daily practice. Null has no end. */
   minutes: v.fallback(v.nullable(v.picklist(MINUTES)), 5),
   /** Seconds for each question when the app does not listen. */
@@ -174,7 +176,7 @@ export function profileSettings(): Record<string, unknown> {
 
 /** What stays on this device. */
 function ofThisDevice() {
-  const { welcomed, offersDesktop, profileId, listens, camera } = settings;
+  const { welcomed, offersDesktop, profileId, listens, camera, filmsTests } = settings;
   const { deviceId, cameraId, deviceName, cameraName } = settings;
   return {
     welcomed,
@@ -182,6 +184,7 @@ function ofThisDevice() {
     profileId,
     listens,
     camera,
+    filmsTests,
     deviceId,
     cameraId,
     deviceName,

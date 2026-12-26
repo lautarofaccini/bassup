@@ -27,4 +27,4 @@
 
 ## Límites conocidos
 
-- Los silencios dependen de que el detector no repita una nota que quedó sonando. Hay que medirlo con el bajo: [práctica diaria](../pruebas/practica-diaria.md), punto 7.
+- Los silencios dependen de que el detector no repita una nota que quedó sonando. Hay que medirlo con el bajo: [modo testeo](../pruebas/modo-testeo.md).

@@ -56,7 +56,7 @@ La red y sus umbrales se eligieron con ese mismo guitarrista, así que con otros
 - **La dirección de la púa no se comprueba**: con guitarristas nuevos se acierta el 77 %, y corregiría mal una de cada cuatro.
 - Una cuerda apagada se confunde más si otra suena a su octava.
 - Los ligados y los slides no tienen púa: no se cuentan como notas nuevas.
-- Falta probar con distorsión, y con la guitarra y el micrófono de cada uno: [prueba](../pruebas/guitarra.md).
+- Falta probar con distorsión, y con la guitarra y el micrófono de cada uno: [prueba](../pruebas/modo-testeo.md).
 
 ## Repetirlo
 

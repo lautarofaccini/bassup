@@ -62,7 +62,7 @@ test("a tablature is opened, practised in parts and kept", async ({ baseURL }, i
 });
 
 test("tells how a pass of the tablature went", async ({ baseURL }, info) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const wav = info.outputPath("pass.wav");
   // The same note on every beat of 80 BPM: whenever the count starts, some of them fit.
   const beat = 60 / 80;
@@ -96,6 +96,20 @@ test("tells how a pass of the tablature went", async ({ baseURL }, info) => {
     await page.getByRole("button", { name: "Volver" }).click();
     await go(page, "Hoy");
     await expect(page.getByRole("heading", { name: "Racha: 1 día" })).toBeVisible();
+
+    // The test mode plays it too, and does not change where it was left.
+    await go(page, "Mi equipo");
+    await page.getByRole("button", { name: "Más opciones" }).click();
+    await page.getByRole("button", { name: "Testeo" }).click();
+    await page.getByLabel("Filmar con la cámara").uncheck();
+    await page.getByRole("button", { name: /^Improvisar y tablaturas/ }).click();
+    await page.getByRole("button", { name: /^Empezar: (Riff|Pulse)/ }).click();
+    await expect(page.getByText("Rápido · 100 %")).toBeVisible({ timeout: 90_000 });
+    await page.getByRole("button", { name: "Terminar" }).click();
+    await expect(page.locator(".tested li").last()).toContainText(/Lento: \d\/4/);
+    await page.reload();
+    await go(page, "Tocar");
+    await expect(page.locator(".kept li")).toHaveCount(1);
   });
 });
 

@@ -1,6 +1,20 @@
-import { type Instrument, midiAt, parseNote, positionsOf, type Tuning } from "@bassup/core";
+import {
+  type Instrument,
+  midiAt,
+  type Position,
+  parseNote,
+  positionsOf,
+  type Tuning,
+} from "@bassup/core";
 import { describe, expect, test } from "vitest";
-import { createNeckView, findTouch, middleTips, type NeckMarks, type Point } from "../src/index.ts";
+import {
+  createNeckView,
+  type NeckMarks,
+  type NeckView,
+  type Point,
+  type Tips,
+  touchOf,
+} from "../src/index.ts";
 
 /** A neck seen in perspective: the nut is far and fret 12 is near. */
 const marks: NeckMarks = {
@@ -23,6 +37,11 @@ const view = (from = marks, strings = 4) => {
   if (!made) throw new Error("Not a neck");
   return made;
 };
+const findTouch = (neck: NeckView, frames: readonly Tips[], places: readonly Position[]) =>
+  touchOf(
+    frames.map((tips) => tips.map(neck.spotOf)),
+    places,
+  );
 const away: Point = { x: 0.1, y: 0.9 };
 
 test("the marks are the corners, and every place goes to the picture and back", () => {
@@ -103,10 +122,4 @@ test("two fingers on the same place leave a doubt", () => {
   const places = [{ string: 1, fret: 5 }];
   const tips = [at(3), at(4.6), at(4.65), at(8)];
   expect(findTouch(view(), [tips], places)).toMatchObject({ finger: 2, isSure: false });
-});
-
-test("a frame with an error does not move the fingertips", () => {
-  const frame = (x: number) => [{ x, y: 0.5 }];
-  expect(middleTips([frame(0.4), frame(0.41), frame(0.9)])).toEqual([{ x: 0.41, y: 0.5 }]);
-  expect(middleTips([])).toEqual([]);
 });

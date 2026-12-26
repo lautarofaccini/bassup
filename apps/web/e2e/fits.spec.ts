@@ -50,6 +50,12 @@ for (const kind of ["bass", "guitar"] as const) {
       await press("Testeo");
       await heading("Testeo");
       await fits(page, "trials");
+      for (const name of ["Técnica", "Preguntas"]) {
+        await press(new RegExp(`^${name}\\s*\\d+/`));
+        await heading(name);
+        await fits(page, `trials: ${name}`);
+        await press("Volver");
+      }
       await press("Volver");
       await press("Volver");
       await press("Cámara");

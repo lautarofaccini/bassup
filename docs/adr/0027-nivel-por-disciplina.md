@@ -38,4 +38,4 @@ Evento nuevo `level.assessed`, y tabla derivada `assessed`. Una versión anterio
 
 ## Qué falta medir
 
-Los umbrales y los 12 segundos son un punto de partida. [La prueba](../pruebas/nivel.md) dice qué anotar.
+Los umbrales y los 12 segundos son un punto de partida. El [modo testeo](../pruebas/modo-testeo.md) lo pregunta.

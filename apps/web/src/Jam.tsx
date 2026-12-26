@@ -31,11 +31,13 @@ interface JamProps {
   plan: JamPlan;
   listening: Listening;
   onFinish: (take: Take | null) => void;
+  /** In a test it ends by itself, and the input keeps the latest sound. */
+  seconds?: number;
 }
 
 /** With the camera on, it starts once it sees the neck: what it did not see is lost. */
 export function Jam(props: JamProps) {
-  const [isReady, setIsReady] = createSignal(!settings.camera);
+  const [isReady, setIsReady] = createSignal(!settings.camera || props.seconds !== undefined);
   let timer: ReturnType<typeof setTimeout> | undefined;
   createEffect(() => {
     const state = sight()?.state();
@@ -46,18 +48,22 @@ export function Jam(props: JamProps) {
   });
   onCleanup(() => clearTimeout(timer));
   return (
-    <Show when={isReady()} fallback={<CameraWait {...props} onStart={() => setIsReady(true)} />}>
+    <Show
+      when={isReady()}
+      fallback={<CameraWait onStop={() => props.onFinish(null)} onStart={() => setIsReady(true)} />}
+    >
       <Playing {...props} />
     </Show>
   );
 }
 
-function CameraWait(props: JamProps & { onStart: () => void }) {
+/** Until it finds the neck. */
+export function CameraWait(props: { onStart: () => void; onStop: () => void }) {
   return (
     <main class="stage jam">
       <header>
         <span>{t().camera}</span>
-        <IconButton icon="close" label={t().stop} onClick={() => props.onFinish(null)} />
+        <IconButton icon="close" label={t().stop} onClick={() => props.onStop()} />
       </header>
       <section class="prompt">
         <Show when={sight()} keyed fallback={<p role="status">{t().openingCamera}</p>}>
@@ -84,9 +90,9 @@ function Playing(props: JamProps) {
   const bar = barSeconds(bpm);
   const lead = LEAD + BEATS * beat;
   /** Whole bars that fit in the recording. */
-  const longest = Math.floor((JAM_SECONDS - lead - beat) / bar);
+  const longest = Math.floor(((props.seconds ?? JAM_SECONDS) - lead - beat) / bar);
 
-  input.record(true);
+  if (!props.seconds) input.record(true);
   const recordedFrom = input.now();
   const [isEnding, setIsEnding] = createSignal(false);
   /** The camera may take longer to open than who does not wait for it. */
@@ -156,10 +162,11 @@ function Playing(props: JamProps) {
     if (isEnding()) return;
     setIsEnding(true);
     halt();
-    input.record(false);
+    const to = input.now();
+    if (!props.seconds) input.record(false);
     const film = (await endFilm?.()) ?? null;
     const { inputLatencyMs } = input.report();
-    const recording = await input.recording();
+    const recording = await (props.seconds ? input.sound(recordedFrom, to) : input.recording());
     if (!recording || !hasPlayed) return props.onFinish(null);
     const frames = sight()?.frames(recordedFrom) ?? [];
     props.onFinish({

@@ -47,6 +47,6 @@ Los números son un criterio inicial, no una medición.
 
 ## Límites
 
-- **La mano derecha todavía no se comprueba.** Falta medirlo: la prueba «Cámara: dedos de la mano derecha» del testeo graba notas con dedo conocido.
+- **La mano derecha todavía no se comprueba.** Falta medirlo: las partes de la mano derecha del testeo graban notas con dedo conocido.
 - Una frase con acentos escritos se trata igual que una sin ellos.
 - Solo índice y mayor. Quedan afuera el pulgar, el anular y la púa.

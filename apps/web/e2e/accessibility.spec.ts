@@ -76,6 +76,14 @@ test("every screen can be used with any size, a keyboard or a screen reader", as
     await look(page, name);
     await press("Volver");
   }
+  await press("Testeo");
+  for (const name of ["Técnica", "Preguntas"]) {
+    await page.getByRole("button", { name: new RegExp(`^${name}\\s*\\d+/`) }).click();
+    await heading(name);
+    await look(page, `Testeo: ${name}`);
+    await press("Volver");
+  }
+  await press("Volver");
   await press("Volver");
   await withoutMicrophone(page);
   await practise(page, "Mástil", "Notas al azar");

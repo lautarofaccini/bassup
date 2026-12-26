@@ -50,10 +50,10 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/desktop\//],
         globPatterns: ["**/*.{js,css,html,wasm,svg,png,woff2}"],
         // The camera and the formats of the tablatures weigh more than the rest: kept from their first use.
-        globIgnores: ["**/{vision_,CameraTrial,sight,scores}*"],
+        globIgnores: ["**/{vision_,sight,scores}*"],
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/(vision_|CameraTrial|sight|scores|hand_landmarker)/,
+            urlPattern: /\/assets\/(vision_|sight|scores|hand_landmarker)/,
             handler: "CacheFirst",
             options: { cacheName: "camera" },
           },
