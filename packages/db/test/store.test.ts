@@ -1,6 +1,6 @@
 import sqlite3InitModule, { type Database } from "@sqlite.org/sqlite-wasm";
 import { beforeEach, expect, test } from "vitest";
-import { createEvent, type NewEvent, newId, type Payload } from "../src/events.ts";
+import { createEvent, type NewEvent, newId, type Payload, SONG } from "../src/events.ts";
 import { openStore, type Store } from "../src/store.ts";
 
 const sqlite3 = await sqlite3InitModule();
@@ -397,4 +397,25 @@ test("each instrument has its own progress, and the days are of the person", () 
   expect(store.history(profile, "guitar")).toMatchObject([{ exerciseId: "random", asked: 1 }]);
   expect(store.overview(profile, "guitar").items).toHaveLength(1);
   expect(store.lastStep(profile, "guitar", "triads")).toBeNull();
+});
+
+test("a tablature counts for the day of its instrument, and says nothing about the exercises", () => {
+  const pass = createEvent("song.recorded", profile, null, {
+    instrument: "bass",
+    speed: 70,
+    notes: 16,
+    right: 14,
+    extra: 1,
+    clean: false,
+    ms: 20_000,
+  });
+  store.append({ ...pass, occurredAt: NOON, tzOffsetMin: 0 });
+  expect(store.journey(profile, "bass", NOON - 1)).toEqual({
+    passed: [],
+    assessed: [],
+    practised: [{ exerciseId: SONG, answers: 1 }],
+    days: [20_000],
+  });
+  expect(store.journey(profile, "guitar", NOON - 1).practised).toEqual([]);
+  expect(store.overview(profile, "bass").days[0]).toMatchObject({ right: 0, ms: 20_000 });
 });

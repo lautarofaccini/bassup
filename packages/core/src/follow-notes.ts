@@ -130,6 +130,10 @@ export async function followNotes(
   }));
 }
 
+/** Of the answer: alone, it would take out notes that the others heard clearly. */
+const TRUST = 0.4;
+const sureOf = (odds: number) => 1 / (1 + Math.exp(-odds));
+
 /**
  * Follows the overtones of what may be a note, from before its pluck until it rings. A string
  * that was already sounding, or the noise of a hand, does not grow like a new note (ADR 0041).
@@ -149,5 +153,14 @@ export async function checkNotes(
     const sure = checked.get(at) ?? new Map<number, number>();
     checked.set(at, sure.set(midi, answer(inputs)[0] ?? 0));
   }
-  return [...checked].map(([at, sure]) => ({ at, sure }));
+  return maybe.map(({ at, sure }) => ({
+    at,
+    sure: new Map(
+      [...sure].map(([midi, heard]) => {
+        const followed = checked.get(at)?.get(midi);
+        if (followed === undefined) return [midi, heard];
+        return [midi, sureOf((1 - TRUST) * oddsOf(heard) + TRUST * oddsOf(followed))];
+      }),
+    ),
+  }));
 }

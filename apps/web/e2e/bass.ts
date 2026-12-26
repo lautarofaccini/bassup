@@ -17,6 +17,8 @@ interface Pluck {
   length?: number;
   /** Another note in the middle, without a new pluck. */
   hammer?: number;
+  /** When it comes, in seconds from the pluck. By default, halfway. */
+  hammerAt?: number;
   /** A strum has many at once. */
   volume?: number;
 }
@@ -39,7 +41,8 @@ export const CALIBRATION: Pluck[] = [3, 4.2, 5.4].map((at) => ({ at, midi: 33 })
 export function writeBass(path: string, notes: Pluck[], seconds: number) {
   const samples = new Float32Array(seconds * RATE);
   let noise = 1;
-  for (const { at, midi, length = 0.9, hammer = midi ?? 0, volume = 0.2 } of notes) {
+  for (const { at, midi, length = 0.9, hammer = midi ?? 0, ...note } of notes) {
+    const { hammerAt = length / 2, volume = 0.2 } = note;
     const start = Math.round(at * RATE);
     if (midi === null) {
       for (let i = 0; i < 0.06 * RATE; i++) {
@@ -51,7 +54,7 @@ export function writeBass(path: string, notes: Pluck[], seconds: number) {
     let turns = 0;
     for (let i = 0; i < length * RATE && start + i < samples.length; i++) {
       const t = i / RATE;
-      turns += midiToHz(t < length / 2 ? midi : hammer) / RATE;
+      turns += midiToHz(t < hammerAt ? midi : hammer) / RATE;
       const fade = Math.min(1, (length - t) / 0.05);
       let x = 0;
       for (let k = 1; k <= 8; k++) {

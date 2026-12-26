@@ -27,8 +27,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 
 - [x] Ritmo: silencios, corcheas, síncopas, tresillos y semicorcheas.
 - [x] Técnica: permutaciones de dedos y cambios de posición.
-- [ ] Volumen parejo entre notas.
-- [ ] Bajar escalas e intervalos, y grados sueltos en una cuerda pedida.
+- [x] Volumen parejo entre notas, comparando cada nota con las iguales.
+- [ ] Bajar intervalos, y grados sueltos en una cuerda pedida.
 - [x] Demostración antes de un ejercicio con metrónomo nuevo, y a pedido.
 - [ ] Demostraciones en los demás ejercicios.
 - [x] Líneas de bajo sobre una progresión y temas cortos.
@@ -59,7 +59,8 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [ ] Duración: cuándo se apaga cada nota. Separa un silencio de una cuerda que quedó sonando.
 - [x] Ligados, bends y vibrato por la curva de altura, en el modo testeo ([ADR 0025](adr/0025-tecnicas.md)).
 - [ ] Slides con el celular.
-- [ ] Ejercicios de hammer-on, pull-off, slide y bend.
+- [x] Ejercicios de hammer-on, pull-off, slide, bend y vibrato.
+- [ ] Probar esos ejercicios con el bajo.
 - [ ] Tapping: el sonido solo no lo reconoce.
 - [x] Golpe muteado, sin nota.
 - [ ] Medirlo con grabaciones reales.
@@ -76,7 +77,7 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [x] Medirlo con un riff rápido del dueño ([ADR 0040](adr/0040-escribir-lo-que-se-toco.md)).
 - [x] Escribir menos notas de más, siguiendo cada una ([ADR 0041](adr/0041-seguir-cada-nota.md)).
 - [x] Guardar el video.
-- [ ] No perder las notas más graves en un riff rápido.
+- [x] Perder menos notas graves en un riff rápido ([ADR 0042](adr/0042-escuchar-todo-el-sonido.md)). Escribe más notas de más.
 - [ ] Medirlo con el celular y con otra música.
 - [ ] Más estilos de acompañamiento.
 
@@ -87,8 +88,9 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [x] Evaluar notas, tiempos, silencios y duraciones.
 - [ ] Medirlo con [el bajo](pruebas/tablaturas.md).
 - [ ] Evaluar técnicas.
-- [ ] Que sumen a la racha y a los objetivos del día.
-- [ ] Reproducir lo tocado con los errores marcados.
+- [x] Que sumen a la racha y a los objetivos del día.
+- [x] Reproducir lo tocado con los errores marcados.
+- [x] Volver a escuchar lo dudoso antes de marcar un error ([ADR 0042](adr/0042-escuchar-todo-el-sonido.md)).
 
 ## 8. Interfaz
 

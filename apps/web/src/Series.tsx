@@ -3,6 +3,7 @@ import {
   type PluckFinger,
   type Step,
   stringNumber,
+  type Technique,
   type TempoResult,
 } from "@bassup/core";
 import { createMemo, For, Show } from "solid-js";
@@ -14,6 +15,15 @@ import { t, tuning } from "./settings.ts";
 
 /** Places in each line, by notes per beat: the bars stay aligned. */
 const COLUMNS: Record<number, number> = { 1: 4, 2: 8, 3: 6, 4: 8 };
+
+/** How tablatures write it. */
+const SIGNS: Record<Technique, string> = {
+  hammer: "h",
+  pull: "p",
+  slide: "/",
+  bend: "b",
+  vibrato: "~",
+};
 
 /** Lines in sight: the one that is played and the next. */
 const LINES = 2;
@@ -71,6 +81,8 @@ export function Series(props: {
     return within === 0 ? beat + 1 : (t().offbeats[props.notesPerBeat]?.[within - 1] ?? "·");
   };
   const signOf = (note: number | null) => {
+    const how = note === null ? null : props.steps[note]?.how;
+    if (how) return SIGNS[how];
     const finger = note === null ? null : props.fingers?.[note];
     return finger ? pluckSign(finger) : "\u00a0";
   };

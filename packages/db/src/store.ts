@@ -29,6 +29,7 @@ import {
   newId,
   type Payload,
   SCHEMA_VERSION,
+  SONG,
 } from "./events.ts";
 import { migrations } from "./migrations.ts";
 
@@ -222,6 +223,7 @@ export function openStore(db: Database) {
   /** What an event was played with: it says it, or its session does. */
   function instrumentOf({ type, sessionId, payload }: NewEvent): string {
     if (type === "session.started") return payload.instrument.kind;
+    if (type === "song.recorded") return payload.instrument;
     if (type === "level.assessed" || type === "practice.followed") {
       return payload.instrument ?? FIRST_INSTRUMENT;
     }
@@ -309,25 +311,31 @@ export function openStore(db: Database) {
         for (const key of passed) know(key, 0);
         return;
       }
+      case "song.recorded":
+        return follow(SONG, 1, event.payload.ms);
       case "practice.followed": {
         const { exerciseId, questions, ms } = event.payload;
-        run(
-          query.insertInto("followed").values({
-            event_id: id,
-            ...owner,
-            exercise_id: exerciseId,
-            questions,
-            ms,
-            occurred_at: occurredAt,
-            day,
-          }),
-        );
-        return;
+        return follow(exerciseId, questions, ms);
       }
       case "profile.linked": // Taken into account before the rest.
       case "profile.deleted":
       case "calibration.recorded":
         return;
+    }
+
+    /** Practice that counts for the day and not for the skill. */
+    function follow(exerciseId: string, questions: number, ms: number) {
+      run(
+        query.insertInto("followed").values({
+          event_id: id,
+          ...owner,
+          exercise_id: exerciseId,
+          questions,
+          ms,
+          occurred_at: occurredAt,
+          day,
+        }),
+      );
     }
 
     function know(key: string, at: number) {

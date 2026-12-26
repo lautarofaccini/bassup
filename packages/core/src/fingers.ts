@@ -203,7 +203,7 @@ export function fingerSeries(
   const hasBars = series.some(({ slot }) => slot !== null);
   const bars: HandNote[][] = [];
   const at: [number, number][] = [];
-  for (const [i, { slot, at: where, finger }] of series.entries()) {
+  for (const [i, { slot, at: where, finger, how }] of series.entries()) {
     const [place] = where;
     if (!place) return series.map(() => ({ left: null, right: null }));
     const bar = hasBars ? Math.floor((slot ?? i) / places) : 0;
@@ -215,6 +215,7 @@ export function fingerSeries(
       at: ((slot ?? i) / notesPerBeat) * (60 / GOAL_BPM),
       beat: (slot ?? i) / notesPerBeat,
       inBar: ((slot ?? i) / notesPerBeat) % BEATS,
+      ...(how !== null && { how }),
       ...(finger !== null && { left: finger as Finger }),
     });
   }

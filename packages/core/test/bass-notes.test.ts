@@ -1,10 +1,7 @@
 import { expect, test } from "vitest";
 import {
   addHits,
-  BASS_INPUTS,
-  bassInputs,
   chooseNotes,
-  createSurroundings,
   FOLLOWED_INPUTS,
   findRises,
   followNotes,
@@ -56,22 +53,6 @@ test("finds when a string is plucked, also while another one rings", () => {
   for (const at of [0.5, 0.9, 1.3]) {
     expect(rises.some((rise) => Math.abs(rise - at) < 0.03)).toBe(true);
   }
-});
-
-test("the network is told how loud each thing is next to the loudest, whatever the volume", () => {
-  const sound = pluck([{ at: 0.5, midi: 33 }], 1, TAKE_RATE);
-  const around = createSurroundings(440);
-  const inputs = bassInputs(around(sound, 0.5))(33);
-  expect(inputs).toHaveLength(BASS_INPUTS);
-  const quiet = bassInputs(
-    around(
-      sound.map((x) => x / 10),
-      0.5,
-    ),
-  )(33);
-  inputs.forEach((x, i) => {
-    expect(quiet[i]).toBeCloseTo(x, 3);
-  });
 });
 
 const sure = (at: number, ...all: [number, number][]): MaybeNote => ({ at, sure: new Map(all) });

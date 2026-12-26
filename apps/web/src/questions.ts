@@ -30,6 +30,7 @@ const RANDOM = {
   shape: null,
   rings: false,
   finger: null,
+  how: null,
   first: true,
   last: true,
 } as const;

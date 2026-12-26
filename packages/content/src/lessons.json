@@ -252,6 +252,66 @@
     "exercises": ["position-shifts"]
   },
   {
+    "id": "volume",
+    "title": {
+      "es": "Volumen parejo",
+      "en": "Even volume"
+    },
+    "text": {
+      "es": "Que no se note con qué dedo tocaste. Cada nota tiene que sonar igual de fuerte: pulsá siempre en el mismo lugar de la cuerda y con el mismo recorrido.",
+      "en": "Nobody should be able to tell which finger you used. Every note has to be as loud: pluck at the same place of the string, with the same movement."
+    },
+    "exercises": ["even-volume"]
+  },
+  {
+    "id": "legato",
+    "title": {
+      "es": "Ligados",
+      "en": "Legato"
+    },
+    "text": {
+      "es": "Pulsá solo la primera nota. En el hammer-on, otro dedo cae de golpe sobre el traste. En el pull-off, el dedo que pisa tira apenas de la cuerda hacia abajo al salir, y el de atrás ya está puesto.",
+      "en": "Pluck only the first note. In a hammer-on, another finger falls hard on the fret. In a pull-off, the finger that presses pulls the string slightly down as it leaves, and the one behind is already in place."
+    },
+    "exercises": ["hammer-ons", "pull-offs", "hammer-pull"]
+  },
+  {
+    "id": "slides",
+    "title": {
+      "es": "Slides",
+      "en": "Slides"
+    },
+    "text": {
+      "es": "Pulsá la primera nota y llevá el mismo dedo hasta el otro traste sin dejar de apretar. Si aflojás en el camino, la segunda nota no suena.",
+      "en": "Pluck the first note and take the same finger to the other fret without letting go. If you loosen it on the way, the second note does not sound."
+    },
+    "exercises": ["slides"]
+  },
+  {
+    "id": "vibrato",
+    "title": {
+      "es": "Vibrato",
+      "en": "Vibrato"
+    },
+    "text": {
+      "es": "Con la nota sonando, mecé la cuerda con el dedo, siempre a la misma velocidad. Los dedos de atrás ayudan a empujar.",
+      "en": "While the note rings, rock the string with your finger, always at the same speed. The fingers behind help to push."
+    },
+    "exercises": ["vibrato"]
+  },
+  {
+    "id": "bends",
+    "title": {
+      "es": "Bend",
+      "en": "Bend"
+    },
+    "text": {
+      "es": "Pulsá y empujá la cuerda de costado hasta que suene como el traste siguiente. Empujá con tres dedos a la vez. Primero tocá el traste siguiente, para saber hasta dónde subir.",
+      "en": "Pluck and push the string sideways until it sounds like the next fret. Push with three fingers at once. Play the next fret first, to know how far to go."
+    },
+    "exercises": ["bends"]
+  },
+  {
     "id": "lines",
     "title": {
       "es": "Líneas de bajo",

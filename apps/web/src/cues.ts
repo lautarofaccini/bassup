@@ -43,6 +43,9 @@ const STRING_VOLUME = 0.9;
 /** Without the right hand, a note starts softer. */
 const LEGATO_VOLUME = 0.6;
 const BEND = 1;
+/** Semitones and turns in each second of a vibrato. */
+const SHAKE = 0.35;
+const SHAKES = 5;
 /** How fast a finger stops a string, in seconds. */
 const DAMP = 0.012;
 
@@ -54,6 +57,7 @@ export interface Sounding {
   readonly midi: number;
   readonly to?: number | undefined;
   readonly bends?: boolean;
+  readonly shakes?: boolean;
   readonly touch?: Touch;
   /** From 0 to 1. The usual one is that of a single string. */
   readonly volume?: number;
@@ -68,6 +72,7 @@ const TOUCHES: Partial<Record<NonNullable<TabNote["how"]>, Touch>> = {
 export const soundOf = ({ fret, how }: Pick<TabNote, "fret" | "how">) =>
   ({
     bends: how === "bend",
+    shakes: how === "vibrato",
     touch: fret === null ? "muted" : ((how && TOUCHES[how]) ?? "pluck"),
   }) satisfies Partial<Sounding>;
 
@@ -104,7 +109,7 @@ export function createCues() {
   /** Plays an example in so many seconds, like a bass would. */
   function strum(notes: readonly Sounding[], a4Hz: number, wait: number) {
     let end = 0;
-    for (const { at, length, midi, to, bends, touch = "pluck", ...note } of notes) {
+    for (const { at, length, midi, to, bends, shakes, touch = "pluck", ...note } of notes) {
       const start = context.currentTime + wait + at;
       const { sampleRate } = context;
       const samples = pluckString(midiToHz(midi, a4Hz), length + 0.15, sampleRate, touch);
@@ -122,6 +127,12 @@ export function createCues() {
         source.playbackRate.exponentialRampToValueAtTime(rate(midi + BEND), start + 0.45 * length);
         source.playbackRate.setValueAtTime(rate(midi + BEND), start + 0.6 * length);
         source.playbackRate.exponentialRampToValueAtTime(rate(midi), start + 0.85 * length);
+      }
+      if (shakes) {
+        for (let i = 1; i < 2 * SHAKES * length; i++) {
+          const way = i % 2 === 0 ? 0 : SHAKE;
+          source.playbackRate.linearRampToValueAtTime(rate(midi + way), start + i / (2 * SHAKES));
+        }
       }
       const gain = new GainNode(context, { gain: 0 });
       const volume = note.volume ?? (touch === "legato" ? LEGATO_VOLUME : STRING_VOLUME);

@@ -129,6 +129,7 @@ const es = {
   cameraSaw: (seen: number, all: number) => `La cámara vio tu mano en ${seen} de ${all} notas.`,
   playTake: "Escuchar lo que toqué",
   playTab: "Escuchar la tablatura",
+  hearPass: "Escuchar lo que tocaste",
   stopPlaying: "Parar",
   fromBar: "Desde el compás",
   toBar: "Hasta el compás",
@@ -171,6 +172,7 @@ const es = {
   takeSaved: "Guardada en Tocar.",
   discardTake: "Salir sin guardar",
   goals: "Objetivos de hoy",
+  songGoal: "Practicar una tablatura",
   howLong: "¿Cuánto tiempo tenés?",
   minutes: (minutes: number) => `${minutes} min`,
   noLimit: "Sin límite",
@@ -183,6 +185,13 @@ const es = {
   seesNeck: "Veo el mástil",
   otherPlace: (string: number, fret: number, asked: number) =>
     `La nota está bien, pero la vi en la ${string}ª cuerda, ${fret === 0 ? "al aire" : `traste ${fret}`}. Va en la ${asked}ª.`,
+  pluckedAgain: (notes: number) => (notes === 1 ? "1 nota sin ligar" : `${notes} notas sin ligar`),
+  shortBends: (notes: number) =>
+    notes === 1
+      ? "1 bend no llegó al traste siguiente"
+      : `${notes} bends no llegaron al traste siguiente`,
+  stillNotes: (notes: number) =>
+    notes === 1 ? "1 nota sin vibrato" : `${notes} notas sin vibrato`,
   otherStrings: (notes: number) =>
     notes === 1 ? "1 nota en otra cuerda" : `${notes} notas en otra cuerda`,
   findLevel: "Encontrar mi nivel",
@@ -339,6 +348,10 @@ const es = {
   streak: (runs: number, all: number) => `${runs} de ${all} para subir`,
   clean: "¡Perfecta!",
   notesRight: (right: number, all: number) => `${right} de ${all} notas`,
+  softNotes: (notes: number) =>
+    notes === 1 ? "1 nota más floja que el resto" : `${notes} notas más flojas que el resto`,
+  loudNotes: (notes: number) =>
+    notes === 1 ? "1 nota más fuerte que el resto" : `${notes} notas más fuertes que el resto`,
   drags: "Te vas quedando",
   rushes: "Te vas apurando",
   extraNotes: (notes: number) => (notes === 1 ? "1 nota de más" : `${notes} notas de más`),
@@ -591,6 +604,7 @@ const en: typeof es = {
   cameraSaw: (seen: number, all: number) => `The camera saw your hand on ${seen} of ${all} notes.`,
   playTake: "Listen to what I played",
   playTab: "Listen to the tablature",
+  hearPass: "Hear what you played",
   stopPlaying: "Stop",
   fromBar: "From bar",
   toBar: "To bar",
@@ -633,6 +647,7 @@ const en: typeof es = {
   takeSaved: "Kept in Play.",
   discardTake: "Leave without keeping",
   goals: "Goals for today",
+  songGoal: "Practise a tablature",
   howLong: "How much time do you have?",
   minutes: (minutes) => `${minutes} min`,
   noLimit: "No limit",
@@ -645,6 +660,13 @@ const en: typeof es = {
   seesNeck: "I see the neck",
   otherPlace: (string, fret, asked) =>
     `The note is right, but I saw it on string ${string}, ${fret === 0 ? "open" : `fret ${fret}`}. It goes on string ${asked}.`,
+  pluckedAgain: (notes) => (notes === 1 ? "1 note not slurred" : `${notes} notes not slurred`),
+  shortBends: (notes) =>
+    notes === 1
+      ? "1 bend did not reach the next fret"
+      : `${notes} bends did not reach the next fret`,
+  stillNotes: (notes) =>
+    notes === 1 ? "1 note without vibrato" : `${notes} notes without vibrato`,
   otherStrings: (notes) =>
     notes === 1 ? "1 note on another string" : `${notes} notes on another string`,
   findLevel: "Find my level",
@@ -786,6 +808,10 @@ const en: typeof es = {
   streak: (runs, all) => `${runs} of ${all} to speed up`,
   clean: "Perfect!",
   notesRight: (right, all) => `${right} of ${all} notes`,
+  softNotes: (notes) =>
+    notes === 1 ? "1 note softer than the rest" : `${notes} notes softer than the rest`,
+  loudNotes: (notes) =>
+    notes === 1 ? "1 note louder than the rest" : `${notes} notes louder than the rest`,
   drags: "You are slowing down",
   rushes: "You are speeding up",
   extraNotes: (notes) => (notes === 1 ? "1 extra note" : `${notes} extra notes`),

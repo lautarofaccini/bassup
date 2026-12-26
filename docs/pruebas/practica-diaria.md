@@ -67,3 +67,15 @@ Con la cámara, anotar también en cuántas notas dice que vio la mano, y si la 
 2. Tocar mal una nota a propósito y después corregirla.
 
 Anotar si el tempo sube a un ritmo que te interese, si ves el cambio de nota a tiempo y si el aviso se va cuando corregís.
+
+Al terminar una serie, anotar si marcó como error una nota que tocaste bien, y si tardó en mostrar el resultado.
+
+## 12. Ligados, slides, vibrato, bends y volumen
+
+Están en **Camino**, en **Técnica**. Hacer dos series de cada uno.
+
+1. En los ligados y slides, tocar una serie bien y otra pulsando todas las notas.
+2. En vibrato y bends, tocar una serie bien y otra sin mover la nota.
+3. En **Volumen parejo**, tocar una serie pareja y otra con dos notas flojas.
+
+Anotar qué dijo la app en cada serie.

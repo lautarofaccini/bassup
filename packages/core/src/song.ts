@@ -179,6 +179,8 @@ export interface SongResult {
   /** Moments that are judged. */
   readonly asked: number;
   readonly extra: number;
+  /** Of the equipment and the player together, in seconds. */
+  readonly delay: number;
   readonly clean: boolean;
 }
 
@@ -282,6 +284,7 @@ export function judgeSong(
     right,
     asked: judged,
     extra,
+    delay: offset,
     clean: judged > 0 && right - extra >= CLEAN * judged,
   };
 }

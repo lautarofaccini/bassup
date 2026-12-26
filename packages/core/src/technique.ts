@@ -62,10 +62,19 @@ const BEND_RISE = 0.25;
 const BEND_LONGEST_RISE = 3;
 const BEND_HOLD = 0.06;
 /** A vibrato swings at least this many semitones, this many times, this fast. */
-const SWING = 0.13;
 const SWINGS = 4;
-const SLOWEST_SWING = 0.4;
-const FASTEST_SWING = 0.04;
+interface Swing {
+  readonly swing: number;
+  readonly slowest: number;
+  readonly fastest: number;
+  /** Half of the time that is averaged, in seconds. */
+  readonly smooth: number;
+}
+const WIDE: Swing = { swing: 0.13, slowest: 0.4, fastest: 0.04, smooth: 0 };
+/** That of a bass is often this narrow: it has to be a regular one. */
+const NARROW: Swing = { swing: 0.05, slowest: 0.3, fastest: 0.06, smooth: 0.01 };
+/** The string that is let go loses its pitch, in seconds. */
+const RELEASE = 0.03;
 /** What is left of a note wobbles: a bend sounds at least this loud next to it. */
 const BEND_LEVEL = 0.12;
 /** The pluck itself starts out of tune, in seconds. */
@@ -130,7 +139,8 @@ export function findTechniques(
   const held = heldPitches(curve);
   for (const [i, part] of held.entries()) {
     const sound = curve.slice(part.first, part.last + 1);
-    const bend = findVibrato(sound, gate) ?? findBend(sound, gate);
+    const bend =
+      findVibrato(sound, gate, WIDE) ?? findVibrato(sound, gate, NARROW) ?? findBend(sound, gate);
     if (bend) events.push(bend);
 
     const before = held[i - 1];
@@ -197,27 +207,53 @@ function keeps(curve: readonly CurveMoment[], before: Held, after: Held): number
   return Math.min(...levels.slice(usual)) / (median(levels.slice(0, usual)) || 1);
 }
 
+/** The pitch around a moment. */
+function average(part: readonly CurveMoment[], index: number, reach: number): number | null {
+  const center = part[index];
+  if (!center || center.midi === null) return null;
+  let sum = center.midi;
+  let count = 1;
+  for (const way of [-1, 1]) {
+    for (let i = index + way; ; i += way) {
+      const next = part[i];
+      if (!next || Math.abs(next.at - center.at) > reach) break;
+      if (next.midi === null) continue;
+      sum += next.midi;
+      count++;
+    }
+  }
+  return sum / count;
+}
+
 /** The pitch goes up and down again and again. */
-function findVibrato(part: readonly CurveMoment[], gate: number): TechniqueEvent | null {
+function findVibrato(
+  part: readonly CurveMoment[],
+  gate: number,
+  { swing, slowest, fastest, smooth }: Swing,
+): TechniqueEvent | null {
+  const end = (part.at(-1)?.at ?? 0) - (smooth > 0 ? RELEASE : 0);
   const start = part[0]?.at ?? 0;
   const loudest = Math.max(...part.map(({ level }) => level));
   const turns: { at: number; midi: number }[] = [];
   let edge: { at: number; midi: number } | null = null;
   let way = 0;
-  for (const { at, midi, level } of part) {
-    if (midi === null || at - start < PLUCK) continue;
+  for (const [i, { at, level }] of part.entries()) {
+    if (at - start < PLUCK || at > end) continue;
     if (level < Math.max(gate / 2, BEND_LEVEL * loudest)) continue;
+    const midi = average(part, i, smooth);
+    if (midi === null) continue;
     edge ??= { at, midi };
-    if (way === 0 ? Math.abs(midi - edge.midi) >= SWING : (edge.midi - midi) * way >= SWING) {
+    if (way === 0 ? Math.abs(midi - edge.midi) >= swing : (edge.midi - midi) * way >= swing) {
       way = Math.sign(midi - edge.midi);
       turns.push(edge);
       edge = { at, midi };
     } else if (way !== 0 && (midi - edge.midi) * way > 0) edge = { at, midi };
   }
+  if (edge && smooth > 0) turns.push(edge);
   let run = 1;
   for (const [i, { at }] of turns.entries()) {
     const wait = at - (turns[i - 1]?.at ?? Number.NEGATIVE_INFINITY);
-    run = wait >= FASTEST_SWING && wait <= SLOWEST_SWING ? run + 1 : 1;
+    run = wait >= fastest && wait <= slowest ? run + 1 : 1;
     if (run < SWINGS) continue;
     const swings = turns.slice(i - SWINGS + 1, i + 1).map(({ midi }) => midi);
     const first = turns[i - SWINGS + 1]?.at ?? at;

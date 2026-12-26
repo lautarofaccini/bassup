@@ -1,6 +1,6 @@
 # ADR 0040: Escribir mejor lo que se tocó
 
-- Estado: aceptado. El [ADR 0041](0041-seguir-cada-nota.md) agrega un paso que saca notas de más
+- Estado: aceptado. El [ADR 0041](0041-seguir-cada-nota.md) agrega un paso que saca notas de más, y el [ADR 0042](0042-escuchar-todo-el-sonido.md) reemplaza las redes
 - Fecha: 2026-12-25
 - Cambia: [ADR 0029](0029-improvisar.md) en cómo se escribe la tablatura del bajo
 
@@ -70,4 +70,4 @@ La cámara, con otra grabación del dueño con video y posiciones pedidas. Se da
 
 ## Repetirlo
 
-`node --max-old-space-size=8000 scripts/train-bass-hearing.mjs <carpeta de GuitarSet>` entrena las redes y escribe `packages/content/src/bass-hearing.json`. El azar cambia el resultado: hay que medirlo antes de reemplazar el archivo.
+Las redes de ahora se entrenan como dice el [ADR 0042](0042-escuchar-todo-el-sonido.md).

@@ -322,6 +322,61 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
   });
 });
 
+for (const [name, notes, expected] of [
+  [
+    "one pluck and a hammer-on",
+    (at: number) => [{ at, midi: 33, length: 1.1, hammer: 35, hammerAt: 0.75 }],
+    /¡(Perfecta|Bien)!/,
+  ],
+  [
+    "two plucks",
+    // Without a silence between them.
+    (at: number) => [
+      { at, midi: 33, length: 0.7 },
+      { at: at + 0.75, midi: 35, length: 0.35 },
+    ],
+    /4 notas sin ligar/,
+  ],
+] as const) {
+  test(`the exercise of hammer-ons hears ${name}`, async ({ baseURL }, info) => {
+    test.setTimeout(120_000);
+    const wav = info.outputPath("hammer.wav");
+    const played = Array.from({ length: 50 }, (_, i) => notes(9.1 + 1.5 * i)).flat();
+    writeBass(wav, [...CALIBRATION, ...played], 90);
+    await openWith(wav, baseURL, async (page) => {
+      const { shows } = await watchTexts(page);
+      await practise(page, "Técnica", "Hammer-on");
+      await page.getByLabel("BPM").fill("40");
+      await page.getByLabel("BPM").press("Enter");
+      await expect(page.getByRole("heading", { name: "Tu turno" })).toBeVisible({
+        timeout: 25_000,
+      });
+      await expect(page.locator(".stage").getByText(expected)).toBeVisible({ timeout: 40_000 });
+      await shows("Hammer-on");
+    });
+  });
+}
+
+test("tells the notes that are softer than the rest", async ({ baseURL }, info) => {
+  test.setTimeout(120_000);
+  const wav = info.outputPath("volume.wav");
+  // At 60 BPM, in eighth notes: one of every four is almost lost.
+  const notes = Array.from({ length: 120 }, (_, i) => ({
+    at: 9.1 + i / 2,
+    midi: 36,
+    length: 0.4,
+    volume: i % 4 === 3 ? 0.05 : 0.2,
+  }));
+  writeBass(wav, [...CALIBRATION, ...notes], 80);
+  await openWith(wav, baseURL, async (page) => {
+    await practise(page, "Técnica", "Volumen parejo");
+    await expect(page.getByRole("heading", { name: "Tu turno" })).toBeVisible({ timeout: 25_000 });
+    await expect(page.locator(".stage").getByText("2 notas más flojas que el resto")).toBeVisible({
+      timeout: 40_000,
+    });
+  });
+});
+
 test("counts what is played during the rests", async ({ baseURL }, info) => {
   test.setTimeout(120_000);
   const wav = info.outputPath("rests.wav");
