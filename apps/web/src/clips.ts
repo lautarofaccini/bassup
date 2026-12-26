@@ -18,6 +18,10 @@ export interface Clip {
   readonly audio: Blob | null;
   /** Second of the audio where the first bar starts. */
   readonly lead: number;
+  /** The whole of it: a part cannot be cut out. The first ones have none. */
+  readonly film?: Blob | null | undefined;
+  /** Second of the film where the first bar starts. */
+  readonly filmLead?: number | undefined;
 }
 
 export const clips = createStore<Clip>("bassup-clips", "clips");

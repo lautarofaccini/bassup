@@ -301,14 +301,14 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
     // Who never played it sees how it goes, and then decides when to start.
     await expect(page.getByText("Mirá y escuchá")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "Tu turno" })).toBeVisible({ timeout: 25_000 });
-    await expect(page.getByText("60 bpm")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByLabel("BPM")).toHaveValue("60", { timeout: 15_000 });
     await expect(page.locator(".count-in .on")).toHaveCount(4);
     await expect(page.getByRole("heading", { name: /¡(Perfecta|Bien)!/ })).toBeVisible({
       timeout: 20_000,
     });
     await expect(page.getByRole("img", { name: "1 de 3 para subir" })).toBeVisible();
     await page.getByRole("button", { name: "Más rápido" }).click();
-    await expect(page.getByText("65 bpm")).toBeVisible();
+    await expect(page.getByLabel("BPM")).toHaveValue("65");
     await page.getByRole("button", { name: "Terminar" }).click();
     await expect(page.getByText("1 de 1 series bien tocadas")).toBeVisible();
     await page.getByRole("button", { name: "Volver" }).click();
@@ -318,7 +318,7 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
     // What was played before does not stop it from starting again.
     await page.getByRole("button", { name: "Volver" }).click();
     await page.getByRole("button", { name: "Practicar: Pulso en una nota" }).click();
-    await expect(page.getByText("60 bpm")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByLabel("BPM")).toHaveValue("60", { timeout: 15_000 });
   });
 });
 

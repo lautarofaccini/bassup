@@ -35,7 +35,7 @@ import { listenOrders } from "./orders.ts";
 import { SongTab } from "./SongTab.tsx";
 import { FINGER_STAYS, otherFinger, seenAt } from "./seen.ts";
 import { instrument, settings, t, tuning } from "./settings.ts";
-import { FULL_SPEED, type KeptSong, SLOWEST_SPEED, type SongPlace } from "./songs.ts";
+import { bpmAt, FULL_SPEED, type KeptSong, type SongPlace, speedAt } from "./songs.ts";
 import { listenPlay, loadHearing, notesOfNeck } from "./strumming.ts";
 import { TempoChoice } from "./TempoChoice.tsx";
 
@@ -50,7 +50,6 @@ const SILENT_RUNS = 2;
 /** Level reports in a row, 43 ms each, that tell that the string stopped. */
 const STILL_REPORTS = 2;
 const REPORT = 0.043;
-const STEP = 5;
 
 /** How far a strum may be from its moment, with the delay of the equipment, in seconds. */
 const CHORD_REACH = 0.45;
@@ -249,7 +248,7 @@ export function SongRun(props: {
     );
     setLevel((level) => {
       const next = nextTempo(level, run);
-      return { ...next, bpm: Math.min(FULL_SPEED, next.bpm) };
+      return { ...next, bpm: Math.min(Math.max(FULL_SPEED, level.bpm), next.bpm) };
     });
     setPhase("result");
     if (settings.sounds) cues.play(run.clean ? "right" : "wrong");
@@ -307,11 +306,9 @@ export function SongRun(props: {
   const toggle = () => (phase() === "paused" ? prepare() : pause());
   onToggle(toggle, () => phase() === "paused" || phase() === "yours");
 
-  function change(by: number) {
-    setLevel(({ bpm }) => ({
-      bpm: Math.min(FULL_SPEED, Math.max(SLOWEST_SPEED, bpm + by)),
-      streak: 0,
-    }));
+  const written = () => song.bars[section().from]?.bpm || FULL_SPEED;
+  function change(bpm: number) {
+    setLevel({ bpm: speedAt(bpm, written()), streak: 0 });
     prepare();
   }
 
@@ -385,7 +382,9 @@ export function SongRun(props: {
       class={`song ${phase()}`}
       left={
         <>
-          <TempoChoice text={`${level().bpm} %`} by={STEP} onChange={change} />
+          <TempoChoice bpm={bpmAt(level().bpm, written())} onChange={change}>
+            <small>{Math.round(level().bpm)} %</small>
+          </TempoChoice>
           <Steps
             label={t().streak(Math.max(0, level().streak), CALM.clean)}
             total={CALM.clean}

@@ -4,7 +4,6 @@ import {
   CALM,
   CHORDS,
   exerciseSteps,
-  FASTEST_BPM,
   type FittedChord,
   gridOf,
   hearStrums,
@@ -14,7 +13,6 @@ import {
   nextTempo,
   pitchClassOf,
   QUICK,
-  SLOWEST_BPM,
   type Step,
   seriesOf,
   TEMPO_TRIES,
@@ -438,11 +436,8 @@ export function Tempo(props: {
     setWrong(mistake);
   }
 
-  function change(by: number) {
-    setLevel(({ bpm }) => ({
-      bpm: Math.min(FASTEST_BPM, Math.max(SLOWEST_BPM, bpm + by)),
-      streak: 0,
-    }));
+  function change(bpm: number) {
+    setLevel({ bpm, streak: 0 });
     tries = 0;
     prepare();
   }
@@ -582,7 +577,7 @@ export function Tempo(props: {
           when={props.assess}
           fallback={
             <>
-              <TempoChoice text={t().bpm(level().bpm)} by={5} onChange={change} />
+              <TempoChoice bpm={level().bpm} onChange={change} />
               <Steps
                 label={t().streak(Math.max(0, level().streak), pace.clean)}
                 total={pace.clean}

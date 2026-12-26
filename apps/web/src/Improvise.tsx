@@ -1,5 +1,4 @@
 import { type Progression, patternName, progressionLibrary } from "@bassup/content";
-import { FASTEST_BPM, SLOWEST_BPM } from "@bassup/core";
 import { For, Show } from "solid-js";
 import { IconButton, Segments } from "./icons.tsx";
 import { jamScale, jamScales, progressionName, RANDOM } from "./jam.ts";
@@ -7,14 +6,11 @@ import { noteName } from "./names.ts";
 import { setSettings, settings, t } from "./settings.ts";
 import { TempoChoice } from "./TempoChoice.tsx";
 
-const STEP = 5;
 const GUIDES = ["none", "tonic", "scale"] as const;
 
 /** Everything is optional: it can start as it is. */
 export function ImproviseCard(props: { onStart: () => void }) {
   const jam = () => settings.jam;
-  const faster = (by: number) =>
-    setSettings("jam", "bpm", Math.min(FASTEST_BPM, Math.max(SLOWEST_BPM, jam().bpm + by)));
   const name = (each: Progression) => progressionName(jam().tonic, each);
   return (
     <section class="card">
@@ -27,7 +23,7 @@ export function ImproviseCard(props: { onStart: () => void }) {
           onClick={props.onStart}
         />
       </div>
-      <TempoChoice text={`${jam().bpm} BPM`} by={STEP} onChange={faster}>
+      <TempoChoice bpm={jam().bpm} onChange={(bpm) => setSettings("jam", "bpm", bpm)}>
         <IconButton
           icon="metronome"
           label={t().metronome}

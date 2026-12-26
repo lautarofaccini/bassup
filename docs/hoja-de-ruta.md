@@ -74,7 +74,9 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [x] Tablatura de lo tocado, que se puede corregir.
 - [x] Escuchar la toma, elegir qué parte guardar y descartar lo demás.
 - [x] Medirlo con un riff rápido del dueño ([ADR 0040](adr/0040-escribir-lo-que-se-toco.md)).
-- [ ] Escribir menos notas de más, y no perder las más graves.
+- [x] Escribir menos notas de más, siguiendo cada una ([ADR 0041](adr/0041-seguir-cada-nota.md)).
+- [x] Guardar el video.
+- [ ] No perder las notas más graves en un riff rápido.
 - [ ] Medirlo con el celular y con otra música.
 - [ ] Más estilos de acompañamiento.
 

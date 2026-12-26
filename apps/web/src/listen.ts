@@ -19,7 +19,8 @@ import { createSignal } from "solid-js";
 import wasmUrl from "../../../target/wasm32-unknown-unknown/release/bassup_dsp.wasm?url";
 import { recall, remember } from "./calibration.ts";
 import { isSounding } from "./cues.ts";
-import { instrument, setSettings, settings, tuning } from "./settings.ts";
+import { chosenDevice } from "./devices.ts";
+import { instrument, settings, tuning } from "./settings.ts";
 
 /** Lets the microphone settle, then listens to the room. */
 const SETTLE_MS = 500;
@@ -71,11 +72,10 @@ async function open(
     processorUrl,
     minHz,
     maxHz,
-    deviceId: settings.deviceId,
+    deviceId: await chosenDevice("microphone"),
     recordSeconds,
     loops,
   });
-  if (settings.deviceId) setSettings("deviceId", input.deviceId);
   return input;
 }
 

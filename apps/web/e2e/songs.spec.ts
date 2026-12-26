@@ -44,7 +44,8 @@ test("a tablature is opened, practised in parts and kept", async ({ baseURL }, i
     await note.click();
 
     await page.getByLabel("Hasta el compás").selectOption({ label: "1" });
-    await page.getByRole("button", { name: "Más rápido" }).click();
+    await page.getByLabel("BPM").fill("60");
+    await page.getByLabel("BPM").press("Enter");
     await page.getByRole("button", { name: "Practicar 1 compás" }).click();
     await expect(page.locator(".measure .now")).toBeAttached({ timeout: 40_000 });
     await expect(bars).toHaveCount(1);
@@ -79,7 +80,8 @@ test("tells how a pass of the tablature went", async ({ baseURL }, info) => {
     await expect(
       page.getByRole("heading", { name: "Riff" }).or(page.getByRole("heading", { name: "Pulse" })),
     ).toBeVisible();
-    for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Más rápido" }).click();
+    await page.getByLabel("BPM").fill("80");
+    await page.getByLabel("BPM").press("Enter");
     await expect(page.getByText("100 %")).toBeVisible();
     await page.getByRole("button", { name: "Practicar 1 compás" }).click();
     await expect(page.locator(".measure .sign")).toHaveCount(4, { timeout: 60_000 });

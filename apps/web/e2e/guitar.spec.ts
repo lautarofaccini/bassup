@@ -165,7 +165,8 @@ test("hears the chords of a tablature", async ({ baseURL }, info) => {
         buffer: Buffer.from(`80 BPM\n${rows.join("\n")}\n`),
       });
       await expect(page.getByRole("heading", { name: "Rasguido" })).toBeVisible();
-      for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Más rápido" }).click();
+      await page.getByLabel("BPM").fill("80");
+      await page.getByLabel("BPM").press("Enter");
       await expect(page.getByText("100 %")).toBeVisible();
       await page.getByRole("button", { name: "Practicar 1 compás" }).click();
       await expect(page.getByRole("heading", { name: /¡Perfecta!|¡Bien!/ })).toBeVisible({

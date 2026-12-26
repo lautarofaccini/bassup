@@ -16,7 +16,8 @@ import { seePlace } from "@bassup/vision/move";
 import loaderUrl from "@mediapipe/tasks-vision/vision_wasm_internal.js?url&no-inline";
 import wasmUrl from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url&no-inline";
 import { createSignal } from "solid-js";
-import { instrument, setSettings, settings, tuning } from "./settings.ts";
+import { chosenDevice } from "./devices.ts";
+import { instrument, tuning } from "./settings.ts";
 
 /** What the model needs to find hands. */
 export const HANDS = { loaderUrl, wasmUrl, modelUrl };
@@ -88,10 +89,9 @@ export function openSight(now: () => number, seconds: number, hands: 1 | 2 = 1):
   async function startCamera() {
     stopCamera();
     const mine = turn;
-    const opened = await openCamera(settings.cameraId);
+    const opened = await openCamera(await chosenDevice("camera"));
     if (closed || mine !== turn) return opened.close();
     camera = opened;
-    if (settings.cameraId) setSettings("cameraId", opened.deviceId);
     // The system may take it, as during a call.
     for (const track of opened.stream.getVideoTracks()) {
       track.addEventListener("ended", () => {

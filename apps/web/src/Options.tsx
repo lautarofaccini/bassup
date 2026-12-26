@@ -1,6 +1,5 @@
-import { isDesktop, nativeDevices } from "@bassup/audio";
 import { isNatural, stringNumber } from "@bassup/core";
-import { createResource, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { reconcile } from "solid-js/store";
 import { Check, Choice } from "./fields.tsx";
 import { LANGUAGES, type Language } from "./i18n.ts";
@@ -43,23 +42,12 @@ function Toggles(props: {
   );
 }
 
-/** Names are only known after the permission was given once. */
-async function inputDevices(): Promise<[string, string][]> {
-  if (isDesktop()) return (await nativeDevices()).map(({ id, name }) => [id, name]);
-  const all = (await navigator.mediaDevices?.enumerateDevices()) ?? [];
-  return all
-    .filter((d) => d.kind === "audioinput" && d.label && d.deviceId !== "default")
-    .filter((d) => d.deviceId !== "communications")
-    .map((d) => [d.deviceId, d.label]);
-}
-
 /** What almost nobody changes. */
 export function Options(props: {
   onTrials: () => void;
   onLicenses: () => void;
   onBack: () => void;
 }) {
-  const [devices] = createResource(inputDevices, { initialValue: [] });
   const strings = () =>
     tuning()
       .strings.map(
@@ -97,14 +85,6 @@ export function Options(props: {
           checked={settings.accidentals}
           onChange={(on) => setSettings("accidentals", on)}
         />
-        <Show when={devices().length > 0}>
-          <Choice
-            label={t().soundInput}
-            value={settings.deviceId}
-            options={[["", t().systemDefault], ...devices()]}
-            onChange={(id) => setSettings("deviceId", id)}
-          />
-        </Show>
         <Show when={settings.instrument === "bass"} fallback={<PlaysWith />}>
           <Segments
             label={t().goingDown}

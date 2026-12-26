@@ -68,7 +68,7 @@ test("follows a series with metronome without a microphone", async ({ browser, b
   await start.click();
   await expect(page.getByRole("heading", { name: "El pulso" })).toBeVisible();
   await page.getByRole("button", { name: "Empezar" }).click();
-  await expect(page.getByText("60 bpm")).toBeVisible();
+  await expect(page.getByLabel("BPM")).toHaveValue("60");
   await expect(page.getByRole("heading", { name: "4", exact: true })).toBeVisible();
   await expect(page.locator(".series .active")).toHaveCount(1);
   await help.click();
@@ -78,7 +78,7 @@ test("follows a series with metronome without a microphone", async ({ browser, b
   await expect(page.getByRole("heading", { name: "Camino" })).toBeVisible();
   // It is only explained once.
   await start.click();
-  await expect(page.getByText("60 bpm")).toBeVisible();
+  await expect(page.getByLabel("BPM")).toHaveValue("60");
   await page.close();
 });
 

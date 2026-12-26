@@ -67,12 +67,13 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - Un bajista tiene un nivel distinto en cada disciplina: velocidad, teoría, escalas y las demás. La app lo averigua haciéndolo tocar, sin mostrar la solución, y con eso propone ejercicios que sean un reto. No le pide que elija qué no sabe.
 - Se puede elegir qué cuerdas y qué notas practicar.
 - Los ejercicios de siempre son lo que hay que pulir.
+- **Los BPM se escriben**, cualquier número. Los botones solo son un atajo.
 - **La técnica no tiene que aburrir.** Quien tiene experiencia sube de tempo rápido; quien empieza, de a poco.
 - Las escalas y los intervalos aparecen seguido en la práctica, no solo a pedido. Su explicación se ve y se oye en el mástil, no es un texto.
 - La app tiene que entender cómo se toca, no solo qué nota: hammer-on, pull-off, bends, tapping, acordes, cuerdas que quedan sonando o se apagan, y cuánto dura cada nota. Puede ser al terminar, no en tiempo real.
 - El golpe muteado, sin nota, también es tocar. El slap queda para más adelante.
 - **Tablaturas:** se tiene que poder cargar una, practicarla entera o por secciones, y saber si se tocó bien.
-- **Improvisar:** tempo configurable, metrónomo, acompañamiento opcional (acordes de guitarra, y un bajo cuando se toca la guitarra), al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir **con el teclado**, escribiendo el traste. La cámara tiene que ayudar a escribirla, y la app dice cuánto vio. Se elige qué parte guardar, y lo demás no ocupa lugar.
+- **Improvisar:** tempo configurable, metrónomo, acompañamiento opcional (acordes de guitarra, y un bajo cuando se toca la guitarra), al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir **con el teclado**, escribiendo el traste en un campo, sin un botón por traste. La cámara tiene que ayudar a escribirla, y la app dice cuánto vio. Se elige qué parte guardar, y lo demás no ocupa lugar. También se guarda el video, si se quiere.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
 
 ## Los dedos
@@ -90,6 +91,7 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - El navegador alcanza para los ejercicios básicos. Los que necesitan respuesta rápida son para la app de escritorio.
 - En una computadora donde se puede instalar, la web recomienda la app de escritorio con un botón. Se puede cerrar, y la descarga queda en **Mi equipo**.
 - La app de escritorio se actualiza desde adentro, como Discord: avisa que hay una versión y con uno o dos clics queda. Sin navegador y sin desinstalar.
+- En **Mi equipo** se elige qué micrófono y qué cámara usar.
 - **Cámara:** ubica el mástil sola, por sus puntos, trastes y cuerdas, y sabe en todo momento dónde está cada cosa. Tiene que servir para enseñar los dedos, no solo la cuerda y el traste. Los ejercicios la usan si está disponible; en «Una nota por todo el mástil» es imprescindible. Lo que ve cuenta: si la mano no se movió, la nota de otra cuerda no se acepta. Su imagen aparece solo mientras no encuentra el mástil, y se puede esconder y apagar.
 - **Celular acostado:** es la posición normal, porque así la cámara ve el mástil. La pantalla tiene que leerse de lejos sin que todo sea gigante ni quede apretado.
 - Las técnicas se reconocen con el sonido y con la cámara juntos: el sonido da las notas y la cámara, qué dedo o qué mano se movió, y hacia dónde. Cuando un dedo tapa a otro, el sonido dice qué traste es.

@@ -1,6 +1,7 @@
 import { encodeWav, findPlucks, loudestAfter } from "@bassup/audio";
 import {
   addHits,
+  checkNotes,
   chooseNotes,
   detectionRange,
   findBassNotes,
@@ -13,18 +14,22 @@ import {
   readTake,
   SLOTS_PER_BAR,
   SLOTS_PER_BEAT,
+  TAKE_RATE,
   type TabNote,
   type TakenPluck,
   toTab,
+  toTakeRate,
   withoutNoise,
-  withPlucks,
 } from "@bassup/core";
 import { type HandsFrame, seeNote } from "@bassup/vision/move";
+import type { Film } from "./film.ts";
 import { instrument, tuning } from "./settings.ts";
 import { addSight, followPitch, loadDsp } from "./techniques.ts";
 
 /** An improvisation that is not saved yet. */
 export interface Take {
+  /** What the camera filmed. */
+  readonly film: Film | null;
   readonly samples: Float32Array<ArrayBuffer>;
   readonly sampleRate: number;
   readonly bpm: number;
@@ -72,12 +77,14 @@ async function detectPlucks({ samples, sampleRate, gate }: Take): Promise<TakenP
 
 /** The notes of a bass, heard with all the time that it takes and with what the camera saw. */
 async function hearBass(take: Take, plucks: readonly TakenPluck[]): Promise<TakenPluck[]> {
-  const { BASS_HEARING } = await import("@bassup/content/bass-hearing");
+  const { BASS_FOLLOW, BASS_HEARING } = await import("@bassup/content/bass-hearing");
   const { strings, a4Hz } = tuning();
   const midis = strings.map(({ midi }) => midi);
+  const sound = toTakeRate(take.samples, take.sampleRate);
+  await rest();
   const alone = await findBassNotes(
     BASS_HEARING,
-    take,
+    { samples: sound, sampleRate: TAKE_RATE },
     {
       lowest: Math.min(...midis),
       highest: Math.max(...midis) + instrument().frets,
@@ -86,7 +93,11 @@ async function hearBass(take: Take, plucks: readonly TakenPluck[]): Promise<Take
     rest,
   );
   const levelAt = (at: number) => loudestAfter(take, at);
-  const maybe = withoutNoise(withPlucks(alone, plucks), plucks, levelAt);
+  const maybe = withoutNoise(
+    await checkNotes(BASS_FOLLOW, sound, alone, plucks, a4Hz, rest),
+    plucks,
+    levelAt,
+  );
   const isPressed = (at: number, midi: number) =>
     seeNote(take.frames, at, positionsOf(instrument(), tuning(), midi)).place !== null;
   const slot = 60 / take.bpm / SLOTS_PER_BEAT;

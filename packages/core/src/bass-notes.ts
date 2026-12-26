@@ -33,7 +33,7 @@ export function toTakeRate(samples: Float32Array, sampleRate: number): Float32Ar
 type Measure = (samples: Float32Array, from: number, length: number) => Float32Array;
 
 /** Measures how strong each frequency is, in `size` places. A power of two. */
-function createFft(size: number): Measure {
+export function createFft(size: number): Measure {
   const cos = Float64Array.from({ length: size / 2 }, (_, i) => Math.cos((2 * Math.PI * i) / size));
   const sin = Float64Array.from({ length: size / 2 }, (_, i) => Math.sin((2 * Math.PI * i) / size));
   const bits = Math.log2(size);
@@ -244,25 +244,6 @@ const sureOf = (odds: number) => 1 / (1 + Math.exp(-odds));
 
 /** A pluck of the live detector is this close, in seconds. */
 const SAME_PLUCK = 0.05;
-/** What it adds to the odds that there is a note, and to those of the pitch that it heard. */
-const PLUCKED = 2.5;
-const SAME_PITCH = 2;
-
-/** Joins what the live detector heard: each one misses notes that the other finds. */
-export const withPlucks = (
-  maybe: readonly MaybeNote[],
-  plucks: readonly { readonly at: number; readonly midi: number | null }[],
-): MaybeNote[] =>
-  maybe.map(({ at, sure }) => {
-    const pluck = plucks.find((each) => Math.abs(each.at - at) < SAME_PLUCK);
-    if (!pluck) return { at, sure };
-    const heard = pluck.midi === null ? null : Math.round(pluck.midi);
-    const joined = [...sure].map(([midi, x]): [number, number] => [
-      midi,
-      sureOf(oddsOf(x) + PLUCKED + (midi === heard ? SAME_PITCH : 0)),
-    ]);
-    return { at, sure: new Map(joined) };
-  });
 
 /** A hand that moves over the strings sounds this much less than a note. */
 const FAINT = 0.25;

@@ -1,6 +1,6 @@
 # ADR 0040: Escribir mejor lo que se tocó
 
-- Estado: aceptado; falta probarlo con más grabaciones y con el celular
+- Estado: aceptado. El [ADR 0041](0041-seguir-cada-nota.md) agrega un paso que saca notas de más
 - Fecha: 2026-12-25
 - Cambia: [ADR 0029](0029-improvisar.md) en cómo se escribe la tablatura del bajo
 
@@ -31,7 +31,7 @@ El dueño grabó dos veces el mismo riff rápido, con ampli, micrófono y cámar
 - Si vio un dedo en el lugar, decide la cuerda. Si solo vio la mano, decide el lugar más cercano.
 - La tablatura dice en cuántas notas vio la mano.
 
-**La corrección se hace con el teclado**: flechas para moverse y números para escribir el traste, de una o dos cifras.
+**La corrección se hace con el teclado**: flechas para moverse y números para escribir el traste, de una o dos cifras. Desde el [ADR 0041](0041-seguir-cada-nota.md) van en un campo.
 
 ## Entrenamiento
 

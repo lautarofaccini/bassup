@@ -126,8 +126,8 @@ export interface TempoLevel {
   readonly streak: number;
 }
 
-export const SLOWEST_BPM = 40;
-export const FASTEST_BPM = 200;
+export const SLOWEST_BPM = 20;
+export const FASTEST_BPM = 300;
 const STEP_BPM = 5;
 const inSteps = (bpm: number) =>
   Math.min(FASTEST_BPM, Math.max(SLOWEST_BPM, STEP_BPM * Math.round(bpm / STEP_BPM)));

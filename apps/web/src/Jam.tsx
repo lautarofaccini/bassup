@@ -2,6 +2,7 @@ import { placesOf } from "@bassup/core";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { sight } from "./camera.ts";
 import { createCues } from "./cues.ts";
+import { type Film, startFilm } from "./film.ts";
 import { IconButton } from "./icons.tsx";
 import { backingBar, chordName, type JamPlan } from "./jam.ts";
 import { onToggle } from "./keys.ts";
@@ -87,12 +88,26 @@ function Playing(props: JamProps) {
 
   input.record(true);
   const recordedFrom = input.now();
+  const [isEnding, setIsEnding] = createSignal(false);
+  /** The camera may take longer to open than who does not wait for it. */
+  let endFilm: (() => Promise<Film | null>) | null = null;
+  createEffect(() => {
+    const picture = sight();
+    const stream = picture?.state() !== "opening" && picture?.video.srcObject;
+    if (endFilm || isEnding() || !(stream instanceof MediaStream)) return;
+    try {
+      endFilm = startFilm(stream, input.stream, input.now);
+    } catch (error) {
+      console.warn(error); // The tablature does not need it.
+    }
+  });
+  onCleanup(() => void endFilm?.());
+
   const first = cues.now() + lead;
   for (let i = 0; i < BEATS; i++) cues.click(LEAD + i * beat, i === 0 ? "accent" : "count");
 
   /** Bars since the first one, with their fraction. Negative during the count. */
   const [at, setAt] = createSignal(-1);
-  const [isEnding, setIsEnding] = createSignal(false);
   let ready = 0;
   const firstBeat = input.now() + lead;
   let lastNote = firstBeat;
@@ -142,6 +157,7 @@ function Playing(props: JamProps) {
     setIsEnding(true);
     halt();
     input.record(false);
+    const film = (await endFilm?.()) ?? null;
     const { inputLatencyMs } = input.report();
     const recording = await input.recording();
     if (!recording || !hasPlayed) return props.onFinish(null);
@@ -155,6 +171,7 @@ function Playing(props: JamProps) {
       suppressed: listening.noise.noise === 0,
       delay: cues.latency() + (inputLatencyMs ?? 0) / 1000,
       hasCamera: sight() !== null,
+      film: film && { ...film, from: film.from - recordedFrom },
       frames: frames.map((each) => ({ ...each, at: each.at - recordedFrom })),
     });
   }

@@ -17,16 +17,16 @@ import { Inner } from "./Shell.tsx";
 import { SongTab } from "./SongTab.tsx";
 import { instrument, setSettings, settings, t, tuning } from "./settings.ts";
 import {
+  bpmAt,
   FULL_SPEED,
   type KeptSong,
-  SLOWEST_SPEED,
   type SongFingers,
   type SongPlace,
+  speedAt,
 } from "./songs.ts";
 import { TempoChoice } from "./TempoChoice.tsx";
 
 const WAIT = 0.15;
-const STEP = 5;
 const LEFT: readonly Finger[] = [1, 2, 3, 4];
 const RIGHT: readonly PluckFinger[] = [1, 2];
 const numbered = (finger: Finger) => [finger, String(finger)] as const;
@@ -134,9 +134,7 @@ export function SongScreen(props: {
   };
   const barOptions = (first: number, last: number) =>
     Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i);
-  const bpm = () => Math.round(((song.bars[from()]?.bpm ?? 0) * speed()) / FULL_SPEED);
-  const faster = (by: number) =>
-    change(() => setSpeed((speed) => Math.min(FULL_SPEED, Math.max(SLOWEST_SPEED, speed + by))));
+  const written = () => song.bars[from()]?.bpm || FULL_SPEED;
   return (
     <Inner class="take" title={props.song.name} onBack={props.onBack}>
       <Show when={fitted.lost > 0}>
@@ -188,14 +186,11 @@ export function SongScreen(props: {
           {t().wholeSong}
         </button>
         <TempoChoice
-          text={
-            <>
-              {speed()} % <small>{bpm()} BPM</small>
-            </>
-          }
-          by={STEP}
-          onChange={faster}
-        />
+          bpm={bpmAt(speed(), written())}
+          onChange={(bpm) => change(() => setSpeed(speedAt(bpm, written())))}
+        >
+          <small>{Math.round(speed())} %</small>
+        </TempoChoice>
       </div>
       <div class="player">
         <button type="button" class="primary" onClick={() => props.onStart(place())}>

@@ -32,13 +32,16 @@ const languages = Object.keys(LANGUAGES) as Language[];
 
 /** Each field falls back alone, so an old or broken value never blocks the app. */
 const schema = v.object({
-  /** These five, `listens` and `camera` stay on this device. The rest belongs to the profile. */
+  /** These, `listens` and `camera` stay on this device. The rest belongs to the profile. */
   welcomed: v.fallback(v.boolean(), true),
   /** Recommends the desktop app at the start. */
   offersDesktop: v.fallback(v.boolean(), true),
   profileId: v.fallback(v.string(), ""),
   deviceId: v.fallback(v.string(), ""),
   cameraId: v.fallback(v.string(), ""),
+  /** Their names, for when the browser changes the ids. */
+  deviceName: v.fallback(v.string(), ""),
+  cameraName: v.fallback(v.string(), ""),
   instrument: v.fallback(v.picklist(INSTRUMENTS), "bass"),
   /** Those that were already prepared. */
   started: v.fallback(v.array(v.picklist(INSTRUMENTS)), []),
@@ -165,24 +168,30 @@ export function useInstrument(instrument: InstrumentKind) {
 
 /** What goes with the profile to other devices. */
 export function profileSettings(): Record<string, unknown> {
-  const {
-    welcomed: _,
-    offersDesktop: __,
-    profileId: ___,
-    deviceId: ____,
-    cameraId: _____,
-    listens: ______,
-    camera: _______,
-    ...shared
-  } = copy();
-  return shared;
+  const here = Object.keys(ofThisDevice());
+  return Object.fromEntries(Object.entries(copy()).filter(([key]) => !here.includes(key)));
+}
+
+/** What stays on this device. */
+function ofThisDevice() {
+  const { welcomed, offersDesktop, profileId, listens, camera } = settings;
+  const { deviceId, cameraId, deviceName, cameraName } = settings;
+  return {
+    welcomed,
+    offersDesktop,
+    profileId,
+    listens,
+    camera,
+    deviceId,
+    cameraId,
+    deviceName,
+    cameraName,
+  };
 }
 
 /** Without settings of its own, the profile takes the current ones. */
 export function useProfile(profileId: string, saved: Readonly<Record<string, unknown>> | null) {
-  const { welcomed, offersDesktop, deviceId, cameraId, listens, camera } = settings;
-  const here = { welcomed, offersDesktop, profileId, deviceId, cameraId, listens, camera };
-  setSettings(saved ? read({ ...saved, ...here }) : { profileId });
+  setSettings(saved ? read({ ...saved, ...ofThisDevice(), profileId }) : { profileId });
 }
 
 export function saveSettings() {
