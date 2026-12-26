@@ -70,6 +70,16 @@ const payloads = {
     ms: integer,
     instrument: v.optional(id),
   }),
+  /** A pass over a part of a tablature. Its name stays out: only that it was played. */
+  "song.recorded": v.strictObject({
+    instrument: id,
+    speed: integer,
+    notes: integer,
+    right: integer,
+    extra: integer,
+    clean: v.boolean(),
+    ms: integer,
+  }),
   "attempt.recorded": v.strictObject({
     exerciseId: id,
     itemKey: id,
@@ -118,6 +128,9 @@ const row = v.strictObject({
   tzOffsetMin: integer,
   payload: v.unknown(),
 });
+
+/** Stands for any tablature where exercises are counted. */
+export const SONG = "song";
 
 /** The progress of a profile, to take it to another device. */
 export const backupSchema = v.object({

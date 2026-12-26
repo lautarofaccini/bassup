@@ -14,6 +14,7 @@ import {
   stepStates,
   streak,
 } from "@bassup/core";
+import { SONG } from "@bassup/db";
 import { history, type Training, training } from "./progress.ts";
 import { instrument, neckOptions, settings, tuning } from "./settings.ts";
 
@@ -97,18 +98,26 @@ export const passedIds = ({ journey }: Training) =>
 export interface Goal {
   readonly exercise: Exercise;
   readonly done: boolean;
+  /** A tablature was practised instead. */
+  readonly bySong: boolean;
 }
+/** Passes over a tablature that fulfil a goal. */
+const SONG_PASSES = 2;
 
 /** The goals come from how the day started, so they do not change during it. */
 export function goalsOf({ since, before, journey }: Training): Goal[] {
   const passed = journey.passed.filter(({ at }) => at < since).map(({ exerciseId }) => exerciseId);
   const { candidates } = readLevels(new Set(passed));
-  return dailyGoals(candidates(before), since).flatMap(({ id }) => {
+  const answersOf = (id: string) =>
+    journey.practised.find(({ exerciseId }) => exerciseId === id)?.answers ?? 0;
+  const goals = dailyGoals(candidates(before), since).flatMap(({ id }) => {
     const exercise = exerciseOf(id);
     if (!exercise) return [];
-    const { answers = 0 } = journey.practised.find(({ exerciseId }) => exerciseId === id) ?? {};
-    return { exercise, done: answers >= goalSize(exercise.tempo !== undefined) };
+    const done = answersOf(id) >= goalSize(exercise.tempo !== undefined);
+    return { exercise, done, bySong: false };
   });
+  const last = answersOf(SONG) >= SONG_PASSES ? goals.findLastIndex(({ done }) => !done) : -1;
+  return goals.map((goal, i) => (i === last ? { ...goal, done: true, bySong: true } : goal));
 }
 
 /** The latest seven days, today last. */

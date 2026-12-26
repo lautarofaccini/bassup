@@ -249,6 +249,11 @@ export async function saveFollowed(exercise: Exercise, questions: number, ms: nu
   await refresh();
 }
 
+/** A pass over a tablature: it adds to the day. */
+export async function saveSong(result: Omit<Payload<"song.recorded">, "instrument">) {
+  await record("song.recorded", null, { instrument: settings.instrument, ...result });
+}
+
 /** Saves a practice as it goes: closing the app loses nothing. */
 export function startSession(exercise: Exercise, { input, noise, loudness }: Listening): Session {
   const id = newId();

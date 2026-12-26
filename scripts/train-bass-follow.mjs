@@ -1,12 +1,13 @@
 // Trains the network that checks each note of a recorded bass by following it (ADR 0041).
-// Needs GuitarSet, as train-bass-hearing.mjs, and before: pnpm build:wasm
+// Needs GuitarSet, as bass-examples.mjs, and before: pnpm build:wasm
 // node --max-old-space-size=8000 scripts/train-bass-follow.mjs <folder> [out.json]
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { findPlucks } from "../packages/audio/src/transcribe.ts";
-import { findBassNotes, TAKE_RATE } from "../packages/core/src/bass-notes.ts";
+import { hearLine } from "../packages/core/src/bass-line.ts";
+import { TAKE_RATE } from "../packages/core/src/bass-notes.ts";
 import { FOLLOWED_INPUTS, followNotes } from "../packages/core/src/follow-notes.ts";
 import { hzToMidi } from "../packages/core/src/pitch.ts";
 import { drawnBass, slowGuitar } from "./bass-sounds.mjs";
@@ -61,7 +62,7 @@ async function examplesOf({ samples, notes }, player, models, dsp) {
   const plucks = heard.map(({ at, hz }) => ({ at, midi: hz === null ? null : hzToMidi(hz, 440) }));
   const lowest = Math.min(28, ...notes.map(({ midi }) => Math.round(midi)));
   const range = { lowest, highest: 70, a4Hz: 440 };
-  const maybe = await findBassNotes(models, { samples, sampleRate: TAKE_RATE }, range);
+  const maybe = await hearLine(models, { samples, sampleRate: TAKE_RATE }, range);
   const followed = await followNotes(samples, maybe, plucks, 440);
   return followed.map(({ at, midi, inputs }) => ({
     player,

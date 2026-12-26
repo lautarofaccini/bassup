@@ -4,8 +4,8 @@ import {
   checkNotes,
   chooseNotes,
   detectionRange,
-  findBassNotes,
   findTechniques,
+  hearLine,
   hearRiff,
   hzToMidi,
   placeNotes,
@@ -82,7 +82,7 @@ async function hearBass(take: Take, plucks: readonly TakenPluck[]): Promise<Take
   const midis = strings.map(({ midi }) => midi);
   const sound = toTakeRate(take.samples, take.sampleRate);
   await rest();
-  const alone = await findBassNotes(
+  const alone = await hearLine(
     BASS_HEARING,
     { samples: sound, sampleRate: TAKE_RATE },
     {

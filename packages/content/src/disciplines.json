@@ -107,6 +107,27 @@
         {
           "exercise": "position-shifts",
           "probe": true
+        },
+        {
+          "exercise": "even-volume"
+        },
+        {
+          "exercise": "hammer-ons"
+        },
+        {
+          "exercise": "pull-offs"
+        },
+        {
+          "exercise": "slides"
+        },
+        {
+          "exercise": "hammer-pull"
+        },
+        {
+          "exercise": "vibrato"
+        },
+        {
+          "exercise": "bends"
         }
       ]
     },
@@ -578,6 +599,27 @@
         {
           "exercise": "position-shifts",
           "probe": true
+        },
+        {
+          "exercise": "even-volume"
+        },
+        {
+          "exercise": "hammer-ons"
+        },
+        {
+          "exercise": "pull-offs"
+        },
+        {
+          "exercise": "slides"
+        },
+        {
+          "exercise": "hammer-pull"
+        },
+        {
+          "exercise": "vibrato"
+        },
+        {
+          "exercise": "bends"
         }
       ]
     },

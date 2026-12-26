@@ -88,7 +88,7 @@ const SECONDS = {
   song: 0,
 };
 
-/** The latest sound, for what is played with many strings at once. */
+/** The latest sound, to hear it again once it is whole. */
 const LOOPS: Partial<Record<Request["kind"], number>> = {
   free: CHORD_SECONDS,
   session: CHORD_SECONDS,
@@ -244,7 +244,7 @@ export function App() {
       if (!left) change(next);
     };
     try {
-      const loop = settings.instrument === "guitar" ? LOOPS[request.kind] : undefined;
+      const loop = LOOPS[request.kind];
       const listening = await startListening(
         {
           recordSeconds: loop ?? SECONDS[request.kind],

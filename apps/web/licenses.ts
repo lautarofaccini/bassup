@@ -18,7 +18,14 @@ const DATA = [
   "https://zenodo.org/records/3371780",
   "",
   'Q. Xi, R. Bittner, J. Pauwels, X. Ye, and J. P. Bello, "GuitarSet: A Dataset for Guitar',
-  'Transcription", ISMIR 2018. The network that hears the notes of a guitar was trained with it.',
+  'Transcription", ISMIR 2018. The networks that hear a guitar and a bass were trained with it.',
+  "",
+  "BabySlakh",
+  "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "https://zenodo.org/records/4603870",
+  "",
+  'E. Manilow, G. Wichern, P. Seetharaman, and J. Le Roux, "Cutting Music Source Separation Some',
+  'Slakh", WASPAA 2019. The networks that hear a bass were trained with it.',
 ].join("\n");
 const RULE = `\n\n${"-".repeat(40)}\n\n`;
 

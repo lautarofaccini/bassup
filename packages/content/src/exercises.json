@@ -709,6 +709,162 @@
     "frets": [1, 5, 9]
   },
   {
+    "id": "even-volume",
+    "module": "technique",
+    "name": {
+      "es": "Volumen parejo",
+      "en": "Even volume"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "pulse",
+    "notes": 8,
+    "even": true
+  },
+  {
+    "id": "hammer-ons",
+    "module": "technique",
+    "name": {
+      "es": "Hammer-on",
+      "en": "Hammer-on"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "legato",
+    "notes": [
+      {
+        "fret": 5,
+        "finger": 1
+      },
+      {
+        "fret": 7,
+        "finger": 3,
+        "how": "hammer"
+      }
+    ]
+  },
+  {
+    "id": "pull-offs",
+    "module": "technique",
+    "name": {
+      "es": "Pull-off",
+      "en": "Pull-off"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "legato",
+    "notes": [
+      {
+        "fret": 7,
+        "finger": 3
+      },
+      {
+        "fret": 5,
+        "finger": 1,
+        "how": "pull"
+      }
+    ]
+  },
+  {
+    "id": "slides",
+    "module": "technique",
+    "name": {
+      "es": "Slide",
+      "en": "Slide"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "legato",
+    "notes": [
+      {
+        "fret": 5,
+        "finger": 1
+      },
+      {
+        "fret": 7,
+        "finger": 1,
+        "how": "slide"
+      }
+    ]
+  },
+  {
+    "id": "hammer-pull",
+    "module": "technique",
+    "name": {
+      "es": "Hammer-on y pull-off",
+      "en": "Hammer-on and pull-off"
+    },
+    "tempo": {
+      "bpm": 50,
+      "notesPerBeat": 3
+    },
+    "kind": "legato",
+    "notes": [
+      {
+        "fret": 5,
+        "finger": 1
+      },
+      {
+        "fret": 7,
+        "finger": 3,
+        "how": "hammer"
+      },
+      {
+        "fret": 5,
+        "finger": 1,
+        "how": "pull"
+      }
+    ]
+  },
+  {
+    "id": "vibrato",
+    "module": "technique",
+    "name": {
+      "es": "Vibrato",
+      "en": "Vibrato"
+    },
+    "tempo": {
+      "bpm": 40,
+      "notesPerBeat": 1
+    },
+    "kind": "legato",
+    "notes": [
+      {
+        "fret": 7,
+        "finger": 3,
+        "how": "vibrato"
+      }
+    ]
+  },
+  {
+    "id": "bends",
+    "module": "technique",
+    "name": {
+      "es": "Bend",
+      "en": "Bend"
+    },
+    "tempo": {
+      "bpm": 40,
+      "notesPerBeat": 1
+    },
+    "kind": "legato",
+    "notes": [
+      {
+        "fret": 7,
+        "finger": 3,
+        "how": "bend"
+      }
+    ]
+  },
+  {
     "id": "line-roots-fifths",
     "module": "lines",
     "name": {

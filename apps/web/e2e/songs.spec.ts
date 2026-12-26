@@ -87,6 +87,15 @@ test("tells how a pass of the tablature went", async ({ baseURL }, info) => {
     await expect(page.locator(".measure .sign")).toHaveCount(4, { timeout: 60_000 });
     await expect(page.locator(".measure .bad, .measure .good")).toHaveCount(4);
     await expect(page.getByRole("heading", { name: /¡Perfecta!|¡Bien!|de 4 notas/ })).toBeVisible();
+    await page.getByRole("button", { name: "Escuchar lo que tocaste" }).click();
+    await expect(page.locator(".measure .now")).toBeAttached();
+    await expect(page.locator(".measure .sign")).toHaveCount(4);
+    // At the end it waits: there is time to look at the mistakes.
+    await expect(page.getByRole("button", { name: "Seguir" })).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Terminar" }).click();
+    await page.getByRole("button", { name: "Volver" }).click();
+    await go(page, "Hoy");
+    await expect(page.getByRole("heading", { name: "Racha: 1 día" })).toBeVisible();
   });
 });
 

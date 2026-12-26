@@ -1,6 +1,3 @@
-import { answerOf, type HearingModel } from "./heard-notes.ts";
-import { midiToHz } from "./pitch.ts";
-
 /** Enough for a bass: the sound of a take is brought here first. */
 export const TAKE_RATE = 16_000;
 
@@ -34,33 +31,40 @@ type Measure = (samples: Float32Array, from: number, length: number) => Float32A
 
 /** Measures how strong each frequency is, in `size` places. A power of two. */
 export function createFft(size: number): Measure {
-  const cos = Float64Array.from({ length: size / 2 }, (_, i) => Math.cos((2 * Math.PI * i) / size));
-  const sin = Float64Array.from({ length: size / 2 }, (_, i) => Math.sin((2 * Math.PI * i) / size));
-  const bits = Math.log2(size);
-  const reversed = Uint32Array.from({ length: size }, (_, i) => {
+  // Two samples in a row are one complex number: half of the work.
+  const places = size / 2;
+  const cos = Float64Array.from({ length: places }, (_, i) => Math.cos((2 * Math.PI * i) / size));
+  const sin = Float64Array.from({ length: places }, (_, i) => Math.sin((2 * Math.PI * i) / size));
+  const bits = Math.log2(places);
+  const reversed = Uint32Array.from({ length: places }, (_, i) => {
     let turned = 0;
     for (let bit = 0; bit < bits; bit++) turned |= ((i >> bit) & 1) << (bits - 1 - bit);
     return turned;
   });
-  const real = new Float64Array(size);
-  const imaginary = new Float64Array(size);
-  const strengths = new Float32Array(size / 2);
+  const real = new Float64Array(places);
+  const imaginary = new Float64Array(places);
+  const strengths = new Float32Array(places);
   return (samples, from, length) => {
     real.fill(0);
     imaginary.fill(0);
+    const turn = (2 * Math.PI) / length;
     for (let i = 0; i < length; i++) {
-      const fade = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i + 0.5)) / length);
-      real[reversed[i] as number] = (samples[from + i] ?? 0) * fade;
+      const at = from + i;
+      if (at < 0 || at >= samples.length) continue;
+      const value = (samples[at] as number) * (0.5 - 0.5 * Math.cos(turn * (i + 0.5)));
+      if (i & 1) imaginary[reversed[i >> 1] as number] = value;
+      else real[reversed[i >> 1] as number] = value;
     }
-    for (let span = 2; span <= size; span *= 2) {
-      const half = span / 2;
-      const step = size / span;
-      for (let start = 0; start < size; start += span) {
-        for (let k = 0; k < half; k++) {
-          const [a, b] = [start + k, start + k + half];
-          const [c, s] = [cos[k * step] as number, -(sin[k * step] as number)];
-          const re = (real[b] as number) * c - (imaginary[b] as number) * s;
-          const im = (real[b] as number) * s + (imaginary[b] as number) * c;
+    for (let half = 1; half < places; half *= 2) {
+      const step = places / half;
+      for (let k = 0; k < half; k++) {
+        const c = cos[k * step] as number;
+        const s = sin[k * step] as number;
+        for (let a = k; a < places; a += 2 * half) {
+          const b = a + half;
+          const [x, y] = [real[b] as number, imaginary[b] as number];
+          const re = x * c + y * s;
+          const im = y * c - x * s;
           real[b] = (real[a] as number) - re;
           imaginary[b] = (imaginary[a] as number) - im;
           real[a] = (real[a] as number) + re;
@@ -68,45 +72,20 @@ export function createFft(size: number): Measure {
         }
       }
     }
-    for (let i = 0; i < strengths.length; i++) {
-      strengths[i] = (4 / length) * Math.hypot(real[i] as number, imaginary[i] as number);
+    // Takes apart the samples that went together.
+    for (let i = 0; i < places; i++) {
+      const other = (places - i) & (places - 1);
+      const evenRe = ((real[i] as number) + (real[other] as number)) / 2;
+      const evenIm = ((imaginary[i] as number) - (imaginary[other] as number)) / 2;
+      const oddRe = ((imaginary[i] as number) + (imaginary[other] as number)) / 2;
+      const oddIm = ((real[other] as number) - (real[i] as number)) / 2;
+      const c = cos[i] as number;
+      const s = sin[i] as number;
+      const re = evenRe + oddRe * c + oddIm * s;
+      const im = evenIm + oddIm * c - oddRe * s;
+      strengths[i] = (4 / length) * Math.sqrt(re * re + im * im);
     }
     return strengths;
-  };
-}
-
-/** Pitches that are looked at: from under a low B up to the overtones. */
-const LOWEST = 23;
-const PITCHES = 90;
-const SPECTRUM_SIZE = 8192;
-/** A string may be this far from its pitch, in semitones. */
-const MISTUNED = 0.33;
-
-/** How strong each semitone is between two samples. */
-function createSpectrum(a4Hz: number): Measure {
-  const fft = createFft(SPECTRUM_SIZE);
-  const placeOf = (midi: number) => (midiToHz(midi, a4Hz) * SPECTRUM_SIZE) / TAKE_RATE;
-  const places = Array.from({ length: PITCHES }, (_, i) => [
-    placeOf(LOWEST + i - MISTUNED),
-    placeOf(LOWEST + i + MISTUNED),
-  ]) as [number, number][];
-  return (samples, from, length) => {
-    const spectrum = new Float32Array(PITCHES);
-    const size = Math.min(SPECTRUM_SIZE, length, samples.length - from);
-    if (size < 64) return spectrum;
-    const strengths = fft(samples, from, size);
-    const at = (place: number) => {
-      const low = Math.floor(place);
-      const [a = 0, b = 0] = [strengths[low], strengths[low + 1]];
-      return a + (place - low) * (b - a);
-    };
-    for (const [i, [low, high]] of places.entries()) {
-      if (high > strengths.length - 2) break;
-      let most = Math.max(at(low), at(high));
-      for (let k = Math.ceil(low); k <= high; k++) most = Math.max(most, strengths[k] ?? 0);
-      spectrum[i] = most;
-    }
-    return spectrum;
   };
 }
 
@@ -142,11 +121,12 @@ export function findRises(samples: Float32Array): number[] {
   const growth: number[] = [];
   for (let center = 0; center < samples.length; center += HOP) {
     const strengths = fft(samples, center - FRAME / 2, FRAME);
-    const levels = Float32Array.from(bands, (band) =>
-      Math.log10(
-        1 + 100 * band.reduce((sum, [i, weight]) => sum + weight * (strengths[i] ?? 0), 0),
-      ),
-    );
+    const levels = new Float32Array(bands.length);
+    for (const [at, band] of bands.entries()) {
+      let sum = 0;
+      for (const [i, weight] of band) sum += weight * (strengths[i] as number);
+      levels[at] = Math.log10(1 + 100 * sum);
+    }
     latest.push(levels);
     const before = latest.length > RISE ? latest.shift() : undefined;
     let sum = 0;
@@ -172,62 +152,6 @@ export function findRises(samples: Float32Array): number[] {
   return rises;
 }
 
-/** Semitones from a note to what is looked at, once it sounds, and while it starts. */
-const AFTER = [
-  -28, -24, -19, -12, -7, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 7, 11, 12, 13, 18, 19, 20, 24, 28,
-  31, 34, 36,
-];
-const EARLY = [-12, -7, -5, -2, -1, 0, 1, 2, 5, 7, 12, 19, 24, 28, 31, 34, 36];
-export const BASS_INPUTS = AFTER.length + 2 * EARLY.length + 4;
-/** When to look, from a rise, in seconds: before it, at the start and once it sounds. */
-const WINDOWS = [
-  [-0.15, -0.01],
-  [0, 0.08],
-  [0.04, 0.19],
-] as const;
-/** From here the pitches are only overtones and the noise of the finger. */
-const OVERTONES = 45;
-
-/** How strong each semitone is, before a moment, right after it and once it sounds. */
-export type Surroundings = readonly [Float32Array, Float32Array, Float32Array];
-
-export function createSurroundings(a4Hz: number) {
-  const spectrum = createSpectrum(a4Hz);
-  return (samples: Float32Array, at: number): Surroundings =>
-    WINDOWS.map(([from, to]) => {
-      const start = Math.max(0, Math.round((at + from) * TAKE_RATE));
-      const end = Math.min(samples.length, Math.round((at + to) * TAKE_RATE));
-      return spectrum(samples, start, end - start);
-    }) as unknown as Surroundings;
-}
-
-/** What the network is told: it only knows how loud each thing is next to the loudest. */
-export function bassInputs(surroundings: Surroundings) {
-  const [, now, later] = surroundings;
-  const loudest = Math.max(1e-9, ...now, ...later);
-  const [before, early, after] = surroundings.map((each) =>
-    each.map((x) => (x > 0 ? Math.max(0, 1 + Math.log10(x / loudest) / 3) : 0)),
-  ) as unknown as Surroundings;
-  let [grown, sharp, grew] = [0, 0, 0];
-  for (let i = 0; i < PITCHES; i++) {
-    const by = (early[i] ?? 0) - (before[i] ?? 0);
-    grown += Math.max(0, by);
-    if (by > 0.08) grew++;
-    if (i >= OVERTONES) sharp += by;
-  }
-  const rise = [(4 * grown) / PITCHES, (4 * sharp) / (PITCHES - OVERTONES), grew / PITCHES];
-  return (midi: number): Float32Array => {
-    const at = midi - LOWEST;
-    return Float32Array.from([
-      ...AFTER.map((step) => after[at + step] ?? 0),
-      ...EARLY.map((step) => early[at + step] ?? 0),
-      ...EARLY.map((step) => before[at + step] ?? 0),
-      (midi - 22) / 45,
-      ...rise,
-    ]);
-  };
-}
-
 /** Something that may be a note, with how sure each pitch is, from 0 to 1. */
 export interface MaybeNote {
   /** In seconds. */
@@ -240,8 +164,6 @@ export const oddsOf = (sure: number): number => {
   const kept = Math.min(0.9999, Math.max(0.0001, sure));
   return Math.log(kept / (1 - kept));
 };
-const sureOf = (odds: number) => 1 / (1 + Math.exp(-odds));
-
 /** A pluck of the live detector is this close, in seconds. */
 const SAME_PLUCK = 0.05;
 
@@ -260,36 +182,4 @@ export function withoutNoise(
     ({ at }) =>
       levelAt(at) >= FAINT * usual || plucks.some((each) => Math.abs(each.at - at) < SAME_PLUCK),
   );
-}
-
-/**
- * Looks for the notes of a recorded bass, also those plucked while others ring. Slower and
- * far better than the detector, which has to answer at once (ADR 0040).
- */
-export async function findBassNotes(
-  /** Each one is wrong about other notes: what counts is what they say together. */
-  models: readonly HearingModel[],
-  { samples, sampleRate }: { readonly samples: Float32Array; readonly sampleRate: number },
-  { lowest, highest, a4Hz }: { lowest: number; highest: number; a4Hz: number },
-  /** Lets the screen breathe. */
-  rest: () => Promise<void> = async () => {},
-): Promise<MaybeNote[]> {
-  const answers = models.map(answerOf);
-  const sound = toTakeRate(samples, sampleRate);
-  await rest();
-  const rises = findRises(sound);
-  const around = createSurroundings(a4Hz);
-  const found: MaybeNote[] = [];
-  for (const [i, at] of rises.entries()) {
-    if (i % 20 === 0) await rest();
-    const inputs = bassInputs(around(sound, at));
-    const sure = new Map<number, number>();
-    for (let midi = lowest; midi <= highest; midi++) {
-      const asked = inputs(midi);
-      const odds = answers.reduce((sum, answer) => sum + oddsOf(answer(asked)[0] ?? 0), 0);
-      sure.set(midi, sureOf(odds / answers.length));
-    }
-    found.push({ at, sure });
-  }
-  return found;
 }

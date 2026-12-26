@@ -45,6 +45,19 @@ export async function recognizeSound(
   return findTechniques(await followPitch({ samples: part, sampleRate }), options);
 }
 
+/** What the left hand did between two moments of the input clock. */
+export async function recognizeBetween(
+  { input, noise, loudness }: Listening,
+  from: number,
+  to: number,
+): Promise<TechniqueEvent[] | null> {
+  const sound = await input.sound(from, to);
+  if (!sound) return null;
+  const options = { gate: loudness().gate, suppressed: noise.noise === 0 };
+  const events = findTechniques(await followPitch(sound), options);
+  return events.map((event) => ({ ...event, at: from + event.at }));
+}
+
 export function loadDsp(): Promise<WebAssembly.Module> {
   dsp ??= WebAssembly.compileStreaming(fetch(wasmUrl));
   return dsp;

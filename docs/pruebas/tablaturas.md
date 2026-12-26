@@ -7,6 +7,7 @@ Están en **Tocar**. Se hace con el bajo, en la PC y en el celular.
 3. Repetir la sección con un silencio, una vez apagando la cuerda y otra dejándola sonar.
 4. Pasar a la parte siguiente con tres toques al aire de la cuerda más aguda.
 5. Abrir «Seek and Destroy» y mirar los dedos del riff: arriba la mano izquierda, abajo la derecha. Tocarlo varias vueltas. Donde no sea cómodo, tocar la nota y elegir otro dedo. Ver si lo que sigue mejora solo.
+6. Después de una vuelta con errores, tocar **Escuchar lo que tocaste** y comparar las marcas con lo que se oye.
 
 Anotar los dedos que hubo que cambiar.
 

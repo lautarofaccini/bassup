@@ -3,6 +3,7 @@ import { type Instrument, midiAt, type Position, positionsOf, type Tuning } from
 import { type Answer, fretsFor, judge, type NeckOptions, neckQuestions } from "./neck-map.ts";
 import { FOURTHS, neckRoute } from "./neck-route.ts";
 import { isNatural, type PitchClass, pitchClassOf } from "./notation.ts";
+import type { Technique } from "./technique.ts";
 
 /** What an exercise asks for. The content package has the list. */
 export type ExerciseSpec =
@@ -21,7 +22,7 @@ export type ExerciseSpec =
   /** All twelve notes, jumping the same interval. */
   | { readonly kind: "cycle"; readonly semitones: number }
   /** One note many times, to keep the pulse. */
-  | { readonly kind: "pulse"; readonly notes: number }
+  | { readonly kind: "pulse"; readonly notes: number; readonly even?: boolean | undefined }
   /** One note with rests. Each figure has whole bars, like "x-x-xxx-". */
   | { readonly kind: "rhythm"; readonly figures: readonly string[] }
   /** A bass line over chords, or a tune, in every key. */
@@ -36,6 +37,8 @@ export type ExerciseSpec =
     }
   /** The four fingers in order, moving the hand along each string. */
   | { readonly kind: "shifts"; readonly frets: readonly number[] }
+  /** A few notes again and again, some of them without plucking. */
+  | { readonly kind: "legato"; readonly notes: readonly LegatoStep[] }
   /** Shapes of the hand: string by string to learn them, and then all at once. */
   | { readonly kind: "chords"; readonly shapes: readonly ChordShape[] }
   /** From one chord to the next, one for each bar. The figure is like "x-xx-xxx". */
@@ -64,6 +67,13 @@ export type ExerciseSpec =
       /** Plays the root before each note. */
       readonly fromRoot: boolean;
     };
+
+export interface LegatoStep {
+  readonly fret: number;
+  readonly finger: number;
+  /** How the left hand gets there, or what it does with the note. */
+  readonly how?: Technique | undefined;
+}
 
 export interface LineBar {
   /** Distance from the key to the root of the chord. */
@@ -108,6 +118,8 @@ export interface Step {
   readonly rings: boolean;
   /** Finger that presses the string: 1 is the index. */
   readonly finger: number | null;
+  /** What the left hand does instead of a plain note. */
+  readonly how: Technique | null;
   readonly first: boolean;
   /** After the last one the strings have to be muted; before it, they do not. */
   readonly last: boolean;
@@ -136,6 +148,7 @@ const step = (draft: Draft): Step => ({
   shape: null,
   rings: false,
   finger: null,
+  how: null,
   first: true,
   last: true,
   ...draft,
@@ -158,6 +171,10 @@ const EAR_LAPS = 6;
 const THEORY_AT_ONCE = 4;
 
 const FINGERS = 4;
+/** Times that a legato goes on each string. */
+const LEGATO_TIMES = 4;
+/** Only the thinnest strings bend easily. */
+const BENDING_STRINGS = 2;
 /** A longer line is learned in parts. */
 const BARS = 4;
 
@@ -361,6 +378,16 @@ export function exerciseSteps(
       return strings.flatMap((string) =>
         run(frets.flatMap((index) => order.flatMap((finger) => press(string, index, finger)))),
       );
+    }
+    case "legato": {
+      const bends = spec.notes.some(({ how }) => how === "bend");
+      return (bends ? strings.slice(-BENDING_STRINGS) : strings).flatMap((string) => {
+        const once = spec.notes.flatMap(({ fret, finger, how = null }) =>
+          press(string, fret - finger + 1, finger).map((each) => ({ ...each, how })),
+        );
+        if (once.length < spec.notes.length) return [];
+        return run(Array.from({ length: LEGATO_TIMES }, () => once).flat());
+      });
     }
     case "chords": {
       const all = fit(spec.shapes);

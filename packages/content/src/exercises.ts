@@ -88,6 +88,8 @@ export const exerciseLibrarySchema = v.pipe(
         ...base,
         kind: v.literal("pulse"),
         notes: v.pipe(v.number(), v.integer(), v.minValue(4), v.maxValue(32)),
+        /** All of them have to be as loud. */
+        even: v.optional(v.boolean()),
       }),
       v.strictObject({
         ...base,
@@ -105,6 +107,25 @@ export const exerciseLibrarySchema = v.pipe(
         kind: v.literal("fingers"),
         orders: v.pipe(v.array(v.pipe(v.array(finger), v.minLength(2))), v.minLength(1)),
         fret: v.pipe(fret, v.minValue(1)),
+      }),
+      v.strictObject({
+        ...base,
+        kind: v.literal("legato"),
+        /** The first one has to be plucked. */
+        notes: v.pipe(
+          v.array(
+            v.strictObject({
+              fret: v.pipe(fret, v.minValue(1)),
+              finger,
+              how: v.optional(v.picklist(["hammer", "pull", "slide", "bend", "vibrato"])),
+            }),
+          ),
+          v.minLength(1),
+          v.check(
+            ([first]) => !["hammer", "pull", "slide"].includes(first?.how ?? ""),
+            "Nothing to come from",
+          ),
+        ),
       }),
       v.strictObject({
         ...base,

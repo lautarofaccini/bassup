@@ -1,4 +1,4 @@
-// Sounds to train what hears a bass (ADR 0040 and 0041).
+// Sounds to train what hears a bass (ADR 0041 and 0042).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { TAKE_RATE, toTakeRate } from "../packages/core/src/bass-notes.ts";
@@ -7,7 +7,7 @@ const random = Math.random;
 /** Around 0, almost never beyond 1.5. */
 export const about = () => (random() + random() + random() - 1.5) / 0.5;
 
-function readWav(file) {
+export function readWav(file) {
   const bytes = readFileSync(file);
   let rate = 0;
   for (let at = 12; at + 8 <= bytes.length; ) {

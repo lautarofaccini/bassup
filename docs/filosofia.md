@@ -72,7 +72,7 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - Las escalas y los intervalos aparecen seguido en la práctica, no solo a pedido. Su explicación se ve y se oye en el mástil, no es un texto.
 - La app tiene que entender cómo se toca, no solo qué nota: hammer-on, pull-off, bends, tapping, acordes, cuerdas que quedan sonando o se apagan, y cuánto dura cada nota. Puede ser al terminar, no en tiempo real.
 - El golpe muteado, sin nota, también es tocar. El slap queda para más adelante.
-- **Tablaturas:** se tiene que poder cargar una, practicarla entera o por secciones, y saber si se tocó bien.
+- **Tablaturas:** se tiene que poder cargar una, practicarla entera o por secciones, y saber si se tocó bien. Practicarla cuenta para la racha y los objetivos.
 - **Improvisar:** tempo configurable, metrónomo, acompañamiento opcional (acordes de guitarra, y un bajo cuando se toca la guitarra), al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir **con el teclado**, escribiendo el traste en un campo, sin un botón por traste. La cámara tiene que ayudar a escribirla, y la app dice cuánto vio. Se elige qué parte guardar, y lo demás no ocupa lugar. También se guarda el video, si se quiere.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
 

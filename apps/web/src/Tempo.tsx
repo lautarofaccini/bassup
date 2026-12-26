@@ -1,4 +1,4 @@
-import { type HeardNote, soundWasLost } from "@bassup/audio";
+import { type HeardNote, loudestAfter, soundWasLost } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
   CALM,
@@ -9,18 +9,24 @@ import {
   hearStrums,
   hzToMidi,
   isOnTime,
+  judgeLegato,
   judgeTempo,
+  judgeVolume,
+  type LegatoNote,
   nextTempo,
+  type PitchClass,
   pitchClassOf,
   QUICK,
   type Step,
   seriesOf,
   TEMPO_TRIES,
+  type TechniqueEvent,
   type TempoResult,
   tempoAfter,
 } from "@bassup/core";
 import { createSignal, onCleanup, Show } from "solid-js";
-import { createCues } from "./cues.ts";
+import { createCues, soundOf } from "./cues.ts";
+import { hearDoubts } from "./doubts.ts";
 import {
   Coming,
   Count,
@@ -50,8 +56,11 @@ import { instrument, neckOptions, settings, t, tuning } from "./settings.ts";
 import { chordSounds, hearAgain, listenPlay } from "./strumming.ts";
 import { TempoChoice } from "./TempoChoice.tsx";
 import { Timeline } from "./Timeline.tsx";
+import { recognizeBetween } from "./techniques.ts";
 
 const COUNT_IN = 4;
+/** Of the notes of a series about volume, those that may be softer or louder. */
+const UNEVEN = 0.2;
 /** Seconds to get the hands ready before the count. */
 const LEAD = 0.4;
 /** Before the first beat, for who comes in early, in seconds. */
@@ -70,6 +79,8 @@ const TOLD_BEATS = 2;
 const SILENT_RUNS = 2;
 /** Series that an evaluation repeats because the computer lost sound. */
 const EXCUSED = 4;
+/** The latest bend is heard whole, in seconds. */
+const LAST_MOVE = 0.4;
 /** Failed tries before it goes on to the next series. */
 const TRIES = 3;
 /** Faster or slower than this from start to end is worth telling: in ms, and of each note. */
@@ -153,6 +164,10 @@ export function Tempo(props: {
   let latest: readonly Step[] | null = null;
   /** Right notes that the camera saw on another string. */
   const [other, setOther] = createSignal(0);
+  /** Those that were plucked again, or did not move. */
+  const [plain, setPlain] = createSignal(0);
+  /** Those that were softer or louder than the others. */
+  const [volume, setVolume] = createSignal({ soft: 0, loud: 0 });
   /** Those with a finger that is not the comfortable one. */
   const [fingers, setFingers] = createSignal(0);
   /** Who never played it sees first how it goes. */
@@ -215,7 +230,21 @@ export function Tempo(props: {
             stroke: handsOf(step)?.right,
           });
         }
-        return midi === null ? [] : [{ at: at * spacing, length: EXAMPLE_LENGTH * spacing, midi }];
+        if (midi === null) return [];
+        // A slide is a single sound that goes from one fret to the other.
+        if (step.how === "slide") return [];
+        const next = steps[i + 1];
+        const slides = next?.how === "slide" ? pitchOf(next) : null;
+        const length = (slides === null ? EXAMPLE_LENGTH : 1 + EXAMPLE_LENGTH) * spacing;
+        return [
+          {
+            at: at * spacing,
+            length,
+            midi,
+            ...(slides !== null && { to: slides }),
+            ...soundOf({ fret: 0, how: step.how ?? undefined }),
+          },
+        ];
       }),
       tuned.a4Hz,
       LEAD,
@@ -270,6 +299,9 @@ export function Tempo(props: {
     }));
     const end = asked.at(-1)?.at ?? first;
     const places = grid().length;
+    const isLegato = steps.some(({ how }) => how !== null);
+    const ending = end + LAST_NOTE + (isLegato ? spacing / 2 + LAST_MOVE : 0);
+    const span = [first - EARLY, end + LAST_NOTE] as const;
     const before = input.report();
     played = [];
     attacks = [];
@@ -292,23 +324,47 @@ export function Tempo(props: {
         setCurrent(Math.min(places - 1, Math.floor(passed)));
         if (now > toldUntil) setWrong(null);
       }
-      if (now < end + LAST_NOTE) frame = requestAnimationFrame(follow);
-      else if (chords.length === 0 && settings.instrument === "bass") finish(played);
-      else if (chords.length === 0) {
+      if (now < ending) frame = requestAnimationFrame(follow);
+      else if (isLegato) {
+        void recognizeBetween(listening, first - EARLY, ending)
+          .catch(() => null)
+          .then((events) => finish(played, events));
+      } else if (chords.length === 0 && settings.instrument === "bass") {
+        void hearSeries(asked, spacing, span).then(finishSeries);
+      } else if (chords.length === 0) {
         const isRight = (attack: number, midi: number) =>
           asked.some(
             ({ at, pitchClass }) =>
               pitchClass === pitchClassOf(midi) && Math.abs(at - attack) < spacing,
           );
-        void hearAgain(input, [first - EARLY, end + LAST_NOTE], attacks, played, isRight).then(
-          finish,
-        );
+        void hearAgain(input, span, attacks, played, isRight).then(finishSeries);
       } else void hearChords(chords, asked, first - EARLY, end + LAST_NOTE).then(finish);
     };
-    const finish = (heard: readonly { attack: number; midi: number }[]) => {
+    const finishSeries = async (heard: readonly { attack: number; midi: number }[]) => {
+      finish(heard, null, await volumeOf(heard, span));
+    };
+    const finish = (
+      heard: readonly { attack: number; midi: number }[],
+      events: readonly TechniqueEvent[] | null = null,
+      { soft, loud } = { soft: 0, loud: 0 },
+    ) => {
       // It was paused while the sound was read.
       if (phase() !== "run") return;
-      const run = judgeTempo(asked, heard, spacing);
+      const legato = asked.map((note, i): LegatoNote => {
+        const step = steps[i];
+        return { ...note, midi: (step && pitchOf(step)) ?? 0, how: step?.how ?? null };
+      });
+      const judged = events
+        ? judgeLegato(legato, heard, events, spacing)
+        : { ...judgeTempo(asked, heard, spacing), plain: 0 };
+      setVolume({ soft, loud });
+      const uneven = soft + loud;
+      const run = {
+        ...judged,
+        clean: judged.clean && uneven <= UNEVEN * asked.length,
+        perfect: judged.perfect && uneven === 0,
+      };
+      setPlain(run.plain);
       if (soundWasLost(before, input.report()) && !isEnough(run)) return prepare();
       const seen = run.notes.map(({ right, lateMs }, i) => {
         if (steps[i]?.shape) return null;
@@ -327,6 +383,42 @@ export function Tempo(props: {
       judge(run, bpm);
     };
     follow();
+  }
+
+  /** In the exercises about it, how even it was. */
+  async function volumeOf(
+    heard: readonly { attack: number; midi: number }[],
+    span: readonly [number, number],
+  ) {
+    if (exercise.kind !== "pulse" || !exercise.even) return undefined;
+    // What was played during the count is not of the series.
+    const inside = heard.filter(({ attack }) => attack >= span[0] && attack < span[1]);
+    const sound = await input.sound(...span).catch(() => null);
+    if (!sound) return undefined;
+    const notes = inside.map(({ attack, midi }) => ({
+      midi,
+      level: loudestAfter(sound, attack - span[0]),
+    }));
+    return judgeVolume(notes) ?? undefined;
+  }
+
+  /** The notes of a series on a bass. Those that were not clear are heard again. */
+  function hearSeries(
+    asked: readonly { at: number; pitchClass: PitchClass }[],
+    spacing: number,
+    span: readonly [number, number],
+  ) {
+    const { notes, offset } = judgeTempo(asked, played, spacing);
+    const isAsked = (attack: number, midi: number) =>
+      asked.some(
+        ({ at, pitchClass }) =>
+          pitchClass === pitchClassOf(midi) && Math.abs(attack - at - offset) < spacing / 2,
+      );
+    const lost = asked.flatMap(({ at }, i) => (notes[i]?.right ? [] : [at + offset]));
+    const others = played.flatMap(({ attack, midi }) => (isAsked(attack, midi) ? [] : [attack]));
+    // Nobody played.
+    const doubts = attacks.length + played.length > 0 ? [...lost, ...others] : [];
+    return hearDoubts(input, span, played, doubts, isAsked);
   }
 
   /** The strums of a series, with the place of their chord in the list. */
@@ -429,7 +521,8 @@ export function Tempo(props: {
       return;
     }
     const asked = series()[at];
-    if (!asked) return;
+    // A string that is pulled aside goes through other notes.
+    if (!asked || asked.how === "bend" || asked.how === "vibrato") return;
     mistake = { played: noteName(midi), asked: noteName(asked.pitchClass) };
     toldUntil = input.now() + (TOLD_BEATS * 60) / level().bpm;
     setHit(null);
@@ -547,12 +640,20 @@ export function Tempo(props: {
     }
     return seriesHeading(series()[now()]);
   };
+  /** What was missing in the notes that sounded like any other. */
+  const plainText = () => {
+    const hows = new Set(series().map(({ how }) => how));
+    if (hows.has("bend")) return t().shortBends(plain());
+    return hows.has("vibrato") ? t().stillNotes(plain()) : t().pluckedAgain(plain());
+  };
   const feedback = () => {
     if (phase() === "paused") return t().pausedHint;
     if (phase() === "yours") return t().yourTurnHint;
     if (phase() === "ready") return t().mute;
     if (phase() === "example") return t().example;
     const run = result();
+    const how = phase() === "run" || phase() === "count" ? series()[now()]?.how : null;
+    if (!run && how && !wrong()) return t().tabTechniques[how];
     if (!run) return wrong() ? undefined : (seriesHint(series()) ?? nextChord());
     const parts = [];
     if (mistake && run.right < run.notes.length) {
@@ -564,6 +665,9 @@ export function Tempo(props: {
     if (!isGood(run) && run.extra > 0) {
       parts.push(hasChords() ? t().extraStrums(run.extra) : t().extraNotes(run.extra));
     }
+    if (volume().soft > 0) parts.push(t().softNotes(volume().soft));
+    if (volume().loud > 0) parts.push(t().loudNotes(volume().loud));
+    if (plain() > 0) parts.push(plainText());
     if (other() > 0) parts.push(t().otherStrings(other()));
     if (fingers() > 0) parts.push(t().otherFingers(fingers()));
     return parts.join(" · ");

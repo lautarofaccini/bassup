@@ -121,14 +121,14 @@ export function Home(
       </ol>
       <ol class="goals" aria-label={t().goals}>
         <For each={goals()}>
-          {({ exercise, done }, i) => (
+          {({ exercise, done, bySong }, i) => (
             <li classList={{ done, now: i() === next() }}>
               <span class="mark" role="img" aria-label={done ? t().done : t().pending}>
                 <Show when={done || i() === next()}>
                   <Icon name={done ? "check" : "start"} />
                 </Show>
               </span>
-              <p>{exercise.name[settings.language]}</p>
+              <p>{bySong ? t().songGoal : exercise.name[settings.language]}</p>
             </li>
           )}
         </For>
