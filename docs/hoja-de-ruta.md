@@ -6,7 +6,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 
 - [x] Objetivos del día, racha y sesiones de 1 minuto a sin límite.
 - [x] Un nivel por disciplina, que la app encuentra haciendo tocar ([ADR 0027](adr/0027-nivel-por-disciplina.md)).
-- [ ] Ajustar la evaluación con [la prueba](pruebas/nivel.md).
+- [ ] Ajustar la evaluación con [el modo testeo](pruebas/modo-testeo.md).
 - [x] Elegir cualquier ejercicio, desde el Camino.
 - [x] Práctica sin micrófono.
 - [x] Las notas nuevas entran de a poco ([ADR 0026](adr/0026-de-menos-a-mas.md)).
@@ -16,8 +16,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 
 ## 2. Validar con el bajo
 
-- [x] Modo testeo: pide lo que hace falta medir y arma el reporte.
-- [ ] Las pruebas de [pruebas/manos-libres.md](pruebas/manos-libres.md) y [pruebas/practica-diaria.md](pruebas/practica-diaria.md), en PC, escritorio y celular.
+- [x] Modo testeo: recorre todos los ejercicios en lento y en rápido, por secciones, y guarda sonido y video ([ADR 0043](adr/0043-modo-testeo-completo.md)).
+- [ ] Hacer el recorrido con el bajo, en PC, escritorio y celular ([cómo](pruebas/modo-testeo.md)).
 - [ ] Grabaciones etiquetadas en C, C drop y de 5 cuerdas en la medición de precisión.
 - [x] Manos libres: los toques de una orden pueden ir más lentos, y se ve cuántos van.
 - [ ] Comprobar con el bajo el salto, y que una cuerda que suena no conteste.
@@ -86,7 +86,7 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [x] Cargar una tablatura: Guitar Pro, MusicXML o texto ([ADR 0031](adr/0031-tablaturas.md)).
 - [x] Practicarla entera o por secciones, más lento y en bucle. También las improvisaciones guardadas.
 - [x] Evaluar notas, tiempos, silencios y duraciones.
-- [ ] Medirlo con [el bajo](pruebas/tablaturas.md).
+- [ ] Medirlo con [el bajo](pruebas/modo-testeo.md).
 - [ ] Evaluar técnicas.
 - [x] Que sumen a la racha y a los objetivos del día.
 - [x] Reproducir lo tocado con los errores marcados.
@@ -96,7 +96,7 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 
 - [x] Rediseño con identidad propia ([ADR 0032](adr/0032-rediseno.md)).
 - [x] Digitación de las dos manos, cómoda y corregible ([ADR 0033](adr/0033-digitacion.md)).
-- [ ] Ajustar la digitación con [el bajo](pruebas/tablaturas.md).
+- [ ] Ajustar la digitación con [el bajo](pruebas/modo-testeo.md).
 - [ ] Pulgar y anular.
 
 ## 9. Guitarra (beta)
@@ -106,7 +106,7 @@ Análisis al terminar, sobre la grabación. Cada paso se mide con grabaciones et
 - [x] Entrenar y medir con grabaciones de guitarras ([ADR 0038](adr/0038-guitarras-de-verdad.md)).
 - [x] Decir qué cuerda de un acorde no sonó.
 - [x] Arpegios.
-- [ ] Medirla con [una guitarra](pruebas/guitarra.md) y el micrófono de quien la usa.
+- [ ] Medirla con [una guitarra](pruebas/modo-testeo.md) y el micrófono de quien la usa.
 - [ ] Medirla con distorsión.
 - [ ] Comprobar la dirección de la púa.
 - [ ] Medidas de la guitarra para la cámara.

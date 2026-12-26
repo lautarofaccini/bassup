@@ -1,14 +1,12 @@
 import { INSTRUMENTS } from "@bassup/core";
 import * as v from "valibot";
-import { finger } from "./exercises.ts";
+import { exerciseLibrary } from "./exercises.ts";
 import { localized } from "./localized.ts";
 import trials from "./trials.json" with { type: "json" };
 
 const id = v.pipe(v.string(), v.regex(/^[a-z]+(-[a-z]+)*$/));
 const count = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(60));
-
 const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(24));
-
 const seconds = v.pipe(v.number(), v.minValue(0), v.maxValue(20));
 
 /** What the hands do, to show it and to play it before the player does. */
@@ -28,52 +26,48 @@ const example = v.pipe(
   v.minLength(1),
 );
 
-const step = v.variant("kind", [
-  /** Notes with a known string, fret and finger, in front of the camera. */
-  v.strictObject({
-    kind: v.literal("camera"),
-    id,
-    positions: v.pipe(
-      v.array(v.strictObject({ string: index, fret: v.pipe(index, v.minValue(1)), finger })),
-      v.minLength(1),
+const uniqueIds = <T extends { id: string }>(message: string) =>
+  v.check<T[], string>(
+    (list) => new Set(list.map((each) => each.id)).size === list.length,
+    message,
+  );
+
+/**
+ * What the test mode asks besides every exercise. Remove what was already answered: it has to
+ * be measured with a real instrument.
+ */
+export const trialsSchema = v.strictObject({
+  /** How to play an exercise wrong, to know whether the app notices. */
+  mistakes: v.pipe(
+    v.record(id, localized),
+    v.check(
+      (all) => Object.keys(all).every((key) => exerciseLibrary.some((each) => each.id === key)),
+      "A mistake needs its exercise",
     ),
-    name: localized,
-    say: localized,
-  }),
-  /** Opens the camera and finds the neck. What follows is filmed. */
-  v.strictObject({ kind: v.literal("film"), id, name: localized, say: localized }),
-  /** Listens for a while. */
-  v.strictObject({
-    kind: v.literal("play"),
-    id,
-    seconds: count,
-    expected: count,
-    name: localized,
-    say: localized,
-    example,
-  }),
-]);
-
-/** What has to be measured with a real instrument. Remove a trial once it is answered. */
-export const trialsSchema = v.pipe(
-  v.array(
-    v.strictObject({
-      id,
-      /** Raise it to ask for the trial again. */
-      version: count,
-      instrument: v.optional(v.picklist(INSTRUMENTS), "bass"),
-      name: localized,
-      steps: v.pipe(
-        v.array(step),
-        v.minLength(1),
-        v.check((list) => new Set(list.map((each) => each.id)).size === list.length),
-      ),
-    }),
   ),
-  v.check((list) => new Set(list.map((each) => each.id)).size === list.length),
-);
+  /** Techniques without an exercise. */
+  parts: v.pipe(
+    v.array(
+      v.strictObject({
+        id,
+        /** Without one, for all of them. */
+        instrument: v.optional(v.picklist(INSTRUMENTS)),
+        seconds: count,
+        expected: count,
+        name: localized,
+        say: localized,
+        example,
+      }),
+    ),
+    uniqueIds("Duplicate part"),
+  ),
+  /** What only the player can tell, with yes or no. */
+  questions: v.pipe(
+    v.array(v.strictObject({ id, text: localized })),
+    uniqueIds("Duplicate question"),
+  ),
+});
 
-export type Trial = v.InferOutput<typeof trialsSchema>[number];
-export type TrialStep = Trial["steps"][number];
+export type TrialPart = v.InferOutput<typeof trialsSchema>["parts"][number];
 export type ExampleNote = v.InferOutput<typeof example>[number];
-export const trialLibrary: readonly Trial[] = v.parse(trialsSchema, trials);
+export const trialLibrary = v.parse(trialsSchema, trials);

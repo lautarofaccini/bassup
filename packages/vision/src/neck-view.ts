@@ -151,18 +151,6 @@ const middleOf = (values: number[]) =>
  * tells the note, so the camera only has to choose between a few places. The hand
  * comes in many frames, because in each one some finger may be in a wrong place.
  */
-export function findTouch(
-  view: NeckView,
-  frames: readonly Tips[],
-  positions: readonly Position[],
-): Touch | null {
-  return touchOf(
-    frames.map((tips) => tips.map((tip) => view.spotOf(tip))),
-    positions,
-  );
-}
-
-/** The same, with the fingertips already on the neck. */
 export function touchOf(
   spots: readonly (readonly NeckSpot[])[],
   positions: readonly Position[],
@@ -189,12 +177,4 @@ export function touchOf(
   }
   const open = positions.find(({ fret }) => fret === 0);
   return best ?? (open ? { ...open, finger: null, isSure: true, distance: 0 } : null);
-}
-
-/** The middle one of each coordinate: a frame with an error does not move it. */
-export function middleTips(frames: readonly Tips[]): Tips {
-  return (frames[0] ?? []).map((_, i) => ({
-    x: middleOf(frames.map((tips) => tips[i]?.x ?? 0)),
-    y: middleOf(frames.map((tips) => tips[i]?.y ?? 0)),
-  }));
 }

@@ -53,8 +53,6 @@ export interface ListeningOptions {
   readonly recordSeconds: number;
   /** Keeps the latest sound, to look at it while it is played. */
   readonly loops?: boolean;
-  /** Always asks for a few notes, and keeps the result until the end. */
-  readonly fixed: boolean;
   /** Asks for a few notes even if it remembers this microphone. */
   readonly again: boolean;
 }
@@ -85,13 +83,13 @@ export function openTuner(): Promise<AudioInput> {
 }
 
 export async function startListening(
-  { recordSeconds, loops, fixed, again }: ListeningOptions,
+  { recordSeconds, loops, again }: ListeningOptions,
   steps: ListeningSteps,
 ): Promise<Listening> {
   const range = detectionRange(instrument(), tuning());
   const input = await open(range.min, range.max, recordSeconds, loops);
   steps.onOpen(input);
-  const before = fixed || again ? undefined : recall(input);
+  const before = again ? undefined : recall(input);
   if (!before) steps.onQuiet();
   await wait(SETTLE_MS);
   if (before) {
@@ -108,9 +106,7 @@ export async function startListening(
   const loudness = measurePlaying(noise, await plucks(input, noise.gate, steps));
   remember(input, noise, loudness);
   input.setGate(loudness.gate);
-  const listening = fixed
-    ? { input, noise, loudness: () => loudness }
-    : follow(input, noise, loudness);
+  const listening = follow(input, noise, loudness);
   await new Promise<void>((resolve) => whenStill(listening, resolve));
   return listening;
 }

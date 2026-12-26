@@ -30,8 +30,3 @@ export async function openCamera(deviceId: string): Promise<Camera> {
     },
   };
 }
-
-export async function listCameras(): Promise<MediaDeviceInfo[]> {
-  const devices = await navigator.mediaDevices.enumerateDevices();
-  return devices.filter(({ kind }) => kind === "videoinput");
-}

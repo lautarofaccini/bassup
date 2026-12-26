@@ -45,8 +45,9 @@ import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { labelOf, Neck } from "./Neck.tsx";
-import { chordTitle, noteName, stepTitle } from "./names.ts";
+import { chordTitle, noteName, stepName, stepTitle } from "./names.ts";
 import { listenOrders } from "./orders.ts";
+import type { PassResult } from "./passes.ts";
 import { isExperienced } from "./plan.ts";
 import { type Past, startSession } from "./progress.ts";
 import { createClock, type Limit, type Result } from "./questions.ts";
@@ -119,6 +120,17 @@ export function Tempo(props: {
         readonly onVerdict: (passed: boolean, result: Result) => void;
       }
     | undefined;
+  /** Listens to one series at this tempo, that is not part of the progress. */
+  test?: {
+    readonly title: string;
+    readonly bpm: number;
+    /** Plays the example before. */
+    readonly shows: boolean;
+    /** The count starts now. */
+    readonly onStart: () => void;
+    readonly onPass: (result: PassResult) => void;
+    readonly onSkip: () => void;
+  };
   onFinish: (summary: TempoSummaryData, result: Result) => void;
 }) {
   const { exercise, listening, past } = props;
@@ -127,8 +139,9 @@ export function Tempo(props: {
   const { bpm: firstBpm, notesPerBeat } = exercise.tempo ?? { bpm: 60, notesPerBeat: 1 };
   const all = seriesOf(exerciseSteps(exercise, instrument(), tuned, neckOptions(exercise)));
   const handsOf = fingersOf(exercise, all.flat());
-  const session = startSession(exercise, listening);
-  onCleanup(() => session.end());
+  const { test } = props;
+  const session = test ? null : startSession(exercise, listening);
+  onCleanup(() => session?.end());
   const clock = createClock();
   const answers: boolean[] = [];
   const outcome = (): Result => ({ progress: new Map(), answers, ms: clock.tick() });
@@ -137,8 +150,9 @@ export function Tempo(props: {
   const orderOf = listenOrders(tuned);
 
   const pace = isExperienced() ? QUICK : CALM;
+  const fixed = props.assess ?? test;
   const [level, setLevel] = createSignal(
-    props.assess ? { bpm: props.assess.bpm, streak: 0 } : tempoAfter(firstBpm, past.runs, pace),
+    fixed ? { bpm: fixed.bpm, streak: 0 } : tempoAfter(firstBpm, past.runs, pace),
   );
   const [index, setIndex] = createSignal(past.runs.length % Math.max(1, all.length));
   const series = () => all[index()] ?? [];
@@ -171,7 +185,8 @@ export function Tempo(props: {
   /** Those with a finger that is not the comfortable one. */
   const [fingers, setFingers] = createSignal(0);
   /** Who never played it sees first how it goes. */
-  let isShown = Boolean(props.assess) || past.passed || past.runs.length > 0;
+  let isShown = test ? !test.shows : Boolean(props.assess) || past.passed || past.runs.length > 0;
+  let tested: PassResult | null = null;
   let played: { attack: number; midi: number }[] = [];
   /** Every pluck, whether its note was heard or not. */
   let attacks: number[] = [];
@@ -286,6 +301,7 @@ export function Tempo(props: {
     latest = steps;
     mistake = null;
     setHit(null);
+    test?.onStart();
     const { bpm } = level();
     const beat = 60 / bpm;
     const spacing = beat / notesPerBeat;
@@ -380,6 +396,40 @@ export function Tempo(props: {
       });
       setOther(seen.filter((each) => each === "string").length);
       setFingers(seen.filter((each) => each === "finger").length);
+      const at = (seconds: number) => Number((seconds - start).toFixed(3));
+      tested = {
+        from: start,
+        to: ending,
+        right: run.right,
+        all: run.notes.length,
+        extra: run.extra,
+        clean: run.clean,
+        detail: {
+          notesPerBeat,
+          /** Second, name and technique of each one, whether it was right and how late. */
+          asked: asked.map((note, i) => [
+            at(note.at),
+            steps[i] && stepName(steps[i]),
+            steps[i]?.how ?? null,
+            run.notes[i]?.right,
+            run.notes[i]?.lateMs ?? null,
+          ]),
+          heard: heard.map(({ attack, midi }) => [at(attack), midi]),
+          ...(events && {
+            techniques: events.map((event) => ({ ...event, at: at(event.at) })),
+          }),
+          /** Right notes that came too early or too late. */
+          off: run.notes.filter(({ right }) => right).length - run.steady,
+          spreadMs: run.spreadMs,
+          driftMs: run.driftMs,
+          offsetMs: Math.round(1000 * run.offset),
+          plain: run.plain,
+          soft,
+          loud,
+          otherStrings: other(),
+          otherFingers: fingers(),
+        },
+      };
       judge(run, bpm);
     };
     follow();
@@ -448,6 +498,7 @@ export function Tempo(props: {
 
   /** In an evaluation, a series that went well despite the lost sound is enough. */
   function isEnough(run: TempoResult): boolean {
+    if (test) return excused++ >= EXCUSED;
     if (!props.assess) return false;
     return isOnTime(run) || excused++ >= EXCUSED;
   }
@@ -458,7 +509,7 @@ export function Tempo(props: {
       return silent >= SILENT_RUNS ? yours() : prepare();
     }
     silent = 0;
-    session.run({
+    session?.run({
       bpm,
       notesPerBeat,
       notes: run.notes.length,
@@ -480,7 +531,8 @@ export function Tempo(props: {
       () => {
         const { limit, assess } = props;
         const { ms } = outcome();
-        if (assess && (isOnTime(run) || answers.length >= TEMPO_TRIES)) {
+        if (test && tested) test.onPass(tested);
+        else if (assess && (isOnTime(run) || answers.length >= TEMPO_TRIES)) {
           assess.onVerdict(isOnTime(run), outcome());
         } else if (assess) prepare();
         else if (limit && (ms >= limit.ms || answers.length >= limit.answers))
@@ -494,6 +546,7 @@ export function Tempo(props: {
 
   function skip() {
     if (props.assess) return props.assess.onVerdict(false, outcome());
+    if (test) return test.onSkip();
     tries = 0;
     setIndex((now) => (now + 1) % Math.max(1, all.length));
     prepare();
@@ -678,7 +731,7 @@ export function Tempo(props: {
       class={`tempo ${phase()} ${isPassed() ? "right" : ""} ${isGood(result()) === false || wrong() ? "mistake" : ""}`}
       left={
         <Show
-          when={props.assess}
+          when={fixed}
           fallback={
             <>
               <TempoChoice bpm={level().bpm} onChange={change} />
@@ -692,7 +745,8 @@ export function Tempo(props: {
         >
           {(now) => (
             <span>
-              {now().title} · {t().bpm(level().bpm)}
+              {now().title}
+              {props.assess && ` · ${t().bpm(level().bpm)}`}
             </span>
           )}
         </Show>

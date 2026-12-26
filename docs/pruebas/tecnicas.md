@@ -47,12 +47,6 @@ Cada parte se analizó sabiendo qué técnica se pedía, y con pocas repeticione
 
 Las reglas y sus números están en el [ADR 0025](../adr/0025-tecnicas.md).
 
-## Qué probar
+## Qué falta
 
-En **Mi equipo**, **Más opciones**, **Testeo**, **Cámara: dedos de la mano derecha**: con el bajo entero y la mano derecha a la vista. Al final, **Guardar todo** o **Compartir**.
-
-En **Mi equipo**, **Más opciones**, **Testeo**, **Cámara: hammer-on, slide, bend y tapping**. Con las dos manos a la vista. Al final, **Guardar todo** o **Compartir**: hacen falta el texto, el audio y el video.
-
-## Qué repetir
-
-Con un micrófono sin supresión de ruido, en **Mi equipo**, **Más opciones**, **Testeo**, **Hacer una sola parte**: Dejar sonar, Apagar, Bend y Acorde. Al final, **Guardar todo** o **Compartir**.
+La mano derecha, el slap, el tapping y los golpes muteados con cámara, y todas las técnicas con un micrófono sin supresión de ruido. Se graban desde el [modo testeo](modo-testeo.md).

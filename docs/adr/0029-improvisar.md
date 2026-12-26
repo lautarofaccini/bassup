@@ -30,4 +30,4 @@ La toma, de un minuto y medio, se escribió en 3,4 s. Las notas de más son roce
 
 - Con parlantes, el micrófono también oye la guitarra. Con auriculares, no.
 - Dos notas a la vez se escriben como una.
-- El golpe muteado se probó con sonidos sintéticos. Falta medirlo con grabaciones: las pide **Cámara: técnicas**, en el modo testeo.
+- El golpe muteado se probó con sonidos sintéticos. Falta medirlo con grabaciones: las pide **Golpes muteados**, en el modo testeo.

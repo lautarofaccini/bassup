@@ -42,4 +42,4 @@
 
 ## Qué falta medir
 
-Los umbrales son un punto de partida. Se ajustan con lo que muestre [la prueba](../pruebas/practica-diaria.md).
+Los umbrales son un punto de partida. Se ajustan con lo que muestre [la prueba](../pruebas/modo-testeo.md).

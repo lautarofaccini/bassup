@@ -33,6 +33,7 @@ import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
 import { listenOrders } from "./orders.ts";
+import type { PassResult } from "./passes.ts";
 import { saveSong } from "./progress.ts";
 import { SongTab } from "./SongTab.tsx";
 import { FINGER_STAYS, otherFinger, seenAt } from "./seen.ts";
@@ -71,6 +72,13 @@ export function SongRun(props: {
   song: KeptSong;
   listening: Listening;
   onFinish: (place: SongPlace) => void;
+  /** Listens to one pass, that is not part of the progress. */
+  test?: {
+    /** The count starts now. */
+    readonly onStart: () => void;
+    readonly onPass: (result: PassResult) => void;
+    readonly onSkip: () => void;
+  };
 }) {
   const { song, name } = props.song;
   const { listening } = props;
@@ -132,6 +140,7 @@ export function SongRun(props: {
     const { moments, notes, seconds } = askSong(fitted, from, to, speed);
     const [bar] = song.bars.slice(from);
     if (!bar) return;
+    props.test?.onStart();
     asked = moments;
     const spacing = 60 / (bar.bpm * speed);
     const beats = Math.max(2, Math.round(bar.beats));
@@ -296,14 +305,16 @@ export function SongRun(props: {
     silent = 0;
     setNow(null);
     setResult(run);
-    void saveSong({
-      speed: Math.round(level().bpm),
-      notes: run.asked,
-      right: run.right,
-      extra: run.extra,
-      clean: run.clean,
-      ms: Math.round(1000 * seconds),
-    });
+    if (!props.test) {
+      void saveSong({
+        speed: Math.round(level().bpm),
+        notes: run.asked,
+        right: run.right,
+        extra: run.extra,
+        clean: run.clean,
+        ms: Math.round(1000 * seconds),
+      });
+    }
     // As late as the equipment, so the marks and the sound go together.
     const late = run.delay + EARLY;
     setPass(
@@ -324,7 +335,23 @@ export function SongRun(props: {
     });
     setPhase("result");
     if (settings.sounds) cues.play(run.clean ? "right" : "wrong");
-    timer = setTimeout(prepare, RESULT);
+    const { test } = props;
+    const start = first - EARLY;
+    const result = {
+      from: start,
+      to: first + seconds + LAST_NOTE,
+      right: run.right,
+      all: run.asked,
+      extra: run.extra,
+      clean: run.clean,
+      detail: {
+        /** Second and pitches of each one, and what the app said. */
+        asked: asked.map(({ at, midis }, i) => [at + EARLY, midis, run.marks[i] ?? null]),
+        heard: heard.map(({ attack, midi, end }) => [attack + EARLY, midi, end + EARLY]),
+        delay: run.delay,
+      },
+    };
+    timer = setTimeout(() => (test ? test.onPass(result) : prepare()), RESULT);
   }
 
   /** What the camera has to say about the notes that went well. */
@@ -368,6 +395,7 @@ export function SongRun(props: {
 
   /** The next section, as long as this one. After the last one, the first. */
   function skip() {
+    if (props.test) return props.test.onSkip();
     const all = song.bars.length;
     setSection(({ from, to }) => {
       const start = to >= all ? 0 : to;

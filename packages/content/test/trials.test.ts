@@ -2,16 +2,17 @@ import * as v from "valibot";
 import { expect, test } from "vitest";
 import { trialLibrary, trialsSchema } from "../src/trials.ts";
 
-test("rejects a trial that cannot be measured", () => {
-  const works = (...steps: unknown[]) =>
-    v.safeParse(trialsSchema, [{ id: "a", version: 1, name: { es: "a", en: "a" }, steps }]).success;
+test("rejects what cannot be tested", () => {
+  const works = (change: object) =>
+    v.safeParse(trialsSchema, { mistakes: {}, parts: [], questions: [], ...change }).success;
   const say = { es: "a", en: "a" };
-  const film = { kind: "film", id: "f", name: say, say };
-  const position = { string: 0, fret: 1, finger: 1 };
-  const camera = { kind: "camera", id: "c", positions: [position], name: say, say };
-  expect(works(film, camera)).toBe(true);
-  expect(works(film, film)).toBe(false);
-  expect(works({ ...camera, positions: [{ ...position, fret: 0 }] })).toBe(false);
-  expect(works()).toBe(false);
-  expect(trialLibrary.length).toBeGreaterThan(0);
+  const example = [{ at: 0, length: 1, string: -1, fret: 5, how: "tap" }];
+  const part = { id: "a", seconds: 5, expected: 2, name: say, say, example };
+  expect(works({ parts: [part] })).toBe(true);
+  expect(works({ parts: [part, part] })).toBe(false);
+  expect(works({ parts: [{ ...part, example: [] }] })).toBe(false);
+  expect(works({ mistakes: { vibrato: say } })).toBe(true);
+  expect(works({ mistakes: { nothing: say } })).toBe(false);
+  expect(works({ questions: [{ id: "a", text: say }] })).toBe(true);
+  expect(trialLibrary.parts.length).toBeGreaterThan(0);
 });

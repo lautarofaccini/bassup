@@ -1,6 +1,6 @@
 # ADR 0021: Modo testeo
 
-- Estado: aceptado
+- Estado: reemplazado por el [ADR 0043](0043-modo-testeo-completo.md)
 - Fecha: 2026-12-23
 
 ## Decisión

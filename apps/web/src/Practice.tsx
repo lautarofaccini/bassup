@@ -39,7 +39,7 @@ import { type Listening, whenStill } from "./listen.ts";
 import { labelOf, Neck } from "./Neck.tsx";
 import { chordTitle, headingOf, noteName, spokenStep, stepName, stepTitle } from "./names.ts";
 import { listenOrders } from "./orders.ts";
-import { type Past, startSession } from "./progress.ts";
+import { type Past, type Session, startSession } from "./progress.ts";
 import {
   createClock,
   createQuestions,
@@ -113,6 +113,8 @@ export function Practice(props: {
         readonly onVerdict: (passed: boolean, result: Result) => void;
       }
     | undefined;
+  /** Who follows the answers instead of the progress. */
+  session?: Session;
   /** Without a limit it never ends by itself. */
   limit?: Limit | undefined;
   onLimit?: (result: Result) => void;
@@ -125,7 +127,7 @@ export function Practice(props: {
   const handsOf = fingersOf(props.exercise, questions.steps);
   const clock = createClock();
   const progress = new Map<string, ItemProgress>();
-  const session = startSession(props.exercise, props.listening);
+  const session = props.session ?? startSession(props.exercise, props.listening);
   onCleanup(() => session.end());
   const [question, setQuestion] = createSignal(questions.next());
   const [muting, setMuting] = createSignal(false);

@@ -28,12 +28,16 @@ export const savedFolder = (): Promise<string | null> =>
 export const chooseFolder = (): Promise<string | null> =>
   invoke<string | null>("save_folder_choose");
 
+/** Files that are made once there is where to put them. */
+export type Files = readonly FileToSave[] | (() => AsyncIterable<FileToSave>);
+
 /** Asks where, except the desktop app once it knows. */
-export async function saveFiles(files: readonly FileToSave[]): Promise<Saved> {
+export async function saveFiles(wanted: Files): Promise<Saved> {
+  const files = typeof wanted === "function" ? wanted() : wanted;
   if (isDesktop()) {
     const folder = (await savedFolder()) ?? (await chooseFolder());
     if (!folder) return null;
-    for (const { name, blob } of files) {
+    for await (const { name, blob } of files) {
       await invoke("save_file", await blob.arrayBuffer(), { headers: { name } });
     }
     return { folder };
@@ -42,7 +46,7 @@ export async function saveFiles(files: readonly FileToSave[]): Promise<Saved> {
   if (pick) {
     try {
       const folder = await pick({ id: "bassup", mode: "readwrite" });
-      for (const { name, blob } of files) {
+      for await (const { name, blob } of files) {
         const file = await folder.getFileHandle(name, { create: true });
         await blob.stream().pipeTo(await file.createWritable());
       }
@@ -52,7 +56,7 @@ export async function saveFiles(files: readonly FileToSave[]): Promise<Saved> {
       throw error;
     }
   }
-  for (const { name, blob } of files) {
+  for await (const { name, blob } of files) {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = name;

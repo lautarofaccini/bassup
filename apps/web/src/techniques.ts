@@ -30,21 +30,6 @@ export interface Recognized extends Omit<TechniqueEvent, "technique"> {
 
 let dsp: Promise<WebAssembly.Module> | undefined;
 
-/** What the hands did since a moment of the input clock. Null without a recording. */
-export async function recognizeSound(
-  { input, noise, loudness }: Listening,
-  from: number,
-): Promise<TechniqueEvent[] | null> {
-  const seconds = input.now() - from;
-  const recording = await input.recording();
-  if (!recording) return null;
-  const { samples, sampleRate } = recording;
-  const part = samples.subarray(Math.max(0, samples.length - Math.round(seconds * sampleRate)));
-  // No room is this quiet: the computer takes the noise away.
-  const options = { gate: loudness().gate, suppressed: noise.noise === 0 };
-  return findTechniques(await followPitch({ samples: part, sampleRate }), options);
-}
-
 /** What the left hand did between two moments of the input clock. */
 export async function recognizeBetween(
   { input, noise, loudness }: Listening,

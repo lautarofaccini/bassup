@@ -11,7 +11,11 @@ import {
 import { t } from "./settings.ts";
 
 /** The buttons to take everything out of the app at once. */
-export function SaveFiles(props: { files: () => readonly FileToSave[]; onSaved?: () => void }) {
+export function SaveFiles(props: {
+  files: () => readonly FileToSave[];
+  /** Instead of `files` for a folder: they take a while to make, and cannot be shared. */
+  slow?: () => AsyncIterable<FileToSave>;
+}) {
   const [message, setMessage] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [folder, { mutate }] = createResource(savedFolder);
@@ -24,7 +28,6 @@ export function SaveFiles(props: { files: () => readonly FileToSave[]; onSaved?:
       const done = await action();
       if (done === null) return;
       setMessage(done);
-      props.onSaved?.();
     } catch (error) {
       console.error(error);
       setMessage(t().saveFailed);
@@ -34,7 +37,7 @@ export function SaveFiles(props: { files: () => readonly FileToSave[]; onSaved?:
   }
   const save = () =>
     run(async () => {
-      const saved = await saveFiles(props.files());
+      const saved = await saveFiles(props.slow ?? props.files());
       if (!saved) return null;
       if (isDesktop()) mutate(saved.folder);
       return saved.folder ? t().savedIn(saved.folder) : t().saved;
@@ -44,7 +47,7 @@ export function SaveFiles(props: { files: () => readonly FileToSave[]; onSaved?:
   return (
     <>
       <Show
-        when={canShare(props.files())}
+        when={!props.slow && canShare(props.files())}
         fallback={
           <button type="button" class="primary" disabled={busy()} onClick={save}>
             {t().saveAll}

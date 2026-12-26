@@ -44,11 +44,10 @@
         "!dist/assets/worker-*.js",
         "!dist/assets/sqlite3-*.js",
         "!dist/assets/vision_*.js",
-        "!dist/assets/CameraTrial-*.js",
         "!dist/assets/{sight,move,techniques,neck-worker}-*.js",
         "!dist/assets/scores-*.js",
         "!dist/assets/{hearing,bass-hearing}-*.js",
-        "!dist/assets/{songScreens,practiceScreens}-*.js",
+        "!dist/assets/{songScreens,practiceScreens,Tempo,doubts,SaveFiles}-*.js",
         "!dist/assets/gearScreens-*.js"
       ],
       "limit": "100 kB",

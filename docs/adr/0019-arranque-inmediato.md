@@ -34,4 +34,4 @@ Después de un tapping fuerte, el mínimo subió a 0,134 y la app no oyó el aco
 
 - Si el volumen baja más de cinco veces después de la primera nota, la app deja de oír el bajo y termina en pausa. Al empezar otra vez, vuelve a calibrar.
 - Hablar cerca del micrófono antes de la primera nota puede hacer que pida las tres notas de nuevo.
-- Falta probarlo con un bajo real: [práctica diaria](../pruebas/practica-diaria.md), punto 6.
+- Falta probarlo con un bajo real: [modo testeo](../pruebas/modo-testeo.md).

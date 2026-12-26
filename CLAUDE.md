@@ -61,7 +61,7 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - Lo que dice el dueño sobre cómo se toca es un punto de partida: hay que pensar los demás escenarios.
 - Cada pantalla pasa `accessibility.spec.ts`: teclado, lector de pantalla, contraste y desde 320 px. Una pantalla nueva se suma a esa prueba, y a `fits.spec.ts`: en una computadora ninguna se desplaza.
 - El micrófono abierto es una entrada de primera clase, no un modo degradado (ADR 0001).
-- Lo que falta probar con el bajo va al **Modo testeo** de la app y a `docs/pruebas/`. No frena el desarrollo; lo que muestren esas pruebas tiene prioridad.
+- Lo que falta probar con el bajo va al **Modo testeo** de la app ([ADR 0043](docs/adr/0043-modo-testeo-completo.md)). Un ejercicio nuevo entra solo; lo demás se agrega a `trials.json`, y se saca cuando está respondido. No frena el desarrollo; lo que muestren esas pruebas tiene prioridad.
 
 **Código**
 

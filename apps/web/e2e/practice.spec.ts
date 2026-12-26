@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { choose, go, openWith, practise } from "./app.ts";
 import { backup, load } from "./backup.ts";
@@ -31,37 +30,6 @@ async function watchTexts(page: Page) {
     shows: (text: string) => expect.poll(all, { timeout: 15_000 }).toContain(text),
   };
 }
-
-test("the amp test hears the first positions", async ({ baseURL }, info) => {
-  test.setTimeout(60_000);
-  const wav = info.outputPath("amp.wav");
-  // E string: open, 3, 5, 7 and 12. One every 3 s, after the calibration.
-  const notes = [28, 31, 33, 35, 40].map((midi, i) => ({ at: 8 + 3 * i, midi }));
-  writeBass(wav, [...CALIBRATION, ...notes], 60);
-  await openWith(wav, baseURL, async (page) => {
-    await go(page, "Mi equipo");
-    await page.getByRole("button", { name: "Más opciones" }).click();
-    await page.getByRole("button", { name: "Testeo" }).click();
-    await page.getByRole("button", { name: "Prueba con ampli" }).click();
-    await expect(page.getByRole("heading", { name: "Al aire" })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("6 de 20")).toBeVisible({ timeout: 25_000 });
-    await page.getByRole("button", { name: "Terminar" }).click();
-    await expect(page.getByText("Detecté bien 5 de 5")).toBeVisible();
-    const result = JSON.parse((await page.locator("pre").textContent()) ?? "");
-    expect(result).toMatchObject({ right: "5/5", extra: 0, tuning: "bass-4-e" });
-    for (const step of result.steps) expect(step.heard.confirmMs).toBeLessThan(120);
-    const saving = page.waitForEvent("download", (each) =>
-      each.suggestedFilename().endsWith("-labels.txt"),
-    );
-    await page.getByRole("button", { name: "Guardar todo" }).click();
-    const label = JSON.parse(readFileSync(await (await saving).path(), "utf8"));
-    expect(label.tuning).toEqual(["E1", "A1", "D2", "G2"]);
-    expect(label.notes).toHaveLength(5);
-    // The recording starts with the microphone, like the fake one.
-    expect(label.notes[1]).toMatchObject({ string: 0, fret: 3 });
-    expect(label.notes[1].attack - label.notes[0].attack).toBeCloseTo(3, 1);
-  });
-});
 
 test("practice accepts the right note and corrects the wrong ones", async ({ baseURL }, info) => {
   test.setTimeout(90_000);

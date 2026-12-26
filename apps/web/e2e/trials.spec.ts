@@ -1,17 +1,16 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { chromium, expect, type Page, test } from "@playwright/test";
 import { drawNeck } from "../../../packages/vision/test/draw-neck.ts";
 import { go } from "./app.ts";
 import { CALIBRATION, saveInDownloads, writeBass } from "./bass.ts";
 import { returning } from "./returning.ts";
 
-/** Runs a trial with a recording as microphone, up to what `until` waits for. */
-async function run(
+/** Opens the test mode with a recording as microphone, and maybe a picture as camera. */
+async function openTests(
   wav: string,
   baseURL: string | undefined,
-  name: string,
-  until: (page: Page) => Promise<void>,
-  { camera, part }: { camera?: string; part?: string } = {},
+  run: (page: Page) => Promise<void>,
+  camera?: string,
 ) {
   const browser = await chromium.launch({
     args: [
@@ -29,6 +28,15 @@ async function run(
       ...(baseURL && { baseURL }),
     });
     await saveInDownloads(page);
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write", "microphone", "camera"]);
+    // The first question of each exercise is always the same.
+    await page.addInitScript(() => {
+      Math.random = () => 0;
+    });
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
     const outside: string[] = [];
     page.on("request", (request) => {
       const own = new URL(baseURL ?? "http://localhost:4173").origin;
@@ -39,40 +47,27 @@ async function run(
     await go(page, "Mi equipo");
     await page.getByRole("button", { name: "Más opciones" }).click();
     await page.getByRole("button", { name: "Testeo" }).click();
-    if (part) {
-      const trial = page.locator(".actions", { has: page.getByRole("button", { name }) });
-      await trial.getByText("Hacer una sola parte").click();
-      await trial.getByRole("button", { name: part, exact: true }).click();
-    } else await page.getByRole("button", { name }).click();
-    await until(page);
-    await page.getByRole("button", { name: "Terminar" }).click();
-    await page.getByLabel("¿Qué notaste?").fill("todo bien");
-    const report = JSON.parse((await page.locator("pre").textContent()) ?? "");
-    expect(report).toMatchObject({ platform: "web", complete: false, comment: "todo bien" });
-    // The browser can announce the files in any order.
-    const download = page.waitForEvent("download", (each) =>
-      each.suggestedFilename().endsWith(".txt"),
-    );
-    await page.getByRole("button", { name: "Guardar todo" }).click();
-    expect((await download).suggestedFilename()).toMatch(
-      new RegExp(`^bassup-${report.test}-web-bass-4-e-[\\d-]+\\.txt$`),
-    );
-    await expect(page.getByText("Guardado en las descargas")).toBeVisible();
-    // From the trial to the list, to the options and to the gear.
-    for (const place of ["Testeo", "Más opciones", "Mi equipo"]) {
-      await page.getByRole("button", { name: "Volver" }).click();
-      await expect(page.getByRole("heading", { name: place, exact: true })).toBeVisible();
-    }
-    await go(page, "Camino");
-    await page.getByRole("button", { name: "Lo que sé" }).click();
-    // A trial is not practice.
-    await expect(page.getByText(/bpm/)).toBeHidden();
+    if (!camera) await page.getByLabel("Filmar con la cámara").uncheck();
+    await run(page);
     // What the player does never leaves the device.
     expect(outside).toEqual([]);
-    return report;
+    expect(errors).toEqual([]);
   } finally {
     await browser.close();
   }
+}
+
+/** The names of the files inside a ZIP, and the text of one of them. */
+function readZip(path: string) {
+  const bytes = readFileSync(path);
+  const files = new Map<string, Buffer>();
+  for (let at = 0; bytes.readUInt32LE(at) === 0x04034b50; ) {
+    const [size, title] = [bytes.readUInt32LE(at + 18), bytes.readUInt16LE(at + 26)];
+    const start = at + 30 + title;
+    files.set(bytes.toString("utf8", at + 30, start), bytes.subarray(start, start + size));
+    at = start + size;
+  }
+  return files;
 }
 
 /** A still picture of a neck, as a camera. */
@@ -91,150 +86,154 @@ function writeNeck(path: string) {
   writeFileSync(path, Buffer.concat([header, ...frame, ...frame]));
 }
 
-/** Any four corners: the fake camera has no neck. */
-async function markNeck(page: Page) {
-  const photo = await page.locator(".view svg").boundingBox();
-  if (!photo) throw new Error("No photo");
-  const corners: [number, number][] = [
-    [0.9, 0.7],
-    [0.9, 0.5],
-    [0.3, 0.8],
-    [0.3, 0.4],
-  ];
-  for (const [x, y] of corners) {
-    await page.mouse.click(photo.x + x * photo.width, photo.y + y * photo.height);
-  }
-}
+const press = (page: Page, name: string | RegExp) =>
+  page.getByRole("button", { name }).first().click();
 
-test("a part can be done alone, tells a wrong note and pauses", async ({ baseURL }, info) => {
-  test.setTimeout(150_000);
-  const wav = info.outputPath("wrong.wav");
-  const neck = info.outputPath("neck.y4m");
-  const notes = Array.from({ length: 100 }, (_, i) => ({ at: 9 + i, midi: 38, length: 0.6 }));
-  writeBass(wav, [...CALIBRATION, ...notes], 110);
-  writeNeck(neck);
-  const { steps, pauses } = await run(
-    wav,
-    baseURL,
-    "Cámara: técnicas",
-    async (page) => {
-      const wrong = page.getByText("Tocaste D (Re). Va C (Do).");
-      await expect(page.getByText("Mirá y escuchá")).toBeVisible({ timeout: 90_000 });
-      // The example does not run into the part: a note starts it.
-      await expect(page.getByText("Tu turno")).toBeVisible({ timeout: 15_000 });
-      await expect(wrong).toBeVisible({ timeout: 40_000 });
-      await page.locator("body").click({ position: { x: 5, y: 300 } });
-      await page.keyboard.press("Space");
-      await expect(page.getByText("En pausa")).toBeVisible();
-      // What sounds does not go on: only the player does.
-      await page.waitForTimeout(2500);
-      await expect(page.getByText("En pausa")).toBeVisible();
-      await page.keyboard.press("Space");
-      await expect(page.getByText("Lo que viene")).toBeVisible({ timeout: 10_000 });
-      await expect(wrong).toBeVisible({ timeout: 40_000 });
-    },
-    { camera: neck, part: "Hammer-on" },
-  );
-  // With a slow processor, the part can end before it is paused.
-  expect(steps.map(({ step }: { step: string }) => step)).toContain("neck");
-  // What is not played is not recorded.
-  expect(pauses.length).toBeGreaterThan(2);
-});
-
-/** Hammer-ons from fret 5 to 7 of the highest string. */
-const hammers = (from: number) =>
-  Array.from({ length: 30 }, (_, i) => ({ at: from + 1.5 * i, midi: 48, hammer: 50, length: 1.2 }));
-
-test("a trial films the techniques", async ({ baseURL }, info) => {
-  test.setTimeout(150_000);
-  const wav = info.outputPath("filmed.wav");
-  const neck = info.outputPath("neck.y4m");
-  writeBass(wav, [...CALIBRATION, ...hammers(9)], 60);
-  writeNeck(neck);
-  const { steps } = await run(
-    wav,
-    baseURL,
-    "Cámara: técnicas",
-    (page) => expect(page.getByText(/Hammer-on ×\d/)).toBeVisible({ timeout: 120_000 }),
-    { camera: neck, part: "Hammer-on" },
-  );
-  expect(steps.map(({ step }: { step: string }) => step)).toEqual(["hammer-on", "neck"]);
-  expect(steps[1].neck).toBe("found");
-  // Nobody plays in front of this camera: the sound decides.
-  expect(steps[0].withHand).toMatch(/^0\/[1-9]/);
-  // A busy computer may lose some sound: one may be taken for another, and the pitch is less exact.
-  const found = steps[0].techniques.find(([name]: [string]) => name === "hammer");
-  const [, , from, to, heard, seen] = found ?? [];
-  expect([heard, seen]).toEqual(["hammer", null]);
-  expect(Math.abs(from - 48)).toBeLessThan(1.1);
-  expect(Math.abs(to - 50)).toBeLessThan(1.1);
-});
-
-test("the camera trial marks the neck and reports what it saw", async ({ baseURL }, info) => {
-  test.setTimeout(120_000);
-  const wav = info.outputPath("camera.wav");
-  // Frets 1 and 3 of the lowest string, over and over.
-  const notes = Array.from({ length: 80 }, (_, i) => ({
-    at: 9 + i,
-    midi: i % 2 ? 31 : 29,
-    length: 0.6,
-  }));
-  writeBass(wav, [...CALIBRATION, ...notes], 95);
-  const { steps } = await run(wav, baseURL, "Cámara: cuerda", async (page) => {
-    await page.getByRole("button", { name: "Marcar el mástil" }).click({ timeout: 60_000 });
-    await expect(page.getByText("la cuerda más grave cruza la cejuela")).toBeVisible({
+test("an exercise is played slow, fast and wrong, and every pass is kept", async ({
+  baseURL,
+}, info) => {
+  test.setTimeout(240_000);
+  const wav = info.outputPath("pulse.wav");
+  // One C per second: right for the slow one, and half of the notes of the fast one.
+  const notes = Array.from({ length: 170 }, (_, i) => ({ at: 9.1 + i, midi: 36, length: 0.6 }));
+  writeBass(wav, [...CALIBRATION, ...notes], 180);
+  await openTests(wav, baseURL, async (page) => {
+    await press(page, /^Tempo y ritmo/);
+    await press(page, "Empezar: Pulso en una nota");
+    const next = (text: RegExp) => expect(page.getByText(text)).toBeVisible({ timeout: 60_000 });
+    await next(/^Lento · 60 bpm$/i);
+    await next(/^Rápido · 120 bpm$/i);
+    await next(/cambiá tres notas/);
+    // It goes back by itself when there is nothing left.
+    const row = page.locator(".tested li", { hasText: "Pulso en una nota" });
+    await expect(row).toContainText(/Lento: 8\/8.*Rápido: \d\/8.*Con errores: (no )?notó/, {
       timeout: 60_000,
     });
-    await markNeck(page);
-    await page.getByRole("button", { name: "Sí, empezar" }).click();
-    // The first two last about a second. A slow computer may not see them.
-    await expect(page.getByText(/^[3-9] de 24$/)).toBeVisible({ timeout: 30_000 });
+
+    // Each pass with its sound. The fast one was asked twice.
+    await row.getByRole("button", { name: /^Pulso en una nota/ }).click();
+    await expect(page.locator(".tested li")).toHaveCount(4);
+    await expect(page.getByText("segunda pasada")).toBeVisible();
+    const sound = page.getByLabel("Escuchar lo que tocaste");
+    await expect
+      .poll(() => sound.evaluate((each: HTMLAudioElement) => each.duration))
+      .toBeGreaterThan(8);
+    await page.getByLabel("La app se equivocó").check();
+    await press(page, "Volver");
+    await expect(page.getByRole("button", { name: /^Probar lo que falta/ })).toBeVisible();
+    await press(page, "Volver");
+    await expect(page.getByRole("button", { name: /^Tempo y ritmo\s*1\/7/ })).toBeVisible();
+
+    await press(page, /^Preguntas/);
+    await page
+      .getByRole("group", { name: /afinador/ })
+      .getByRole("button", { name: "Sí" })
+      .click();
+    await page.getByLabel("¿Qué notaste?").fill("todo bien");
+    await press(page, "Volver");
+    await press(page, "Copiar resultado");
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    const [head, ...lines] = copied.split("\n").map((line) => JSON.parse(line));
+    expect(head).toMatchObject({
+      platform: "web",
+      tuning: "bass-4-e",
+      comment: "todo bien",
+      answers: { tuner: true },
+    });
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toMatchObject({ pace: "slow", bpm: 60, result: "8/8", appWasWrong: true });
+
+    const saving = page.waitForEvent("download", (each) =>
+      each.suggestedFilename().endsWith("-tempo.zip"),
+    );
+    await press(page, "Guardar todo");
+    const files = readZip(await (await saving).path());
+    expect([...files.keys()]).toEqual([
+      "tempo-pulse-slow-1.wav",
+      "tempo-pulse-fast-1.wav",
+      "tempo-pulse-fast-2.wav",
+      "tempo-pulse-wrong-1.wav",
+      "results.json",
+    ]);
+    const { passes } = JSON.parse(String(files.get("results.json")));
+    expect(passes[0].detail.asked).toHaveLength(8);
+    expect(passes[0].detail.live.length).toBeGreaterThan(7);
+
+    // It is kept, and it is not practice.
+    await page.reload();
+    await go(page, "Camino");
+    await press(page, "Lo que sé");
+    await expect(page.getByText(/bpm/)).toBeHidden();
+    await press(page, "Volver");
+    await go(page, "Mi equipo");
+    await press(page, "Más opciones");
+    await press(page, "Testeo");
+    await press(page, /^Borrar resultados/);
+    await press(page, "Borrar para siempre");
+    await expect(page.getByRole("button", { name: /^Tempo y ritmo\s*0\/7/ })).toBeVisible();
   });
-  expect(steps).toHaveLength(1);
-  expect(steps[0]).toMatchObject({
-    step: "positions",
-    shown: expect.stringMatching(/^[2-9]\/24$/),
-    heard: 2,
-    neck: "marked",
-  });
-  expect(steps[0].notes[0]).toMatchObject({ string: 0, fret: 1, finger: 1, heard: true });
-  expect(steps[0].notes[0].frames).toBeGreaterThan(0);
 });
 
-test("the camera is measured also when the bass is not heard", async ({ baseURL }, info) => {
-  test.setTimeout(120_000);
-  const wav = info.outputPath("silent.wav");
-  writeBass(wav, CALIBRATION, 100);
-  const { steps } = await run(wav, baseURL, "Cámara: cuerda", async (page) => {
-    await page.getByRole("button", { name: "Marcar el mástil" }).click({ timeout: 60_000 });
-    await page.getByRole("button", { name: "Foto en 5 segundos" }).click();
-    await expect(page.getByText("la cuerda más grave cruza la cejuela")).toBeVisible({
+test("questions, techniques and improvising are tested too", async ({ baseURL }, info) => {
+  test.setTimeout(320_000);
+  const wav = info.outputPath("mixed.wav");
+  // Every note, one after the other: sooner or later, the one that is asked.
+  const notes = Array.from({ length: 170 }, (_, i) => ({
+    at: 9 + i,
+    midi: 28 + (i % 12),
+    length: 0.6,
+  }));
+  writeBass(wav, [...CALIBRATION, ...notes], 180);
+  await openTests(wav, baseURL, async (page) => {
+    await press(page, /^Mástil/);
+    await press(page, "Empezar: Notas al azar");
+    await expect(page.getByText("Despacio, nota por nota.")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Lo más rápido que puedas.")).toBeVisible({ timeout: 150_000 });
+    await press(page, "Terminar");
+    await expect(page.locator(".tested li", { hasText: "Notas al azar" }).first()).toContainText(
+      /Lento: \d\/\d.*Rápido: sin probar/,
+    );
+    await press(page, "Volver");
+
+    await press(page, /^Más técnicas/);
+    await press(page, "Empezar: Tapping");
+    const tapping = page.locator(".tested li", { hasText: "Tapping" });
+    await expect(tapping).toContainText(/\d+ notas/, { timeout: 70_000 });
+    await press(page, "Volver");
+
+    await press(page, /^Improvisar y tablaturas/);
+    await press(page, "Empezar: Improvisar");
+    await expect(page.getByText("Improvisá lo que quieras con el metrónomo.")).toBeVisible({
       timeout: 20_000,
     });
-    await markNeck(page);
-    await page.getByRole("button", { name: "Sí, empezar" }).click();
-    await expect(page.getByText("2 de 24")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/^Rápido · 140 bpm$/i)).toBeVisible({ timeout: 70_000 });
+    await press(page, "Terminar");
+    await expect(page.locator(".tested li")).toContainText(/Lento: \d+ notas/);
   });
-  expect(steps[0]).toMatchObject({ shown: expect.stringMatching(/^[12]\/24$/), heard: 0 });
-  expect(steps[0].notes[0]).toMatchObject({ string: 0, fret: 1, heard: false, seen: 0 });
-  expect(steps[0].notes[0].frames).toBeGreaterThan(0);
 });
 
-test("the camera finds the neck by itself and starts", async ({ baseURL }, info) => {
-  test.setTimeout(120_000);
-  const wav = info.outputPath("silent.wav");
+test("the camera finds the neck, and each pass has its film", async ({ baseURL }, info) => {
+  test.setTimeout(240_000);
+  const wav = info.outputPath("tapping.wav");
   const neck = info.outputPath("neck.y4m");
-  writeBass(wav, CALIBRATION, 100);
+  const notes = Array.from({ length: 80 }, (_, i) => ({ at: 9 + 2 * i, midi: 55 }));
+  writeBass(wav, [...CALIBRATION, ...notes], 180);
   writeNeck(neck);
-  const { steps } = await run(
+  await openTests(
     wav,
     baseURL,
-    "Cámara: cuerda",
-    (page) => expect(page.getByText("2 de 24")).toBeVisible({ timeout: 90_000 }),
-    { camera: neck },
+    async (page) => {
+      await press(page, /^Más técnicas/);
+      await press(page, "Empezar: Tapping");
+      const row = page.locator(".tested li", { hasText: "Tapping" });
+      await expect(row).toContainText(/\d+ notas/, { timeout: 200_000 });
+      await row.getByRole("button", { name: /^Tapping/ }).click();
+      await expect(page.getByLabel("Escuchar lo que tocaste")).toBeVisible();
+      const film = page.locator(".pass-player video");
+      await expect
+        .poll(() => film.evaluate((each: HTMLVideoElement) => each.videoWidth))
+        .toBeGreaterThan(0);
+    },
+    neck,
   );
-  expect(steps[0]).toMatchObject({ shown: expect.stringMatching(/^[12]\/24$/), neck: "found" });
-  const [nutLow, , , twelveHigh] = steps[0].notes[0].neck;
-  expect(nutLow[0]).toBeCloseTo(0.91, 1);
-  expect(twelveHigh[1]).toBeCloseTo(0.83, 1);
 });
