@@ -248,8 +248,10 @@ test("says the question and then listens", async ({ baseURL }, info) => {
       };
     });
     await go(page, "Mi equipo");
-    await page.getByRole("button", { name: "Decir las consignas en voz alta" }).click();
-    await expect(page.getByText("Decir las consignas en voz alta: sí")).toBeVisible();
+    await page.getByRole("switch", { name: "Decir las consignas en voz alta" }).click();
+    await expect(
+      page.getByRole("switch", { name: "Decir las consignas en voz alta", checked: true }),
+    ).toBeVisible();
     await practise(page, "Mástil", "Una nota por todo el mástil");
     await expect(page.getByText("¡Bien!")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("3ª cuerda: A (La)")).toBeVisible({ timeout: 6000 });

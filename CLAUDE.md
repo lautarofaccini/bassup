@@ -59,7 +59,8 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - Lo que se agrega se piensa para el bajo y para la guitarra ([ADR 0037](docs/adr/0037-guitarra.md)): textos, dibujos, dedos o púa, y lo que se oye. El progreso y los ajustes de tocar van por instrumento.
 - Los textos van por i18n, en español e inglés. Dicen solo lo que hace falta para usar la app: sin eslóganes, sin explicar un arreglo y sin aclaraciones de más. Lo mismo en la documentación.
 - Lo que dice el dueño sobre cómo se toca es un punto de partida: hay que pensar los demás escenarios.
-- Cada pantalla pasa `accessibility.spec.ts`: teclado, lector de pantalla, contraste y desde 320 px. Una pantalla nueva se suma a esa prueba, y a `fits.spec.ts`: en una computadora ninguna se desplaza.
+- Cada pantalla pasa `accessibility.spec.ts`: teclado, lector de pantalla, contraste y desde 320 px. Una pantalla nueva se suma a esa prueba, a `fits.spec.ts` (en una computadora ninguna se desplaza) y a `speed.spec.ts` (se abre en el momento).
+- Cada ajuste muestra su nombre y para qué sirve, sin tocarlo (`Switch`, `Way` y `hint` en `fields.tsx`).
 - El micrófono abierto es una entrada de primera clase, no un modo degradado (ADR 0001).
 - Lo que falta probar con el bajo va al **Modo testeo** de la app ([ADR 0043](docs/adr/0043-modo-testeo-completo.md)). Un ejercicio nuevo entra solo; lo demás se agrega a `trials.json`, y se saca cuando está respondido. No frena el desarrollo; lo que muestren esas pruebas tiene prioridad.
 

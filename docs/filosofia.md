@@ -38,10 +38,11 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - **Ninguna pantalla se desplaza para ver un poco más.** Todo entra en una ventana común. Solo se desplazan las listas largas, como el Camino o una tablatura.
 - Es visual: un ícono conocido antes que un botón con texto, y ninguna palabra de más.
 - **Los textos dicen solo lo que hace falta para usarla.** Nada de eslóganes, de repetir lo que ya se ve ni de explicar un arreglo.
-- Cada ajuste está en un solo lugar, con los de su tipo.
+- **Un ajuste se entiende sin tocarlo.** Muestra su nombre y, en una línea, para qué sirve. La gente no toca lo que no conoce: un ícono solo no alcanza.
+- Cada ajuste está en un solo lugar, con los de su tipo y bajo un título.
 - La primera vez se pregunta solo lo que la app no puede averiguar, en una pantalla. Desde ahí se elige empezar de cero o que la app encuentre el nivel.
 - Cada concepto se explica la primera vez que aparece, y también a pedido con un botón de ayuda.
-- Todo lo que se toca responde a la vista en el momento.
+- Todo lo que se toca responde a la vista en el momento. Las pantallas también se abren en el momento, en la web y en el escritorio.
 - La calibración se hace una sola vez. Se repite a pedido, o cuando cambia el micrófono o la cámara.
 - La notación elegida se usa en toda la app, y también si las alteraciones se muestran como sostenidos o como bemoles.
 

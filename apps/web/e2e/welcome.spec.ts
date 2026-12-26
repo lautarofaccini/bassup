@@ -15,7 +15,7 @@ test.describe("in Spanish", () => {
     await expect(page.getByRole("button", { name: "Empezar: 5 min" })).toBeVisible();
     await page.reload();
     await page.getByRole("button", { name: "Mi equipo", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Drop A" })).toBeVisible();
+    await expect(page.getByLabel("Afinación").locator("option:checked")).toContainText("Drop A");
     await page.getByRole("button", { name: "Más opciones" }).click();
     await expect(page.getByLabel("Mástil para zurdos")).toBeChecked();
   });

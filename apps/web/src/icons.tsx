@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 
 /** Lines of 24 by 24. The second list is filled. */
 const SHAPES = {
@@ -92,13 +92,20 @@ export function Segments<T extends string | number | null>(props: {
   label: string;
   /** The label is read too. */
   shown?: boolean;
+  /** What it is for. */
+  hint?: string;
   value: T;
   options: readonly (readonly [T, string, string?])[];
   onChange: (value: T) => void;
 }) {
   return (
     <fieldset class="segments">
-      <legend classList={{ "hidden-text": !props.shown }}>{props.label}</legend>
+      <legend classList={{ "hidden-text": !props.shown }}>
+        {props.label}
+        <Show when={props.hint}>
+          <small class="hint">{props.hint}</small>
+        </Show>
+      </legend>
       <For each={props.options}>
         {([value, text, name]) => (
           <button

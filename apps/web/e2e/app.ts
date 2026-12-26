@@ -33,7 +33,7 @@ export async function practise(page: Page, discipline: string, name: string) {
 /** Turns the microphone off in the gear. */
 export async function withoutMicrophone(page: Page) {
   await go(page, "Mi equipo");
-  await page.getByRole("button", { name: "Micrófono", exact: true }).click();
+  await page.getByRole("switch", { name: "Micrófono" }).click();
   await go(page, "Hoy");
 }
 
