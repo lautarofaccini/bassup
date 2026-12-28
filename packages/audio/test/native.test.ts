@@ -61,6 +61,10 @@ test("delivers notes and levels, and keeps the time of the input", async () => {
   const note = { attack: 0.8, confirmed: 0.9, hz: 41.2, clarity: 0.99, level: 0.3 };
   send({ type: "note", ...note });
   expect(notes).toHaveBeenCalledWith(expect.objectContaining(note));
+  const certain = vi.fn();
+  input.onCertain(certain);
+  send({ type: "certain", hz: 41 });
+  expect(certain).toHaveBeenCalledWith(41);
   stop();
   send(level(1));
   expect(levels).toHaveBeenCalledTimes(2);

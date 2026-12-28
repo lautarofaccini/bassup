@@ -1,4 +1,4 @@
-import { type HeardNote, loudestAfter, soundWasLost } from "@bassup/audio";
+import { CERTAIN, type HeardNote, loudestAfter, soundWasLost } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
   CALM,
@@ -525,7 +525,7 @@ export function Tempo(props: {
     setLevel((now) => nextTempo(now, run, pace));
     setResult(run);
     setPhase("result");
-    if (settings.sounds) deafUntil = input.now() + cues.play(isGood(run) ? "right" : "wrong");
+    if (settings.sounds && isGood(run)) deafUntil = input.now() + cues.play("right");
     tries = run.clean ? 0 : tries + 1;
     timer = setTimeout(
       () => {
@@ -563,7 +563,7 @@ export function Tempo(props: {
   onToggle(toggle, () => phase() === "paused" || phase() === "yours");
 
   /** Tells a note that is not one of those around this moment. */
-  function check(midi: number) {
+  function check(midi: number, clarity: number) {
     // While others ring the detector is not sure: it is heard again at the end.
     if (series()[0]?.shape || isHeld()) return;
     const at = now();
@@ -576,6 +576,8 @@ export function Tempo(props: {
     const asked = series()[at];
     // A string that is pulled aside goes through other notes.
     if (!asked || asked.how === "bend" || asked.how === "vibrato") return;
+    // Who is not sure does not correct. What was doubtful is heard again at the end.
+    if (settings.instrument === "bass" && clarity < CERTAIN) return;
     mistake = { played: noteName(midi), asked: noteName(asked.pitchClass) };
     toldUntil = input.now() + (TOLD_BEATS * 60) / level().bpm;
     setHit(null);
@@ -607,7 +609,7 @@ export function Tempo(props: {
         shape ? has(shape, midi) : pitchClass === pitchClassOf(midi),
       );
       if (!(phase() === "run" && isAsked) && orderOf(midi, note.attack)) skip();
-      else if (phase() === "run") check(midi);
+      else if (phase() === "run") check(midi, note.clarity);
     }),
   );
   onCleanup(halt);

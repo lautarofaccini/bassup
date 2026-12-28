@@ -96,12 +96,31 @@ test("remembers where an exercise was left", () => {
   store.append(attempt({ exerciseId: "triads", step: 4 }));
   store.append(attempt({ exerciseId: "triads", step: 5 }));
   store.append(attempt());
-  expect(store.lastStep(profile, "bass", "triads")).toMatchObject({
-    index: 5,
-    string: 0,
-    pitchClass: 0,
-  });
+  const left = { index: 5, partial: false, string: 0, pitchClass: 0, pattern: null, root: null };
+  expect(store.lastStep(profile, "bass", "triads")).toEqual(left);
   expect(store.lastStep(profile, "bass", "random")).toBeNull();
+  // The answers of an evaluation have no place.
+  store.append(attempt({ exerciseId: "triads", step: null }, NOON + 1));
+  expect(store.lastStep(profile, "bass", "triads")).toEqual(left);
+  store.append(attempt({ exerciseId: "triads", step: 2, partial: true }, NOON + 2));
+  expect(store.lastStep(profile, "bass", "triads")).toMatchObject({ index: 2, partial: true });
+});
+
+test("the parts of a lesson are practice, but they are not enough to pass", () => {
+  const isPassed = () => store.journey(profile, "bass", NOON - 1).passed.length === 1;
+  for (let i = 0; i < 20; i++) {
+    store.append(attempt({ exerciseId: "scale", step: i, partial: true }, NOON + i));
+  }
+  expect(isPassed()).toBe(false);
+  expect(store.history(profile, "bass")).toMatchObject([{ exerciseId: "scale", asked: 20 }]);
+  for (let i = 0; i < 8; i++) {
+    expect(isPassed()).toBe(false);
+    store.append(attempt({ exerciseId: "scale", step: i }, NOON + 100 + i));
+  }
+  expect(isPassed()).toBe(true);
+  const before = dump();
+  store.rebuild();
+  expect(dump()).toEqual(before);
 });
 
 test("the derived tables come from the events alone", () => {

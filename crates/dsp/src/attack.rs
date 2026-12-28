@@ -13,6 +13,12 @@ const LOWEST_BAND_HZ: f32 = 100.0;
 const RISE: f32 = 1.5;
 /// Bands that have to rise together: noise rises in one at a time.
 const RISING_BANDS: usize = 2;
+/// How much louder the whole sound of a bass gets with a pluck, even if only its lowest
+/// part rises.
+const SWELL: f32 = 1.4;
+/// A soft pluck takes longer than a block to grow, so it is compared with the sound from
+/// before this, in seconds. Measured in recordings: from 3 to 8 ms works the same.
+const GROWING: f32 = 0.006;
 /// How much louder a band has to stay for a click to count as a pluck.
 const LASTING_RISE: f32 = 1.15;
 /// How much sharper than what follows it a click bends the wave.
@@ -102,6 +108,10 @@ pub struct AttackDetector {
     max_hole: usize,
     min_gap: usize,
     since: usize,
+    /// Whether a rise of the whole sound is a pluck.
+    swells: bool,
+    /// Latest blocks that a rise is not compared with.
+    growing: usize,
 }
 
 impl AttackDetector {
@@ -124,7 +134,14 @@ impl AttackDetector {
             max_hole: (sample_rate * MAX_HOLE) as usize,
             min_gap,
             since: min_gap,
+            swells: false,
+            growing: (sample_rate * GROWING) as usize / BLOCK,
         }
+    }
+
+    /// For a sound without anything high.
+    pub fn listen_to_swells(&mut self) {
+        self.swells = true;
     }
 
     /// Quieter sounds are ignored. Comes from the measured background noise.
@@ -145,27 +162,31 @@ impl AttackDetector {
         self.bends.click() && !now.iter().zip(&self.before).any(louder)
     }
 
-    /// Returns where in the block a pluck starts.
-    pub fn push(&mut self, block: &[f32; BLOCK]) -> Option<usize> {
+    /// Returns where in the block a pluck starts. `raw` is the same sound before any
+    /// filter, which softens clicks and fills the holes of lost sound.
+    pub fn push(&mut self, block: &[f32; BLOCK], raw: &[f32; BLOCK]) -> Option<usize> {
         let before = self.latest(self.compared);
         let bend_before = std::mem::take(&mut self.bends.now);
         let mut now = [0.0f32; BANDS];
         let mut loudest = 0.0f32;
         let mut start = None;
+        let swell = SWELL * self.loudest(self.growing, self.loudness.len());
+        raw.iter().for_each(|x| self.bends.push(*x));
         for (i, &x) in block.iter().enumerate() {
             loudest = loudest.max(x.abs());
-            self.bends.push(x);
             for (peak, band) in now.iter_mut().zip(&mut self.bands) {
                 *peak = peak.max(band.filter(x).abs());
             }
             if start.is_none() && loudest > self.gate {
                 let rising = now.iter().zip(&before);
                 let rising = rising.filter(|(now, before)| **now > RISE * **before);
-                start = (rising.count() >= RISING_BANDS).then_some(i);
+                let is_swell = self.swells && loudest > swell;
+                start = (is_swell || rising.count() >= RISING_BANDS).then_some(i);
             }
         }
         // A short hole is lost sound: remember the level from before it.
-        self.hole = if loudest == 0.0 { self.hole + BLOCK } else { 0 };
+        let is_lost = raw.iter().all(|x| *x == 0.0);
+        self.hole = if is_lost { self.hole + BLOCK } else { 0 };
         if self.hole == 0 || self.hole > self.max_hole {
             self.history[self.pos] = now;
             self.loudness[self.pos] = loudest;
@@ -185,9 +206,13 @@ impl AttackDetector {
 
     /// Loudest sample during the latest period of a note, or of the lowest one.
     pub fn loudness(&self, hz: Option<f32>) -> f32 {
+        self.loudest(0, hz.map_or(self.loudness.len(), |hz| self.blocks_of(hz)))
+    }
+
+    /// Loudest sample of the last `blocks` blocks but the latest ones.
+    fn loudest(&self, latest: usize, blocks: usize) -> f32 {
         let len = self.loudness.len();
-        let blocks = hz.map_or(len, |hz| self.blocks_of(hz));
-        (1..=blocks).fold(0.0, |max, ago| {
+        (latest + 1..=blocks).fold(0.0, |max, ago| {
             self.loudness[(self.pos + len - ago) % len].max(max)
         })
     }

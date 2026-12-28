@@ -57,6 +57,9 @@ class BassupProcessor extends AudioWorkletProcessor {
         level: Math.max(this.level, this.previousLevel),
       });
     }
+    if (found & 16) {
+      this.port.postMessage({ type: "certain", hz: this.dsp.bassup_certain_hz(this.stream) });
+    }
     if (found & 8) {
       const ago = this.blocks * BLOCK - this.dsp.bassup_attack(this.stream);
       this.port.postMessage({ type: "attack", attack: (this.nextFrame - ago) / sampleRate });

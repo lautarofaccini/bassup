@@ -45,9 +45,12 @@ export function writeBass(path: string, notes: Pluck[], seconds: number) {
     const { hammerAt = length / 2, volume = 0.2 } = note;
     const start = Math.round(at * RATE);
     if (midi === null) {
+      // A muted string thuds: it has little over 1 kHz.
+      let thud = 0;
       for (let i = 0; i < 0.06 * RATE; i++) {
         noise = (noise * 16807) % 2147483647;
-        samples[start + i] = 0.25 * Math.exp(-i / (0.008 * RATE)) * (noise / 1073741823.5 - 1);
+        thud += 0.12 * (noise / 1073741823.5 - 1 - thud);
+        samples[start + i] = Math.exp(-i / (0.008 * RATE)) * thud;
       }
       continue;
     }

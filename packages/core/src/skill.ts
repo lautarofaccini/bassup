@@ -63,24 +63,28 @@ export function itemKey(
 }
 
 /** The latest step answered in an exercise. */
-export interface LastStep {
+export type LastStep = Pick<Step, "partial" | "string" | "pitchClass" | "pattern" | "root"> & {
   readonly index: number;
-  readonly string: number | null;
-  readonly pitchClass: number;
-}
+};
 
 /**
  * Where to go on: the next series, or the same one if it was left halfway.
- * From the start when the steps are not the same anymore.
+ * From the start when the exercise is not the same anymore.
  */
 export function resumeAt(steps: readonly Step[], last: LastStep | null): number {
-  const step = last ? steps[last.index] : undefined;
-  if (!last || !step || step.guided) return 0;
-  if (step.string !== last.string || step.pitchClass !== last.pitchClass) return 0;
-  const next = steps.findIndex(({ guided }, i) => i > last.index && guided);
+  const places = steps.flatMap((step, i) =>
+    step.index === last?.index && !step.rehearsal ? [i] : [],
+  );
+  const at = places.find((i) => steps[i]?.partial === last?.partial) ?? places[0] ?? -1;
+  const step = steps[at];
+  const isSame = (["string", "pitchClass", "pattern", "root"] as const).every(
+    (key) => step?.[key] === last?.[key],
+  );
+  if (!step || step.guided || !isSame) return 0;
+  const next = steps.findIndex(({ guided }, i) => i > at && guided);
   const end = next === -1 ? steps.length : next;
-  if (last.index === end - 1) return end % steps.length;
-  const before = steps.slice(0, last.index);
+  if (at === end - 1) return end % steps.length;
+  const before = steps.slice(0, at);
   const guided = before.findLastIndex((each) => each.guided);
   return before.slice(0, guided + 1).findLastIndex((each) => !each.guided) + 1;
 }

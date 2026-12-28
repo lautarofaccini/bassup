@@ -32,7 +32,8 @@ pub unsafe extern "C" fn bassup_input(stream: *mut Stream) -> *mut f32 {
 }
 
 /// Returns 1 when there is a new estimate, plus 2 when a note was confirmed,
-/// plus 4 when a pluck turned out to have no note, plus 8 when a pluck started.
+/// plus 4 when a pluck turned out to have no note, plus 8 when a pluck started,
+/// plus 16 when there is no doubt left about the latest note.
 ///
 /// # Safety
 /// `stream` must come from `bassup_new`.
@@ -44,6 +45,7 @@ pub unsafe extern "C" fn bassup_push(stream: *mut Stream) -> u32 {
         + 2 * stream.note().is_some() as u32
         + 4 * stream.hit().is_some() as u32
         + 8 * stream.attack().is_some() as u32
+        + 16 * stream.certain().is_some() as u32
 }
 
 /// Sample where the pluck without a note started, or -1.
@@ -107,6 +109,15 @@ pub unsafe extern "C" fn bassup_note_attack(stream: *const Stream) -> f64 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bassup_note_hz(stream: *const Stream) -> f32 {
     unsafe { (*stream).note() }.map_or(0.0, |note| note.hz)
+}
+
+/// Pitch of the latest note once there is no doubt left, or 0.
+///
+/// # Safety
+/// `stream` must come from `bassup_new`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bassup_certain_hz(stream: *const Stream) -> f32 {
+    unsafe { (*stream).certain() }.unwrap_or(0.0)
 }
 
 /// Clarity of the confirmed note, or 0.

@@ -5,7 +5,7 @@ import { CALIBRATION, writeBass } from "./bass.ts";
 
 /** What is known is asked from memory from the start. */
 async function practiseKnown(page: Page, id: string, discipline: string, name: string) {
-  await load(page, backup({ [id]: 10 }, 8));
+  await load(page, backup({ [id]: 10 }, 8, [id]));
   await practise(page, discipline, name);
 }
 
@@ -82,30 +82,70 @@ test("the route goes on without muting, and a ringing string does not answer", a
 test("a scale is played without muting, saved and continued", async ({ baseURL }, info) => {
   test.setTimeout(90_000);
   const wav = info.outputPath("scale.wav");
-  // C major up and down: with help, and then from memory with a wrong third.
+  // C major: each half with help and again without it, from memory with a wrong third, that
+  // half again, and up and down.
   const up = [36, 38, 40, 41, 43, 45, 47, 48];
-  const scale = [...up, ...up.toReversed().slice(1)];
-  const at = (start: number, notes: number[]) =>
-    notes.map((midi, i) => ({ at: start + 0.5 * i, midi, length: 0.55 }));
-  const second = [36, 38, 39, ...scale.slice(2)];
-  writeBass(wav, [...CALIBRATION, ...at(9, scale), ...at(20, second)], 60);
+  const [low, high] = [up.slice(0, 4), up.slice(4)];
+  const wrong = [36, 38, 39, ...up.slice(2)];
+  let at = 9;
+  const notes = [
+    low,
+    low,
+    high,
+    high,
+    wrong,
+    low,
+    low,
+    [...up, ...up.toReversed().slice(1)],
+  ].flatMap((series) => {
+    const start = at;
+    at += 0.5 * series.length + 2.5;
+    return series.map((midi, i) => ({ at: start + 0.5 * i, midi, length: 0.55 }));
+  });
+  writeBass(wav, [...CALIBRATION, ...notes], 75);
   await openWith(wav, baseURL, async (page) => {
-    const { shows } = await watchTexts(page);
+    const { all, shows } = await watchTexts(page);
     await practise(page, "Escalas", "Escala mayor");
     await expect(page.getByText("Escala mayor de C (Do)")).toBeVisible({ timeout: 15_000 });
-    await shows("B (Si)");
     await expect(page.getByText("De memoria")).toBeVisible({ timeout: 15_000 });
-    await shows("Tocaste D#/Eb (Re#/Mib)");
+    await shows("B (Si)");
+    await expect.poll(all, { timeout: 30_000 }).toContain("Tocaste D#/Eb (Re#/Mib)");
     await expect(page.getByRole("heading", { name: "b7" })).toHaveCount(0);
+    await expect(page.getByText("Escala mayor de F (Fa)")).toBeVisible({ timeout: 40_000 });
     // A busy computer may lose the sound of a note, and then it does not count.
-    await expect(page.getByRole("img", { name: /14 de 15|13 de 14/ })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(page.getByRole("img", { name: /22 de 23|21 de 22/ })).toBeVisible();
     await page.getByRole("button", { name: "Terminar" }).click();
-    await expect(page.getByText("Escala mayor: 3 (1/2)")).toBeVisible();
+    await expect(page.getByText("Escala mayor: 3 (2/3)")).toBeVisible();
     await page.reload();
     await practise(page, "Escalas", "Escala mayor");
     await expect(page.getByText("Escala mayor de F (Fa)")).toBeVisible({ timeout: 30_000 });
+  });
+});
+
+test("a question of theory is played before asking for it", async ({ baseURL }, info) => {
+  const wav = info.outputPath("theory.wav");
+  // G, G again from memory, E, E again, and the G of before.
+  const notes = [43, 43, 28, 28, 43].map((midi, i) => ({ at: 10 + 3 * i, midi, length: 1 }));
+  writeBass(wav, [...CALIBRATION, ...notes], 60);
+  await openWith(wav, baseURL, async (page) => {
+    await practise(page, "Teoría", "¿Cuál es la quinta?");
+    const fifth = page.getByText("Quinta justa de C (Do)");
+    const [shown, asked] = [
+      page.getByText("Mirá dónde está y tocala"),
+      page.getByText("De memoria"),
+    ];
+    await expect(fifth).toBeVisible({ timeout: 15_000 });
+    await expect(shown).toBeVisible();
+    await expect(asked).toBeVisible({ timeout: 10_000 });
+    await expect(fifth).toBeVisible();
+    await expect(fifth).toBeHidden({ timeout: 10_000 });
+    await expect(shown).toBeVisible();
+    // The first one comes back, and only now it counts.
+    await expect(fifth).toBeVisible({ timeout: 15_000 });
+    await expect(asked).toBeVisible();
+    await expect(page.getByRole("img", { name: "1 de 1 a la primera" })).toBeVisible({
+      timeout: 15_000,
+    });
   });
 });
 

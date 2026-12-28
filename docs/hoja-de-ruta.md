@@ -9,7 +9,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [ ] Ajustar la evaluación con [el modo testeo](pruebas/modo-testeo.md).
 - [x] Elegir cualquier ejercicio, desde el Camino.
 - [x] Práctica sin micrófono.
-- [x] Las notas nuevas entran de a poco ([ADR 0026](adr/0026-de-menos-a-mas.md)).
+- [x] Las notas nuevas entran de a poco ([ADR 0026](adr/0026-de-menos-a-mas.md)), y también las series y la teoría ([ADR 0045](adr/0045-aprender-de-a-poco.md)).
 - [ ] Ajustar los umbrales con práctica real.
 - [x] Arranque inmediato: recuerda la calibración de cada micrófono.
 - [ ] Recordatorio diario opcional.
@@ -17,6 +17,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 ## 2. Validar con el bajo
 
 - [x] Modo testeo: recorre todos los ejercicios en lento y en rápido, por secciones, y guarda sonido y video ([ADR 0043](adr/0043-modo-testeo-completo.md)).
+- [x] Oír bien el bajo con un celular, que corta los graves ([ADR 0044](adr/0044-notas-con-celular.md)).
+- [ ] Confirmarlo en vivo con el celular, y medir cuánto procesador usa.
 - [ ] Hacer el recorrido con el bajo, en PC, escritorio y celular ([cómo](pruebas/modo-testeo.md)).
 - [ ] Grabaciones etiquetadas en C, C drop y de 5 cuerdas en la medición de precisión.
 - [x] Manos libres: los toques de una orden pueden ir más lentos, y se ve cuántos van.

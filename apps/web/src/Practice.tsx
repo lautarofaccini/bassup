@@ -1,4 +1,4 @@
-import { type HeardNote, soundWasLost, watchPlucks } from "@bassup/audio";
+import { CERTAIN, type HeardNote, soundWasLost, watchPlucks } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
   type Answer,
@@ -16,6 +16,7 @@ import {
   judgeChord,
   judgeRung,
   judgeStep,
+  mayBeHarmonic,
   midiToHz,
   type Position,
   pitchClassOf,
@@ -199,13 +200,17 @@ export function Practice(props: {
   /** While the app sounds, the microphone hears it. */
   let deaf = { from: 0, to: 0 };
   const orderOf = listenOrders(tuned);
+  /** A wrong note that the detector is not sure of yet. */
+  let unsure: { asked: Step; note: HeardNote } | null = null;
   /** A mistake that may be the start of a gesture. */
   let doubt: { confirm: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
 
   function cue(name: Cue) {
     if (!settings.sounds) return;
     const now = input.now();
-    deaf = { from: now, to: now + cues.play(name) };
+    const seconds = cues.play(name);
+    // What a bass plays is heard over them (ADR 0044).
+    if (isGuitar) deaf = { from: now, to: now + seconds };
   }
 
   function settleDoubt(isMistake: boolean) {
@@ -262,8 +267,14 @@ export function Practice(props: {
     if (soundWasLost(reportThen, input.report())) return;
     const right = answer === "right";
     const asked = question();
+    if (asked.rehearsal) {
+      if (!right) questions.miss(asked);
+      return;
+    }
     const result = {
-      step: questions.indexOf(asked),
+      // An evaluation does not teach: the practice goes on from where it was.
+      step: props.assess ? null : asked.index,
+      ...(asked.partial && { partial: true }),
       outcome: answer === "right" ? ("correct" as const) : answer,
       played: note
         ? { midi: Math.round(hzToMidi(note.hz, tuned.a4Hz)), hz: note.hz, clarity: note.clarity }
@@ -564,7 +575,6 @@ export function Practice(props: {
     }
     setMistake({ answer: "wrong_note", midi: heard.root, chord: heard });
     record("wrong_note", null, attack);
-    cue("wrong");
     strike(asked);
   }
   listenStrums(input, () => question().prompt === "strum", hearStrum);
@@ -635,13 +645,16 @@ export function Practice(props: {
       looking = { settle, timer: setTimeout(settleLook, LOOK) };
     } else if (answer === "wrong_octave" && octaves >= OCTAVES) {
       if (plucks.isPluck(note.attack, note.level)) accept(asked, note, midi);
-    } else {
+    } else if (isGuitar || !mayBeHarmonic(bass, tuned, asked, midi)) {
+      if (!isGuitar && note.clarity < CERTAIN) {
+        unsure = { asked, note };
+        return;
+      }
       if (answer === "wrong_octave") octaves++;
       setMistake({ answer, midi });
       if (asked.prompt === "ear" && !props.assess) playAgain(asked);
       const confirm = () => {
         record(answer, note);
-        cue("wrong");
         strike(asked);
       };
       if (!settings.bassControl || !isOfGesture(tuned, midi)) confirm();
@@ -650,7 +663,19 @@ export function Practice(props: {
   }
 
   onCleanup(
+    input.onCertain((hz) => {
+      const last = unsure;
+      unsure = null;
+      if (!last || last.asked !== question()) return;
+      if (phase() !== "asking" && phase() !== "revealed") return;
+      const midi = Math.round(hzToMidi(hz, tuned.a4Hz));
+      if (isOld(midi, last.note.attack, last.note.level)) return;
+      consider({ ...last.note, hz, clarity: 1 }, midi);
+    }),
+  );
+  onCleanup(
     input.onNote((note) => {
+      unsure = null;
       // The string may still be ringing from the previous answer.
       settleLook();
       if (phase() === "paused" || note.attack <= shownAt) return;

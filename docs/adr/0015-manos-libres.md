@@ -1,6 +1,6 @@
 # ADR 0015: Sonidos, voz y control desde el bajo
 
-- Estado: aceptado; falta probarlo con parlantes y micrófono. La pausa con el bajo se sacó en el [ADR 0039](0039-tocar-con-el-celular.md)
+- Estado: aceptado; falta probarlo con parlantes y micrófono. La pausa con el bajo se sacó en el [ADR 0039](0039-tocar-con-el-celular.md), y los sonidos cambiaron en el [ADR 0044](0044-notas-con-celular.md)
 - Fecha: 2026-12-22
 
 ## Medición

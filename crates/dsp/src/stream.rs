@@ -2,6 +2,7 @@
 //! and turns each pluck into one note.
 
 use crate::attack::AttackDetector;
+use crate::notes::{LOWEST, Muffler, NOTES, Network, NoteReader};
 use crate::{Pitch, PitchDetector};
 
 /// Samples per block in an AudioWorklet.
@@ -38,6 +39,79 @@ const STAYS_LOUDER: f32 = 1.1;
 const RELAX_FROM: f32 = 0.085;
 const RELAX_TO: f32 = 0.11;
 const RELAXED: f32 = 0.7;
+
+/// An instrument that starts under this is a bass, and the network reads its notes.
+const BASS_UNDER_HZ: f32 = 50.0;
+/// A bass starts its notes under this. The sounds of the app are over it.
+const PLUCKS_UNDER_HZ: f32 = 2_500.0;
+/// How sure the network has to be of a note: a lot at first, and less for a sound that
+/// goes on. Until it is, nothing is said. In seconds after the pluck.
+const SURE: f32 = 0.95;
+/// Also enough at once when the sound repeats itself with that same note.
+const SURE_LATER: f32 = 0.7;
+/// And this, if in addition that note was already ringing.
+const SURE_AGAIN: f32 = 0.2;
+const SURE_FROM: f32 = 0.1;
+const SURE_TO: f32 = 0.25;
+/// Two attacks closer than this, in seconds, share what sounded before them.
+const SAME_PLUCK: f32 = 0.1;
+/// The network waits longer than `GIVE_UP` for a note that is this likely, in seconds.
+const LIKELY: f32 = 0.3;
+const GIVE_UP_LATE: f32 = 0.65;
+/// A note confirmed with less than this may be a mistake. The network goes on until it is
+/// this sure, because nobody is corrected before.
+pub const CERTAIN: f32 = 0.9;
+/// A finger bends the string when it plucks. After this, in seconds, the pitch is the one
+/// that was played.
+const SETTLED: f32 = 0.2;
+/// It never learned from later than this.
+const LATEST: f32 = 0.6;
+/// What came before weighs this much in each new answer.
+const MEMORY: f32 = 0.5;
+
+/// Reads the notes of a bass.
+struct Reader {
+    muffler: Muffler,
+    sound: NoteReader,
+    network: Network,
+    range: std::ops::RangeInclusive<usize>,
+    answer: [f32; NOTES],
+    /// The same, with the answers of the moments before.
+    sure: [f32; NOTES],
+    /// Where the pluck is, in its own samples.
+    from: usize,
+}
+
+impl Reader {
+    fn new(sample_rate: f32, min_hz: f32, max_hz: f32) -> Self {
+        let place = |hz: f32| 69.0 + 12.0 * (hz / 440.0).log2() - LOWEST as f32;
+        let low = place(min_hz).round().max(0.0) as usize;
+        let high = (place(max_hz).round() as usize).min(NOTES - 1);
+        Self {
+            muffler: Muffler::new(sample_rate, PLUCKS_UNDER_HZ),
+            sound: NoteReader::new(sample_rate),
+            network: Network::new(),
+            range: low..=high,
+            answer: [0.0; NOTES],
+            sure: [0.0; NOTES],
+            from: 0,
+        }
+    }
+
+    /// The likeliest note, its frequency and how sure it is.
+    fn read(&mut self, since: f32) -> Option<(f32, f32)> {
+        if !self.sound.look(self.from) {
+            return None;
+        }
+        self.network
+            .answer(&self.sound, self.range.clone(), since, &mut self.answer);
+        for (sure, now) in self.sure.iter_mut().zip(&self.answer) {
+            *sure += (1.0 - MEMORY) * (now - *sure);
+        }
+        let best = (0..NOTES).max_by(|&a, &b| self.sure[a].total_cmp(&self.sure[b]))?;
+        Some((self.sound.tuned(best), self.sure[best]))
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
@@ -83,11 +157,20 @@ struct Pending {
     peak: f32,
 }
 
+impl Pending {
+    /// A muted string of a bass is hit louder than what rings. A finger that stops a string
+    /// is not.
+    fn is_hit(&self, is_bass: bool) -> bool {
+        !is_bass || self.peak > CLEARLY_LOUDER * self.before
+    }
+}
+
 pub struct Stream {
     settings: Settings,
     sample_rate: f32,
     attacks: AttackDetector,
     detector: PitchDetector,
+    reader: Option<Reader>,
     input: [f32; BLOCK],
     ring: Vec<f32>,
     /// Samples received so far.
@@ -102,6 +185,9 @@ pub struct Stream {
     attack: Option<u64>,
     /// Where a pluck without any note started.
     hit: Option<u64>,
+    /// Attack of the latest note, while it is not certain.
+    doubtful: Option<u64>,
+    certain: Option<f32>,
     too_soon: u64,
     /// Pitch of the last confirmed note, which may still be ringing.
     ringing: Option<f32>,
@@ -127,11 +213,17 @@ impl Stream {
             note: None,
             attack: None,
             hit: None,
+            doubtful: None,
+            certain: None,
             too_soon: (sample_rate * TOO_SOON) as u64,
             ringing: None,
             last: 0,
             detector,
+            reader: (min_hz < BASS_UNDER_HZ).then(|| Reader::new(sample_rate, min_hz, max_hz)),
         };
+        if stream.reader.is_some() {
+            stream.attacks.listen_to_swells();
+        }
         stream.configure(Settings::default());
         stream
     }
@@ -150,17 +242,39 @@ impl Stream {
     pub fn push(&mut self) -> bool {
         self.note = None;
         self.hit = None;
+        self.certain = None;
         self.attack = None;
         let quiet = self.attacks.loudness(self.ringing);
-        let level = self.level();
-        if let Some(offset) = self.attacks.push(&self.input) {
+        let mut heard = self.input;
+        if let Some(reader) = &mut self.reader {
+            heard
+                .iter_mut()
+                .for_each(|x| *x = reader.muffler.filter(*x));
+        }
+        let level = heard.iter().fold(0.0, |max: f32, x| x.abs().max(max));
+        if let Some(offset) = self.attacks.push(&heard, &self.input) {
             let last = self.pending.take();
             // The first of two quick attacks is part of the same pluck.
             let before = last.as_ref().map_or(quiet, |p| p.before.min(quiet));
+            // What sounded before the first of two quick attacks is what was old.
+            let is_same = last
+                .as_ref()
+                .is_some_and(|p| ((self.time - p.attack) as f32) < SAME_PLUCK * self.sample_rate);
+            let is_bass = self.reader.is_some();
             self.hit = last
-                .map(|p| p.attack)
-                .filter(|attack| self.time - attack > self.too_soon);
+                .filter(|p| p.is_hit(is_bass) && self.time - p.attack > self.too_soon)
+                .map(|p| p.attack);
             self.attacks.set_note(None);
+            if let Some(reader) = &mut self.reader {
+                let at = reader.sound.time()
+                    + (offset as f32 * reader.sound.rate() / self.sample_rate) as usize;
+                if !is_same {
+                    reader.sound.remember(at);
+                }
+                reader.from = at + (PLUCK_NOISE * reader.sound.rate()) as usize;
+                reader.sure.fill(0.0);
+            }
+            self.doubtful = None;
             self.attack = Some(self.time + offset as u64);
             self.pending = Some(Pending {
                 attack: self.time + offset as u64,
@@ -173,15 +287,25 @@ impl Stream {
         if let Some(pending) = &mut self.pending {
             pending.peak = pending.peak.max(level);
         }
+        if let Some(reader) = &mut self.reader {
+            self.input.iter().for_each(|x| reader.sound.push(*x));
+        }
         let pos = (self.time % self.ring.len() as u64) as usize;
-        self.ring[pos..pos + BLOCK].copy_from_slice(&self.input);
+        self.ring[pos..pos + BLOCK].copy_from_slice(&heard);
         self.time += BLOCK as u64;
         self.since_hop += BLOCK;
+        // The network works between two estimates, to spread the work.
+        if self.reader.is_some() && self.since_hop == HOP / 2 {
+            self.confirm();
+        }
         if self.since_hop < HOP {
             return false;
         }
         self.since_hop = 0;
         self.analyze();
+        if self.reader.is_none() {
+            self.confirm();
+        }
         true
     }
 
@@ -199,18 +323,58 @@ impl Stream {
             let older = &self.ring[self.ring.len() - (len - end)..];
             self.detector.detect(older, &self.ring[..end])
         };
-        self.confirm();
+    }
+
+    /// Keeps listening to a note that was confirmed before being certain of it.
+    fn settle(&mut self) {
+        let (Some(attack), Some(reader)) = (self.doubtful, &mut self.reader) else {
+            return;
+        };
+        let since = (self.time - attack) as f32 / self.sample_rate;
+        let read = reader.read(since);
+        self.certain = read
+            .filter(|(_, sure)| since >= SETTLED && *sure >= CERTAIN)
+            .map(|(hz, _)| hz);
+        if let Some(hz) = self.certain {
+            // This is what rings, whatever it seemed at first.
+            self.ringing = Some(hz);
+            self.attacks.set_note(Some(hz));
+        }
+        if self.certain.is_some() || since > LATEST {
+            self.doubtful = None;
+        }
     }
 
     fn confirm(&mut self) {
         let Some(pending) = &mut self.pending else {
-            return;
+            return self.settle();
         };
         let since = (self.time - pending.attack) as f32 / self.sample_rate;
+        let read = (self.reader.as_mut()).map(|reader| reader.read(since.min(LATEST)));
+        let is_likely = read.flatten().is_some_and(|(_, sure)| sure > LIKELY);
         let relaxed = ((since - RELAX_FROM) / (RELAX_TO - RELAX_FROM)).clamp(0.0, 1.0);
         let strict = self.settings.min_clarity;
         let min_clarity = strict + relaxed * (RELAXED.min(strict) - strict);
-        match self.pitch.filter(|p| p.clarity >= min_clarity) {
+        let pitch = match read {
+            None => self.pitch.filter(|p| p.clarity >= min_clarity),
+            Some(read) => {
+                let calm = ((since - SURE_FROM) / (SURE_TO - SURE_FROM)).clamp(0.0, 1.0);
+                let enough = SURE + calm * (SURE_LATER - SURE);
+                let clear = self.pitch.filter(|p| p.clarity >= strict);
+                read.filter(|(hz, sure)| {
+                    let is_clear = clear.is_some_and(|p| same_note(p.hz, *hz));
+                    let was_there = self.ringing.is_some_and(|before| same_note(before, *hz));
+                    *sure
+                        >= match (is_clear, was_there) {
+                            (false, _) => enough,
+                            (true, false) => SURE_LATER,
+                            (true, true) => SURE_AGAIN,
+                        }
+                })
+                .map(|(hz, clarity)| Pitch { hz, clarity })
+            }
+        };
+        match pitch {
             Some(pitch) => {
                 pending.run = if same_note(pitch.hz, pending.hz) {
                     pending.run + 1
@@ -243,6 +407,7 @@ impl Stream {
                             hz,
                             clarity,
                         });
+                        self.doubtful = (clarity < CERTAIN).then_some(pending.attack);
                     }
                     self.ringing = Some(hz);
                     self.last = pending.attack;
@@ -253,10 +418,17 @@ impl Stream {
         }
         if let Some(p) = &self.pending
             && self.time - p.attack > self.give_up
+            && !(is_likely && since < GIVE_UP_LATE)
         {
-            self.hit = Some(p.attack);
+            self.hit = p.is_hit(self.reader.is_some()).then_some(p.attack);
             self.pending = None;
         }
+    }
+
+    /// The sound since the latest pluck, to train the network with it.
+    pub fn sound(&mut self) -> Option<&NoteReader> {
+        let reader = self.reader.as_mut()?;
+        reader.sound.look(reader.from).then_some(&reader.sound)
     }
 
     /// Last estimate, for the tuner.
@@ -267,6 +439,12 @@ impl Stream {
     /// Note confirmed by the last block, if any.
     pub fn note(&self) -> Option<Note> {
         self.note
+    }
+
+    /// Pitch of the latest note once there is no doubt left, if it came with some. It may
+    /// not be the one that it seemed.
+    pub fn certain(&self) -> Option<f32> {
+        self.certain
     }
 
     /// Sample where a pluck started that never had a note: a muted string or a

@@ -85,6 +85,8 @@ const payloads = {
     itemKey: id,
     /** Place in the exercise, to go on from there. Null without an order. */
     step: v.nullable(integer),
+    /** While the rest of the lesson is not known: it is not enough to pass. */
+    partial: v.optional(v.boolean()),
     expected: v.strictObject({
       string: v.nullable(integer),
       pitchClass: integer,

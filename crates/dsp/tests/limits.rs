@@ -95,6 +95,61 @@ fn audio_thread_does_not_allocate() {
     assert!(stream.pitch().is_some());
 }
 
+/// A string that a finger stops half a second after it was plucked.
+fn stopped() -> Vec<f32> {
+    let p = Pluck {
+        hz: 55.0,
+        source: Source::Direct,
+        position: 0.15,
+        snr_db: 60.0,
+    };
+    let mut sound = vec![0.0; RATE as usize / 2];
+    sound.extend(&pluck(p, 1.0));
+    let stop = RATE as usize;
+    let rings = sound[stop - 2_000..stop]
+        .iter()
+        .fold(0.0f32, |max, x| max.max(x.abs()));
+    let (mut hiss, mut thud) = (noise(3), 0.0);
+    for (i, x) in sound[stop..].iter_mut().enumerate() {
+        let fades = (-(i as f32) / (0.01 * RATE)).exp();
+        thud += 0.12 * (hiss() - thud);
+        *x = fades * (*x + 2.0 * rings * thud);
+    }
+    sound
+}
+
+/// Attacks, hits and notes.
+fn count(sound: &[f32]) -> (u32, u32, u32) {
+    let mut stream = Stream::new(RATE, 38.0, 400.0);
+    let mut all = (0, 0, 0);
+    for block in sound.as_chunks::<BLOCK>().0 {
+        stream.input().copy_from_slice(block);
+        stream.push();
+        all.0 += stream.attack().is_some() as u32;
+        all.1 += stream.hit().is_some() as u32;
+        all.2 += stream.note().is_some() as u32;
+    }
+    all
+}
+
+#[test]
+fn a_finger_that_stops_a_string_is_not_a_hit() {
+    let mut sound = stopped();
+    assert_eq!(count(&sound), (2, 0, 1));
+    // The next note comes before it is known that nothing sounded.
+    let next = Pluck {
+        hz: 73.4,
+        source: Source::Direct,
+        position: 0.15,
+        snr_db: 60.0,
+    };
+    let at = (1.2 * RATE) as usize;
+    for (x, y) in sound[at..].iter_mut().zip(pluck(next, 0.3)) {
+        *x += y;
+    }
+    assert_eq!(count(&sound), (3, 0, 2));
+}
+
 #[test]
 fn a_muted_string_is_a_hit_and_a_note_is_not() {
     let mut hiss = noise(3);

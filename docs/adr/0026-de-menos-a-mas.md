@@ -2,7 +2,7 @@
 
 - Estado: aceptado
 - Fecha: 2026-12-24
-- Cambia parte del [ADR 0018](0018-practica-diaria.md)
+- Cambia parte del [ADR 0018](0018-practica-diaria.md). El [ADR 0045](0045-aprender-de-a-poco.md) hace lo mismo con las series y la teoría
 
 ## Contexto
 

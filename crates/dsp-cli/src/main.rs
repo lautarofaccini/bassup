@@ -7,7 +7,7 @@ const USAGE: &str = "usage:
   bassup-dsp report [--update]            compare the accuracy with crates/dsp-cli/baseline.json
   bassup-dsp measure <folder>             measure the labeled recordings of a folder
   bassup-dsp listen <file.wav> [low high]   print the notes of a recording, for example B0 G4
-  bassup-dsp events <low> <high> <file.wav>...  what the app hears, one JSON line per recording";
+  bassup-dsp events <low> <high> <gate> <file.wav>...  what the app hears, one JSON line per recording";
 const FIXTURES: &str = "fixtures";
 const BASELINE: &str = "crates/dsp-cli/baseline.json";
 
@@ -21,7 +21,8 @@ fn main() -> ExitCode {
             .map(|measured| print!("{}", report::table(&measured))),
         ["listen", file] => listen(file, "B0", "C5"),
         ["listen", file, low, high] => listen(file, low, high),
-        ["events", low, high, ref files @ ..] => events(low, high, files),
+        ["events", low, high, gate, ref files @ ..] => events(low, high, gate, files),
+        ["features", out, gate, ref files @ ..] => features(out, gate, files),
         _ => Err(USAGE.into()),
     };
     match result {
@@ -64,21 +65,81 @@ fn range(low: &str, high: &str) -> Result<(i32, i32), String> {
     Ok((low, high))
 }
 
-fn events(low: &str, high: &str, files: &[&str]) -> Result<(), String> {
+fn events(low: &str, high: &str, gate: &str, files: &[&str]) -> Result<(), String> {
     let (low, high) = range(low, high)?;
+    let settings = Settings {
+        gate: gate.parse().map_err(|_| format!("not a level: {gate}"))?,
+        ..Settings::default()
+    };
     for file in files {
         let (sound, rate) = fixture::read_wav(Path::new(file))?;
-        let (notes, attacks) =
-            score::listen_all(Settings::default(), &sound, rate, low, high, 440.0);
+        let (notes, attacks) = score::listen_all(settings, &sound, rate, low, high, 440.0);
         let seconds = |at: u64| at as f64 / f64::from(rate);
         let notes: Vec<_> = notes
             .iter()
-            .map(|note| (seconds(note.attack), note.midi))
+            .map(|note| {
+                (
+                    seconds(note.attack),
+                    note.midi,
+                    seconds(note.confirmed),
+                    note.clarity,
+                    note.certain.map(|(at, midi)| (seconds(at), midi)),
+                )
+            })
             .collect();
         let attacks: Vec<_> = attacks.into_iter().map(seconds).collect();
         println!(
             "{}",
             serde_json::json!({ "file": file, "notes": notes, "attacks": attacks })
+        );
+    }
+    Ok(())
+}
+
+/// What the network of `notes.rs` learns from: one row of features by note, some
+/// moments after each pluck.
+fn features(out: &str, gate: &str, files: &[&str]) -> Result<(), String> {
+    use bassup_dsp::notes::{FEATURES, NOTES};
+    use bassup_dsp::{BLOCK, Stream};
+    use std::io::Write;
+    let error = |e: std::io::Error| format!("{out}: {e}");
+    let gate: f32 = gate.parse().map_err(|_| "not a level".to_string())?;
+    let mut rows = std::io::BufWriter::new(std::fs::File::create(out).map_err(error)?);
+    for file in files {
+        let (sound, rate) = fixture::read_wav(Path::new(file))?;
+        let loudest = sound.iter().fold(0.0f32, |max, x| max.max(x.abs()));
+        let mut stream = Stream::new(rate, 28.0, 700.0);
+        stream.configure(Settings {
+            gate: gate * loudest,
+            ..Settings::default()
+        });
+        let (mut attack, mut moments) = (None, Vec::new());
+        for block in sound.as_chunks::<BLOCK>().0 {
+            stream.input().copy_from_slice(block);
+            stream.push();
+            attack = stream.attack().or(attack);
+            let Some(at) = attack else { continue };
+            let time = stream.time();
+            let since = (time - at) as f32 / rate;
+            if !(0.03..0.6).contains(&since) || !(time / BLOCK as u64).is_multiple_of(23) {
+                continue;
+            }
+            let Some(reader) = stream.sound() else {
+                continue;
+            };
+            let mut row = [0.0; FEATURES];
+            for note in 0..NOTES {
+                reader.features(note, since, &mut row);
+                for x in row {
+                    rows.write_all(&((x * 8192.0) as i16).to_le_bytes())
+                        .map_err(error)?;
+                }
+            }
+            moments.push((at as f64 / f64::from(rate), since));
+        }
+        println!(
+            "{}",
+            serde_json::json!({ "file": file, "moments": moments })
         );
     }
     Ok(())

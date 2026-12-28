@@ -330,7 +330,7 @@ export function TrialRound(props: {
     return (
       <Practice
         {...{ exercise, listening, session }}
-        past={{ ...NO_PAST, passed: pace === "fast" }}
+        past={{ ...NO_PAST, passed: pace === "fast", isEvaluated: true }}
         limit={{ ms: LONGEST_MS, answers: ANSWERS, early: false }}
         onLimit={finish}
         onFinish={onStop}

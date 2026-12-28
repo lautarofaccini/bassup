@@ -6,10 +6,14 @@ export interface HeardNote {
   readonly attack: number;
   readonly confirmed: number;
   readonly hz: number;
+  /** How sure the detector is, from 0 to 1. See `CERTAIN`. */
   readonly clarity: number;
   /** Loudest sample around the note, from 0 to 1. */
   readonly level: number;
 }
+
+/** A note under this clarity may be another one. The same as in crates/dsp. */
+export const CERTAIN = 0.9;
 
 /** What sounds right now, for the tuner. */
 export interface Reading {
@@ -72,6 +76,8 @@ export interface AudioInput {
   /** While it is off, the recording skips the sound. The clock goes on. */
   record(on: boolean): void;
   onNote(listener: (note: HeardNote) => void): () => void;
+  /** The latest note came under `CERTAIN`, and now it is known which one it was. */
+  onCertain(listener: (hz: number) => void): () => void;
   /** Moment of every pluck, also of many strings at once. It is known before the note. */
   onAttack(listener: (attack: number) => void): () => void;
   onLevel(listener: (level: number) => void): () => void;
@@ -150,6 +156,7 @@ async function connect(
   { minHz, maxHz, recordSeconds, loops = false }: InputOptions,
 ): Promise<AudioInput> {
   const notes = listeners<HeardNote>();
+  const certain = listeners<number>();
   const attacks = listeners<number>();
   const levels = listeners<number>();
   const readings = listeners<Reading>();
@@ -173,6 +180,7 @@ async function connect(
   let gaps = 0;
   node.port.onmessage = ({ data }) => {
     if (data.type === "note") notes.send(data);
+    else if (data.type === "certain") certain.send(data.hz);
     else if (data.type === "attack") attacks.send(data.attack);
     else {
       gaps = data.gaps;
@@ -203,6 +211,7 @@ async function connect(
     setGate: (gate) => node.port.postMessage({ gate, minClarity: MIN_CLARITY, stable: STABLE }),
     record: (on) => node.port.postMessage({ record: on }),
     onNote: notes.add,
+    onCertain: certain.add,
     onAttack: attacks.add,
     onLevel: levels.add,
     onReading: readings.add,

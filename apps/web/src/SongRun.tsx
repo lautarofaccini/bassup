@@ -334,7 +334,7 @@ export function SongRun(props: {
       return { ...next, bpm: Math.min(Math.max(FULL_SPEED, level.bpm), next.bpm) };
     });
     setPhase("result");
-    if (settings.sounds) cues.play(run.clean ? "right" : "wrong");
+    if (settings.sounds && run.clean) cues.play("right");
     const { test } = props;
     const start = first - EARLY;
     const result = {

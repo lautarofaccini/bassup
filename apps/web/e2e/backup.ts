@@ -1,7 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 
-/** A backup where some exercises were answered right, days ago. */
-export function backup(answers: Record<string, number>, daysAgo: number) {
+/** A backup where some exercises were answered right, days ago, or passed an evaluation. */
+export function backup(
+  answers: Record<string, number>,
+  daysAgo: number,
+  evaluated: readonly string[] = [],
+) {
   let n = 0;
   const event = (type: string, payload: object) => {
     n++;
@@ -19,6 +23,9 @@ export function backup(answers: Record<string, number>, daysAgo: number) {
     };
   };
   const events = [event("profile.created", { name: "" })];
+  if (evaluated.length > 0) {
+    events.push(event("level.assessed", { discipline: "neck", passed: evaluated }));
+  }
   for (const [exerciseId, count] of Object.entries(answers)) {
     for (let i = 0; i < count; i++) {
       events.push(

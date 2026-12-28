@@ -20,7 +20,7 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 8. **Enseña lo que dice enseñar.** Un ejercicio entra si sirve para aprender algo concreto y se puede saber si se aprendió.
 9. **Sin tocar la pantalla mientras se toca.** Todo entra en la pantalla: nunca hay que desplazarla.
 10. **Siempre se sabe qué está pasando.** Cuándo mirar, cuándo tocar y si lo que sonó estaba mal.
-11. **De menos a más.** Quien nunca tocó empieza con muy poco. Primero se muestra y después se pide de memoria. Lo que ya se sabe no se repite como un trámite.
+11. **De menos a más.** Quien nunca tocó empieza con muy poco. Cada cosa se ve y se toca, después se repite sin verla, y recién ahí se suma otra. **Nunca se muestran muchas posiciones juntas para pedirlas todas de memoria.** Lo que ya se sabe no se repite como un trámite.
 12. **Predecible.** Responde al tacto, avisa antes de salir de algo y pregunta dónde guardar.
 13. **Para todos.** Se usa con cualquier tamaño de pantalla, con teclado y con lector de pantalla.
 
@@ -51,6 +51,8 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - Nada aparece empujando a lo demás. Cada cosa tiene su lugar reservado y se aprovecha toda la pantalla.
 - Todo se puede pausar en cualquier momento, **solo a mano**. Ningún sonido pausa ni saca la pausa: se pausa para hablar. Si nadie toca, el ejercicio espera sin pausarse.
 - Una nota bien tocada nunca traba un ejercicio, aunque la app la oiga en otra octava.
+- **Ante la duda, la app no marca un error.** Que corrija algo que estaba bien es peor que dejar pasar una nota.
+- **Un error no suena.** Se ve en la pantalla. El único sonido es el de acierto, suave y muy por encima de lo que toca el bajo.
 - Lo que se puede hacer desde el bajo se tiene que ver.
 - Quien toca pasa rápido de una nota a la siguiente. La app lo tiene que seguir, y mostrar con claridad qué aceptó y qué posición espera.
 - La cuerda que se pide se destaca en el dibujo, y cada una tiene su grosor. Se tiene que ubicar de lejos y sin leer.

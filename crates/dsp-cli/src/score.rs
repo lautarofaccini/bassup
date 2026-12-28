@@ -1,7 +1,7 @@
 //! Compares the notes that were heard with the ones that were played.
 
 use crate::synth::{hz_to_midi, midi_to_hz};
-use bassup_dsp::{BLOCK, Settings, Stream};
+use bassup_dsp::{BLOCK, CERTAIN, Settings, Stream};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Played {
@@ -16,6 +16,8 @@ pub struct Heard {
     pub midi: f32,
     pub clarity: f32,
     pub confirmed: u64,
+    /// When there was no doubt left, if ever, and about what.
+    pub certain: Option<(u64, f32)>,
 }
 
 /// Runs the detector for an instrument that goes from `low` to `high`.
@@ -47,17 +49,22 @@ pub fn listen_all(
     let hz = |midi: i32| tuned * midi_to_hz(midi as f32);
     let mut stream = Stream::new(rate, hz(low - 1), hz(high + 1));
     stream.configure(settings);
-    let (mut heard, mut attacks) = (Vec::new(), Vec::new());
+    let (mut heard, mut attacks) = (Vec::<Heard>::new(), Vec::new());
     for block in sound.as_chunks::<BLOCK>().0 {
         stream.input().copy_from_slice(block);
         stream.push();
         attacks.extend(stream.attack());
+        if let (Some(hz), Some(last)) = (stream.certain(), heard.last_mut()) {
+            last.certain = Some((stream.time(), hz_to_midi(hz / tuned)));
+        }
         if let Some(note) = stream.note() {
             heard.push(Heard {
                 attack: note.attack,
                 midi: hz_to_midi(note.hz / tuned),
                 clarity: note.clarity,
                 confirmed: stream.time(),
+                certain: (note.clarity >= CERTAIN)
+                    .then_some((stream.time(), hz_to_midi(note.hz / tuned))),
             });
         }
     }
