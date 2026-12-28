@@ -2,6 +2,7 @@
 
 - Estado: aceptado
 - Fecha: 2026-12-22
+- En el bajo, el [ADR 0044](0044-notas-con-celular.md) reemplaza la claridad que baja con el tiempo.
 - Cambia la confirmación del [ADR 0006](0006-ataques-y-confirmacion.md) y el límite de 80 ms del [ADR 0004](0004-latencia.md).
 
 ## Qué pasó

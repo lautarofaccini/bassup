@@ -61,7 +61,9 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - Lo que dice el dueño sobre cómo se toca es un punto de partida: hay que pensar los demás escenarios.
 - Cada pantalla pasa `accessibility.spec.ts`: teclado, lector de pantalla, contraste y desde 320 px. Una pantalla nueva se suma a esa prueba, a `fits.spec.ts` (en una computadora ninguna se desplaza) y a `speed.spec.ts` (se abre en el momento).
 - Cada ajuste muestra su nombre y para qué sirve, sin tocarlo (`Switch`, `Way` y `hint` en `fields.tsx`).
-- El micrófono abierto es una entrada de primera clase, no un modo degradado (ADR 0001).
+- El micrófono abierto es una entrada de primera clase, no un modo degradado (ADR 0001). También el de un celular, que corta los graves ([ADR 0044](docs/adr/0044-notas-con-celular.md)).
+- La app no marca un error si no está segura, y un error no suena. Sus sonidos van por encima de lo que se escucha del bajo.
+- Nada se pide de memoria sin haberlo tocado antes ([ADR 0045](docs/adr/0045-aprender-de-a-poco.md)).
 - Lo que falta probar con el bajo va al **Modo testeo** de la app ([ADR 0043](docs/adr/0043-modo-testeo-completo.md)). Un ejercicio nuevo entra solo; lo demás se agrega a `trials.json`, y se saca cuando está respondido. No frena el desarrollo; lo que muestren esas pruebas tiene prioridad.
 
 **Código**
@@ -71,7 +73,7 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - El rango de detección sale del instrumento configurado.
 - La cuerda 0 es la más grave. Las notas se guardan escritas (`Eb1`), no solo como MIDI.
 - El registro de eventos es de solo inserción. La única excepción es borrar un perfil.
-- La precisión de detección no puede empeorar respecto de la línea de base.
+- La precisión de detección no puede empeorar respecto de la línea de base. El sonido sintético no alcanza para darla por buena: hay que medir con grabaciones.
 - `crates/dsp` no usa `wasm-bindgen`: expone una interfaz C mínima.
 - En el hilo de audio no se reserva memoria ni se bloquea.
 

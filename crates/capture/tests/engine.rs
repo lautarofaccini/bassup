@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use bassup_capture::{Engine, Event, Shared};
+use bassup_dsp::CERTAIN;
 use bassup_dsp_cli::phrase::{Phrase, Touch, play};
 use bassup_dsp_cli::synth::{RATE, Source, hz_to_midi, midi_to_hz};
 
@@ -35,6 +36,7 @@ fn notes_levels_and_recording() {
     let mut heard = Vec::new();
     let mut sounding = 0;
     let mut attacks = 0;
+    let mut certain = 0;
     for event in &events {
         match *event {
             Event::Note {
@@ -42,8 +44,9 @@ fn notes_levels_and_recording() {
                 confirmed,
                 hz,
                 level,
-                ..
+                clarity,
             } => {
+                certain += (clarity >= CERTAIN) as usize;
                 assert!(confirmed > attack && confirmed < attack + 0.12);
                 assert!(level > 0.05);
                 heard.push((attack, hz_to_midi(hz).round() as i32));
@@ -59,11 +62,13 @@ fn notes_levels_and_recording() {
                 sounding += (hz > 0.0 && clarity > 0.9) as u32;
             }
             Event::Attack { .. } => attacks += 1,
+            Event::Certain { .. } => certain += 1,
             Event::Lost => panic!("lost"),
         }
     }
     assert_eq!(heard.iter().map(|h| h.1).collect::<Vec<_>>(), melody);
     assert_eq!(played.len(), heard.len());
+    assert_eq!(certain, heard.len());
     assert!(sounding > 20);
     assert!(attacks >= heard.len());
     // It keeps what fits.

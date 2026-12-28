@@ -2,23 +2,28 @@ import { midiToHz, type TabNote } from "@bassup/core";
 import { pluckString, type Touch } from "./pluck.ts";
 
 /**
- * Sounds of the app. The microphone hears them too: they are out of the range
- * of the bass, and what starts while they sound has to be ignored. Measured in
- * crates/dsp-cli/tests/cues.rs.
+ * Sounds of the app. The microphone hears them too: all of them are far over what the
+ * detector listens to in a bass (ADR 0044, crates/dsp-cli/tests/cues.rs).
+ *
+ * A right answer is a soft shake, like a shaker: one for each of these, in seconds. A mistake
+ * has no sound. It is on the screen, and a beep at each one is unbearable.
  */
 const CUES = {
-  right: [1568, 2093],
+  right: [0.05, 0.07],
   /** The same, short: the next note may come at once. */
-  next: [2093],
-  wrong: [1319, 1109],
-  pause: [1319, 1319],
+  next: [0.05],
+  pause: [0.16],
 } as const;
+const SHAKE_HZ = 6500;
+const SHAKE_VOLUME = 0.12;
+/** Between the start of two of them. */
+const SHAKE_EVERY = 0.09;
 /** A metronome click: pitch, seconds and volume. */
 const CLICKS = {
-  accent: [2093, 0.03, 0.3],
-  count: [1568, 0.03, 0.3],
+  accent: [6272, 0.03, 0.2],
+  count: [4699, 0.03, 0.2],
   /** The beats during a series. */
-  beat: [1568, 0.03, 0.2],
+  beat: [4699, 0.03, 0.12],
   /** Over a recording: the one that confuses the detector the least. */
   soft: [8000, 0.03, 0.05],
 } as const;
@@ -26,8 +31,6 @@ const CLICKS = {
 const LISTEN = 0.7;
 const LISTEN_VOLUME = 0.3;
 const LOWEST_LISTEN = 48;
-const TONE = 0.07;
-const VOLUME = 0.2;
 /** Until the microphone has heard the end, in seconds. */
 const TAIL = 0.22;
 
@@ -44,8 +47,8 @@ const STRING_VOLUME = 0.9;
 const LEGATO_VOLUME = 0.6;
 const BEND = 1;
 /** Semitones and turns in each second of a vibrato. */
-const SHAKE = 0.35;
-const SHAKES = 5;
+const VIBRATO = 0.35;
+const VIBRATIONS = 5;
 /** How fast a finger stops a string, in seconds. */
 const DAMP = 0.012;
 
@@ -82,19 +85,45 @@ const EVERY_MS = 200;
 
 export type Cue = keyof typeof CUES;
 
+/** Up and down again. */
+const fade = (volume: number) =>
+  Float32Array.from({ length: 33 }, (_, step) => volume * Math.sin((Math.PI * step) / 32));
+
 export function createCues() {
   const context = new AudioContext();
   const sounding = new Set<AudioScheduledSourceNode>();
+  let noise: AudioBuffer | null = null;
 
   function tone(hz: number, start: number, length: number, volume: number, type: OscillatorType) {
     const source = new OscillatorNode(context, { frequency: hz, type });
     const gain = new GainNode(context, { gain: 0 });
-    const fade = Float32Array.from(
-      { length: 33 },
-      (_, step) => volume * Math.sin((Math.PI * step) / 32),
-    );
-    gain.gain.setValueCurveAtTime(fade, start, length - 0.001);
+    gain.gain.setValueCurveAtTime(fade(volume), start, length - 0.001);
     source.connect(gain).connect(context.destination);
+    source.onended = () => sounding.delete(source);
+    sounding.add(source);
+    source.start(start);
+    source.stop(start + length);
+  }
+
+  /** Noise without anything low, that comes and goes without a click. */
+  function shake(start: number, length: number) {
+    if (!noise) {
+      const { sampleRate } = context;
+      noise = new AudioBuffer({ length: sampleRate / 4, sampleRate });
+      noise.copyToChannel(
+        Float32Array.from({ length: noise.length }, () => 2 * Math.random() - 1),
+        0,
+      );
+    }
+    const source = new AudioBufferSourceNode(context, { buffer: noise });
+    const gain = new GainNode(context, { gain: 0 });
+    gain.gain.setValueCurveAtTime(fade(SHAKE_VOLUME), start, length - 0.001);
+    let last: AudioNode = source;
+    for (let i = 0; i < 3; i++) {
+      const filter = new BiquadFilterNode(context, { type: "highpass", frequency: SHAKE_HZ });
+      last = last.connect(filter);
+    }
+    last.connect(gain).connect(context.destination);
     source.onended = () => sounding.delete(source);
     sounding.add(source);
     source.start(start);
@@ -129,9 +158,12 @@ export function createCues() {
         source.playbackRate.exponentialRampToValueAtTime(rate(midi), start + 0.85 * length);
       }
       if (shakes) {
-        for (let i = 1; i < 2 * SHAKES * length; i++) {
-          const way = i % 2 === 0 ? 0 : SHAKE;
-          source.playbackRate.linearRampToValueAtTime(rate(midi + way), start + i / (2 * SHAKES));
+        for (let i = 1; i < 2 * VIBRATIONS * length; i++) {
+          const way = i % 2 === 0 ? 0 : VIBRATO;
+          source.playbackRate.linearRampToValueAtTime(
+            rate(midi + way),
+            start + i / (2 * VIBRATIONS),
+          );
         }
       }
       const gain = new GainNode(context, { gain: 0 });
@@ -211,10 +243,10 @@ export function createCues() {
     },
     /** Returns for how many seconds to ignore the microphone. */
     play(cue: Cue): number {
-      CUES[cue].forEach((hz, i) => {
-        tone(hz, context.currentTime + i * TONE, TONE, VOLUME, "sine");
+      CUES[cue].forEach((length, i) => {
+        shake(context.currentTime + i * SHAKE_EVERY, length);
       });
-      const seconds = CUES[cue].length * TONE + TAIL;
+      const seconds = CUES[cue].length * SHAKE_EVERY + TAIL;
       willSound(seconds);
       return seconds;
     },

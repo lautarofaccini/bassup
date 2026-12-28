@@ -8,6 +8,7 @@ export * from "./exercise.ts";
 export * from "./fingers.ts";
 export * from "./follow-notes.ts";
 export * from "./gesture.ts";
+export * from "./gradual.ts";
 export * from "./hear-again.ts";
 export * from "./heard-notes.ts";
 export * from "./instrument.ts";

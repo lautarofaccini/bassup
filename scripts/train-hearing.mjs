@@ -55,7 +55,7 @@ const notesOf = (file) =>
 function examplesOf(name) {
   const wav = join(folder, "mic", `${name}_mic.wav`);
   const notes = notesOf(join(folder, "ann", `${name}.jams`));
-  const events = execFileSync("target/release/bassup-dsp", ["events", "E2", "D6", wav], {
+  const events = execFileSync("target/release/bassup-dsp", ["events", "E2", "D6", "0.005", wav], {
     encoding: "utf8",
   });
   const { samples, sampleRate } = readWav(wav);

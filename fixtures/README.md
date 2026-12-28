@@ -4,6 +4,8 @@ Cada `nombre.wav` va con un `nombre.json`. `pnpm accuracy` las mide todas y comp
 
 El repo es público: acá solo van grabaciones que su autor haya aprobado publicar.
 
+`phone-1` y `phone-2` no son de nadie tocando: son notas sueltas de [NSynth](https://magenta.tensorflow.org/datasets/nsynth) (Google, CC BY 4.0) armadas como una lección y pasadas por lo que hace un celular: sin graves, con roces, ruido y los sonidos de la app. Se hacen con `python scripts/bass-clips.py phone <datos> fixtures`.
+
 ```json
 {
   "schema": 1,

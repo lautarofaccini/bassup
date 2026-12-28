@@ -96,6 +96,38 @@ fn audio_thread_does_not_allocate() {
 }
 
 #[test]
+fn a_finger_that_stops_a_string_is_not_a_hit() {
+    let p = Pluck {
+        hz: 55.0,
+        source: Source::Direct,
+        position: 0.15,
+        snr_db: 60.0,
+    };
+    let mut sound = vec![0.0; RATE as usize / 2];
+    sound.extend(&pluck(p, 1.0));
+    let stop = RATE as usize;
+    let rings = sound[stop - 2_000..stop]
+        .iter()
+        .fold(0.0f32, |max, x| max.max(x.abs()));
+    let (mut hiss, mut thud) = (noise(3), 0.0);
+    for (i, x) in sound[stop..].iter_mut().enumerate() {
+        let fades = (-(i as f32) / (0.01 * RATE)).exp();
+        thud += 0.12 * (hiss() - thud);
+        *x = fades * (*x + 2.0 * rings * thud);
+    }
+    let mut stream = Stream::new(RATE, 38.0, 400.0);
+    let (mut attacks, mut hits, mut notes) = (0, 0, 0);
+    for block in sound.as_chunks::<BLOCK>().0 {
+        stream.input().copy_from_slice(block);
+        stream.push();
+        attacks += stream.attack().is_some() as u32;
+        hits += stream.hit().is_some() as u32;
+        notes += stream.note().is_some() as u32;
+    }
+    assert_eq!((attacks, hits, notes), (2, 0, 1));
+}
+
+#[test]
 fn a_muted_string_is_a_hit_and_a_note_is_not() {
     let mut hiss = noise(3);
     let hit = (0..(0.05 * RATE) as usize)

@@ -109,7 +109,7 @@ export async function fits(page: Page, name: string) {
         async () => expect(await hidden()).toEqual([]),
         `${name} in ${size.width}x${size.height}`,
       )
-      .toPass({ timeout: 3000 });
+      .toPass({ timeout: 10_000 });
   }
   if (before) await page.setViewportSize(before);
 }

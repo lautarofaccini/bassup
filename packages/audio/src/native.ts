@@ -15,6 +15,7 @@ interface Info {
 
 type Event =
   | ({ type: "note" } & HeardNote)
+  | { type: "certain"; hz: number }
   | { type: "attack"; attack: number }
   | ({ type: "level"; time: number; gaps: number; latencyMs: number } & Reading)
   | { type: "lost" };
@@ -26,6 +27,7 @@ const DRIFT = 0.0005;
 
 export async function openNativeInput(options: InputOptions): Promise<AudioInput> {
   const notes = listeners<HeardNote>();
+  const certain = listeners<number>();
   const attacks = listeners<number>();
   const levels = listeners<number>();
   const readings = listeners<Reading>();
@@ -36,6 +38,7 @@ export async function openNativeInput(options: InputOptions): Promise<AudioInput
   let ahead = Number.POSITIVE_INFINITY;
   const events = new Channel<Event>((event) => {
     if (event.type === "note") notes.send(event);
+    else if (event.type === "certain") certain.send(event.hz);
     else if (event.type === "attack") attacks.send(event.attack);
     else if (event.type === "lost") lost.send();
     else {
@@ -63,6 +66,7 @@ export async function openNativeInput(options: InputOptions): Promise<AudioInput
     setGate: (gate) => void invoke("audio_gate", { gate }),
     record: (on) => void invoke("audio_record", { on }),
     onNote: notes.add,
+    onCertain: certain.add,
     onAttack: attacks.add,
     onLevel: levels.add,
     onReading: readings.add,

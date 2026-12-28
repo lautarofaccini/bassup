@@ -525,7 +525,7 @@ export function Tempo(props: {
     setLevel((now) => nextTempo(now, run, pace));
     setResult(run);
     setPhase("result");
-    if (settings.sounds) deafUntil = input.now() + cues.play(isGood(run) ? "right" : "wrong");
+    if (settings.sounds && isGood(run)) deafUntil = input.now() + cues.play("right");
     tries = run.clean ? 0 : tries + 1;
     timer = setTimeout(
       () => {

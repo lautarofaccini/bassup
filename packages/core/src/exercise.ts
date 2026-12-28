@@ -102,6 +102,8 @@ export interface Step {
   readonly root: PitchClass | null;
   /** The neck is shown while it is asked. */
   readonly guided: boolean;
+  /** From memory, but right after seeing it: it does not tell whether it is known. */
+  readonly rehearsal: boolean;
   /** What is shown from memory: the note, its degree or nothing. */
   readonly prompt: "note" | "degree" | "next" | "ear" | "theory" | "strum";
   /** Where to play it. */
@@ -135,6 +137,7 @@ type Draft = Partial<Step> & Pick<Step, "pitchClass">;
 
 const step = (draft: Draft): Step => ({
   string: null,
+  rehearsal: false,
   midi: null,
   semitones: null,
   pattern: null,
@@ -556,6 +559,22 @@ export function judgeStep(
   if (string !== null) return judge(instrument, tuning, { string, pitchClass }, played);
   return "right";
 }
+
+/** From a string to its harmonics that are another note, in semitones. */
+const HARMONICS: readonly number[] = [19, 28, 31];
+
+/**
+ * Whether a wrong note may be a harmonic of the one that was asked. A poor microphone loses
+ * the lowest part of a string and what is left looks like another note, but nobody goes that
+ * far by mistake.
+ */
+export const mayBeHarmonic = (
+  instrument: Instrument,
+  tuning: Tuning,
+  { at }: Step,
+  played: number,
+): boolean =>
+  at.some((place) => HARMONICS.includes(played - (midiAt(instrument, tuning, place) ?? played)));
 
 /** Whether there is anything to play with these options. */
 export function hasSteps(

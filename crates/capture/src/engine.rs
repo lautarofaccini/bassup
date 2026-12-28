@@ -25,6 +25,8 @@ pub enum Event {
         /// Loudest sample around the note, from 0 to 1.
         level: f32,
     },
+    /// There is no doubt left about the latest note, which may not be what it seemed.
+    Certain { hz: f32 },
     /// A pluck, before knowing its note. Many strings at once have none.
     Attack { attack: f64 },
     Level {
@@ -197,6 +199,9 @@ impl Engine {
                 clarity: note.clarity,
                 level: self.level.max(self.previous_level),
             });
+        }
+        if let Some(hz) = self.stream.certain() {
+            send(Event::Certain { hz });
         }
         if self.blocks.is_multiple_of(REPORT_BLOCKS) {
             let pitch = self.stream.pitch();

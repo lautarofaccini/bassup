@@ -230,6 +230,6 @@ test("an evaluation never shows the answer, and waits when nobody plays", async 
     await expect(page.getByRole("heading", { name: "En pausa" })).toBeHidden();
     await expect(page.getByRole("img", { name: /Traste|Al aire/ })).toBeHidden();
     await page.getByRole("button", { name: "Terminar" }).click();
-    await expect(page.getByText("No llegaste a responder ninguna.")).toBeVisible();
+    await expect(page.getByText("Esta vez no hay respuestas para contar.")).toBeVisible();
   });
 });

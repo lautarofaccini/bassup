@@ -6,6 +6,7 @@ import {
   hasSteps,
   type Instrument,
   judgeStep,
+  mayBeHarmonic,
   midiAt,
   type NeckOptions,
   parseNote,
@@ -132,6 +133,15 @@ test("the root may be in any octave, and the rest follows it", () => {
   expect(judgeStep(bass, standard, fifth, 43, 48)).toBe("right");
   expect(judgeStep(bass, standard, { ...fifth, guided: false }, 43, 48)).toBe("wrong_octave");
   expect(judgeStep(bass, standard, fifth, 41, 36)).toBe("wrong_note");
+});
+
+test("a harmonic of the asked note is not taken as a mistake", () => {
+  const low = steps({ kind: "openStrings" })[0] ?? expect.fail("no steps");
+  // E1 on a phone looks like B2.
+  expect(mayBeHarmonic(bass, standard, low, 47)).toBe(true);
+  for (const wrong of [27, 29, 33, 40]) {
+    expect(mayBeHarmonic(bass, standard, low, wrong)).toBe(false);
+  }
 });
 
 test("tells when nothing is left to play", () => {
