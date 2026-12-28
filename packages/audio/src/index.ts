@@ -1,4 +1,4 @@
-export { type CurvePoint, pitchCurve } from "./curve.ts";
+export { type CurvePoint, type Hearing, pitchCurve } from "./curve.ts";
 export * from "./gate.ts";
 export * from "./input.ts";
 export { watchPlucks } from "./louder.ts";

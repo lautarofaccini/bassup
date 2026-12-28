@@ -166,6 +166,19 @@ test("practice shows the answer and then waits when nobody plays", async ({ base
   });
 });
 
+test("a note that was never asked is shown, also in a passed exercise", async ({
+  baseURL,
+}, info) => {
+  const wav = info.outputPath("silence.wav");
+  writeBass(wav, CALIBRATION, 40);
+  await openWith(wav, baseURL, async (page) => {
+    // Only the open string.
+    await load(page, backup({ random: 10 }, 8));
+    await practise(page, "Mástil", "Notas al azar");
+    await expect(page.getByText("Mirá dónde está y tocala")).toBeVisible({ timeout: 25_000 });
+  });
+});
+
 test("skips from the bass, and only the hand pauses", async ({ baseURL }, info) => {
   test.setTimeout(60_000);
   const wav = info.outputPath("gestures.wav");

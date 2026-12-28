@@ -10,8 +10,9 @@ use std::f32::consts::{PI, TAU};
 const SOUNDS_HZ: [f32; 3] = [4699.0, 6272.0, 5000.0];
 const LENGTH: f32 = 0.05;
 
-fn hear(sound: &[f32]) -> Vec<i32> {
-    let mut stream = Stream::new(RATE, midi_to_hz(21.0), midi_to_hz(64.0));
+/// `low` is the lowest open string.
+fn hear(low: i32, sound: &[f32]) -> Vec<i32> {
+    let mut stream = Stream::new(RATE, midi_to_hz(low as f32 - 1.0), midi_to_hz(64.0), true);
     stream.configure(Settings {
         gate: 0.02,
         ..Settings::default()
@@ -44,7 +45,18 @@ fn with_cues(clean: &[f32], played: &[Played], level: f32, after: f32) -> Vec<f3
 /// than the bass, whose plucks peak around 0.3.
 #[test]
 fn the_sounds_of_the_app_do_not_change_what_is_heard() {
-    let melody: Vec<i32> = (0..18).map(|i| 28 + (i * 7) % 32).collect();
+    check_cues(22);
+}
+
+/// A tenor bass starts where a guitar of seven strings does.
+#[test]
+fn the_sounds_of_the_app_do_not_change_what_is_heard_of_a_high_bass() {
+    check_cues(33);
+}
+
+fn check_cues(low: i32) {
+    let from = low.max(28);
+    let melody: Vec<i32> = (0..18).map(|i| from + (i * 7) % (60 - from)).collect();
     for source in [Source::Direct, Source::SmallMic, Source::TinyMic] {
         for touch in [Touch::Muted, Touch::Ringing] {
             let phrase = Phrase {
@@ -55,11 +67,11 @@ fn the_sounds_of_the_app_do_not_change_what_is_heard() {
                 softer: false,
             };
             let (clean, played) = play(&melody, &phrase);
-            let without = hear(&clean);
+            let without = hear(low, &clean);
             for level in [0.1, 0.3, 0.9] {
                 for after in [-0.02, 0.0, 0.05, 0.12, 0.35] {
                     assert_eq!(
-                        hear(&with_cues(&clean, &played, level, after)),
+                        hear(low, &with_cues(&clean, &played, level, after)),
                         without,
                         "{source:?} {touch:?} {level} {after}"
                     );
@@ -83,10 +95,10 @@ fn the_sounds_of_the_app_do_not_hide_repeated_notes() {
                 softer: true,
             };
             let (clean, played) = play(&[midi; 8], &phrase);
-            let before = hear(&clean).len();
+            let before = hear(22, &clean).len();
             for (level, after) in [(0.05, 0.0), (0.3, 0.0), (0.3, 0.02)] {
                 without += before;
-                with += hear(&with_cues(&clean, &played, level, after)).len();
+                with += hear(22, &with_cues(&clean, &played, level, after)).len();
             }
         }
     }
@@ -116,7 +128,7 @@ fn a_soft_high_click_hardly_adds_notes() {
                     *sample += 0.03 * fade * (TAU * 8000.0 * i as f32 / RATE).sin();
                 }
             }
-            let mut stream = Stream::new(RATE, midi_to_hz(21.0), midi_to_hz(64.0));
+            let mut stream = Stream::new(RATE, midi_to_hz(21.0), midi_to_hz(64.0), true);
             stream.configure(Settings {
                 gate: 0.02,
                 ..Settings::default()

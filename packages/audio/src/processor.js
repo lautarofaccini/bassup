@@ -3,11 +3,11 @@ const BLOCK = 128;
 const REPORT_BLOCKS = 16; // one level report every 43 ms at 48 kHz
 
 class BassupProcessor extends AudioWorkletProcessor {
-  constructor({ processorOptions: { module, minHz, maxHz, recording } }) {
+  constructor({ processorOptions: { module, minHz, maxHz, isBass, recording } }) {
     super();
     const { exports } = new WebAssembly.Instance(module);
     this.dsp = exports;
-    this.stream = exports.bassup_new(sampleRate, minHz, maxHz);
+    this.stream = exports.bassup_new(sampleRate, minHz, maxHz, isBass);
     if (!this.stream) throw new Error("Invalid detection range");
     this.input = new Float32Array(exports.memory.buffer, exports.bassup_input(this.stream), BLOCK);
     this.recording = recording ? new Float32Array(recording.samples) : null;

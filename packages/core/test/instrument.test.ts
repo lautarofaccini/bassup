@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-  detectionRange,
+  hearingOf,
   type Instrument,
   midiAt,
   midiToHz,
@@ -73,10 +73,10 @@ describe("instrument", () => {
   it("the detection range covers the whole neck", () => {
     fc.assert(
       fc.property(anyBass, ({ instrument, tuning }) => {
-        const { min, max } = detectionRange(instrument, tuning);
+        const { minHz, maxHz } = hearingOf(instrument, tuning);
         for (const open of tuning.strings) {
-          expect(midiToHz(open.midi)).toBeGreaterThan(min);
-          expect(midiToHz(open.midi + instrument.frets)).toBeLessThan(max);
+          expect(midiToHz(open.midi)).toBeGreaterThan(minHz);
+          expect(midiToHz(open.midi + instrument.frets)).toBeLessThan(maxHz);
         }
       }),
     );

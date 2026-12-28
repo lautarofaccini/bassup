@@ -48,11 +48,11 @@ export async function openNativeInput(options: InputOptions): Promise<AudioInput
       readings.send(event);
     }
   });
-  const { minHz, maxHz, deviceId, recordSeconds, loops = false } = options;
+  const { minHz, maxHz, isBass, deviceId, recordSeconds, loops = false } = options;
   let info: Info;
   try {
     info = await invoke<Info>("audio_open", {
-      options: { minHz, maxHz, deviceId, recordSeconds, loops },
+      options: { minHz, maxHz, isBass, deviceId, recordSeconds, loops },
       events,
     });
   } catch (name) {

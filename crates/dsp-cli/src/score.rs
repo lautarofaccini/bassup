@@ -20,6 +20,10 @@ pub struct Heard {
     pub certain: Option<(u64, f32)>,
 }
 
+/// The tools know the range of an instrument and not what it is: from this open string up,
+/// it is a guitar.
+const GUITAR_FROM: i32 = 33;
+
 /// Runs the detector for an instrument that goes from `low` to `high`.
 pub fn listen(sound: &[f32], rate: f32, low: i32, high: i32, a4_hz: f32) -> Vec<Heard> {
     listen_with(Settings::default(), sound, rate, low, high, a4_hz)
@@ -47,7 +51,7 @@ pub fn listen_all(
 ) -> (Vec<Heard>, Vec<u64>) {
     let tuned = a4_hz / 440.0;
     let hz = |midi: i32| tuned * midi_to_hz(midi as f32);
-    let mut stream = Stream::new(rate, hz(low - 1), hz(high + 1));
+    let mut stream = Stream::new(rate, hz(low - 1), hz(high + 1), low < GUITAR_FROM);
     stream.configure(settings);
     let (mut heard, mut attacks) = (Vec::<Heard>::new(), Vec::new());
     for block in sound.as_chunks::<BLOCK>().0 {

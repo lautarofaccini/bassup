@@ -3,7 +3,8 @@ import { isDesktop, openNativeInput, readLoop } from "../src/index.ts";
 
 type Send = (event: object) => void;
 
-const OPTIONS = { wasmUrl: "", processorUrl: "", minHz: 38, maxHz: 320, deviceId: "" };
+const HEARING = { minHz: 38, maxHz: 320, isBass: true };
+const OPTIONS = { wasmUrl: "", processorUrl: "", ...HEARING, deviceId: "" };
 let calls: [string, unknown][];
 let send: Send;
 let fail: string | null;

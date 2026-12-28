@@ -1,4 +1,4 @@
-import { BLOCK } from "./curve.ts";
+import { BLOCK, type Hearing } from "./curve.ts";
 import { listeners } from "./listeners.ts";
 
 export interface HeardNote {
@@ -23,12 +23,9 @@ export interface Reading {
   readonly level: number;
 }
 
-export interface InputOptions {
+export interface InputOptions extends Hearing {
   readonly wasmUrl: string;
   readonly processorUrl: string;
-  /** Range of the configured instrument. */
-  readonly minHz: number;
-  readonly maxHz: number;
   /** Empty for the system default. */
   readonly deviceId: string;
   /** Keeps up to this many seconds of sound in memory. 0 records nothing. */
@@ -153,7 +150,7 @@ async function connect(
   context: AudioContext,
   stream: MediaStream,
   module: WebAssembly.Module,
-  { minHz, maxHz, recordSeconds, loops = false }: InputOptions,
+  { minHz, maxHz, isBass, recordSeconds, loops = false }: InputOptions,
 ): Promise<AudioInput> {
   const notes = listeners<HeardNote>();
   const certain = listeners<number>();
@@ -175,7 +172,7 @@ async function connect(
   const node = new AudioWorkletNode(context, "bassup", {
     channelCount: 1,
     channelCountMode: "explicit",
-    processorOptions: { module, minHz, maxHz, recording },
+    processorOptions: { module, minHz, maxHz, isBass, recording },
   });
   let gaps = 0;
   node.port.onmessage = ({ data }) => {

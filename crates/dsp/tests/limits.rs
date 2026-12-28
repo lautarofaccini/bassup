@@ -1,7 +1,7 @@
 //! Behavior outside of clean notes.
 
 use bassup_dsp::{BLOCK, Pitch, PitchDetector, Stream};
-use bassup_dsp_cli::synth::{Pluck, RATE, Source, noise, pluck};
+use bassup_dsp_cli::synth::{Pluck, RATE, Source, midi_to_hz, noise, pluck};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -23,7 +23,7 @@ unsafe impl GlobalAlloc for Counting {
 static ALLOCATOR: Counting = Counting;
 
 fn detect(rate: f32, max_hz: f32, wave: impl FnMut(usize) -> f32) -> Option<Pitch> {
-    let mut detector = PitchDetector::new(rate, 27.5, max_hz);
+    let mut detector = PitchDetector::new(rate, 27.5, max_hz, true);
     let samples: Vec<f32> = (0..detector.window()).map(wave).collect();
     detector.detect(&samples, &[])
 }
@@ -70,7 +70,7 @@ fn works_at_other_sample_rates() {
 
 #[test]
 fn the_window_follows_the_lowest_note() {
-    let window = |hz| PitchDetector::new(RATE, hz, 500.0).window();
+    let window = |hz| PitchDetector::new(RATE, hz, 500.0, true).window();
     assert_eq!(window(27.5), 4096);
     assert!(window(38.9) < 3000);
 }
@@ -84,7 +84,7 @@ fn audio_thread_does_not_allocate() {
         snr_db: 40.0,
     };
     let sound = pluck(p, 0.3);
-    let mut stream = Stream::new(RATE, 38.9, 330.0);
+    let mut stream = Stream::new(RATE, 38.9, 330.0, true);
     let before = ALLOCATIONS.get();
     assert!(before > 0, "the counter works");
     for block in sound.as_chunks::<BLOCK>().0 {
@@ -120,7 +120,7 @@ fn stopped() -> Vec<f32> {
 
 /// Attacks, hits and notes.
 fn count(sound: &[f32]) -> (u32, u32, u32) {
-    let mut stream = Stream::new(RATE, 38.0, 400.0);
+    let mut stream = Stream::new(RATE, 38.0, 400.0, true);
     let mut all = (0, 0, 0);
     for block in sound.as_chunks::<BLOCK>().0 {
         stream.input().copy_from_slice(block);
@@ -169,7 +169,7 @@ fn a_muted_string_is_a_hit_and_a_note_is_not() {
     sound.extend(&hit);
     sound.resize(RATE as usize, 0.0);
     sound.extend(&note);
-    let mut stream = Stream::new(RATE, 38.0, 400.0);
+    let mut stream = Stream::new(RATE, 38.0, 400.0, true);
     let (mut hits, mut notes) = (vec![], vec![]);
     for block in sound.as_chunks::<BLOCK>().0 {
         stream.input().copy_from_slice(block);
@@ -180,4 +180,31 @@ fn a_muted_string_is_a_hit_and_a_note_is_not() {
     let near = |at: u64, seconds: f32| (at as f32 / RATE - seconds).abs() < 0.01;
     assert!(hits.len() == 1 && near(hits[0], 0.5), "{hits:?}");
     assert!(notes.len() == 1 && near(notes[0], 1.0), "{notes:?}");
+}
+
+/// The network ends at C#5 and the neck of a piccolo bass does not.
+#[test]
+fn a_piccolo_bass_is_heard_to_the_last_fret() {
+    for midi in 64..=79 {
+        let hz = midi_to_hz(midi as f32);
+        let p = Pluck {
+            hz,
+            source: Source::Direct,
+            position: 0.15,
+            snr_db: 40.0,
+        };
+        let mut sound = vec![0.0; RATE as usize / 2];
+        sound.extend(pluck(p, 0.6));
+        let mut stream = Stream::new(RATE, midi_to_hz(39.0), midi_to_hz(80.0), true);
+        let mut heard = vec![];
+        for block in sound.as_chunks::<BLOCK>().0 {
+            stream.input().copy_from_slice(block);
+            stream.push();
+            heard.extend(stream.note().map(|note| note.hz));
+        }
+        assert!(
+            heard.len() == 1 && (heard[0] / hz - 1.0).abs() < 0.01,
+            "{midi}: {heard:?}"
+        );
+    }
 }

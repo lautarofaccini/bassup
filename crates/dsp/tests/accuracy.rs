@@ -55,7 +55,7 @@ fn score(p: Pluck, midi: i32, stream: &mut Stream, window: usize) -> Score {
 /// Every note between two open strings and frets, slightly out of tune too.
 fn check(low: i32, high: i32) {
     let (min, max) = (midi_to_hz(low as f32 - 1.0), midi_to_hz(high as f32 + 1.0));
-    let window = bassup_dsp::PitchDetector::new(RATE, min, max).window();
+    let window = bassup_dsp::PitchDetector::new(RATE, min, max, true).window();
     let totals = std::thread::scope(|scope| {
         SOURCES
             .map(|source| {
@@ -73,7 +73,7 @@ fn check(low: i32, high: i32) {
                                         position,
                                         snr_db,
                                     };
-                                    let mut stream = Stream::new(RATE, min, max);
+                                    let mut stream = Stream::new(RATE, min, max, true);
                                     note.add(score(p, midi, &mut stream, window));
                                 }
                             }

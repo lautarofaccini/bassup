@@ -3,8 +3,8 @@ import {
   addHits,
   checkNotes,
   chooseNotes,
-  detectionRange,
   findTechniques,
+  hearingOf,
   hearLine,
   hearRiff,
   hzToMidi,
@@ -66,8 +66,8 @@ const rest = () => new Promise<void>((resolve) => setTimeout(resolve));
 
 /** The live detector, for what has to answer at once and for the guitar. */
 async function detectPlucks({ samples, sampleRate, gate }: Take): Promise<TakenPluck[]> {
-  const range = detectionRange(instrument(), tuning());
-  const heard = await findPlucks(await loadDsp(), { samples, sampleRate }, range, gate);
+  const hearing = hearingOf(instrument(), tuning());
+  const heard = await findPlucks(await loadDsp(), { samples, sampleRate }, hearing, gate);
   return heard.map(({ at, hz, level }) => ({
     at,
     level,

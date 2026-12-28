@@ -40,8 +40,6 @@ const RELAX_FROM: f32 = 0.085;
 const RELAX_TO: f32 = 0.11;
 const RELAXED: f32 = 0.7;
 
-/// An instrument that starts under this is a bass, and the network reads its notes.
-const BASS_UNDER_HZ: f32 = 50.0;
 /// A bass starts its notes under this. The sounds of the app are over it.
 const PLUCKS_UNDER_HZ: f32 = 2_500.0;
 /// How sure the network has to be of a note: a lot at first, and less for a sound that
@@ -64,6 +62,8 @@ pub const CERTAIN: f32 = 0.9;
 /// A finger bends the string when it plucks. After this, in seconds, the pitch is the one
 /// that was played.
 const SETTLED: f32 = 0.2;
+/// Half a semitone over the last note of the network, C#5.
+const ABOVE_NETWORK_HZ: f32 = 570.6;
 /// It never learned from later than this.
 const LATEST: f32 = 0.6;
 /// What came before weighs this much in each new answer.
@@ -173,6 +173,8 @@ pub struct Stream {
     reader: Option<Reader>,
     input: [f32; BLOCK],
     ring: Vec<f32>,
+    /// Loudest sample of the last block, of what the gate is compared with.
+    level: f32,
     /// Samples received so far.
     time: u64,
     since_hop: usize,
@@ -196,14 +198,17 @@ pub struct Stream {
 }
 
 impl Stream {
-    pub fn new(sample_rate: f32, min_hz: f32, max_hz: f32) -> Self {
-        let detector = PitchDetector::new(sample_rate, min_hz, max_hz);
+    /// The range and the kind come from the configured instrument. The network reads the
+    /// notes of a bass, whatever its tuning.
+    pub fn new(sample_rate: f32, min_hz: f32, max_hz: f32, is_bass: bool) -> Self {
+        let detector = PitchDetector::new(sample_rate, min_hz, max_hz, is_bass);
         let mut stream = Self {
             settings: Settings::default(),
             sample_rate,
             attacks: AttackDetector::new(sample_rate, min_hz),
             input: [0.0; BLOCK],
             ring: vec![0.0; detector.window()],
+            level: 0.0,
             time: 0,
             since_hop: 0,
             pluck_noise: (sample_rate * PLUCK_NOISE) as u64,
@@ -219,7 +224,7 @@ impl Stream {
             ringing: None,
             last: 0,
             detector,
-            reader: (min_hz < BASS_UNDER_HZ).then(|| Reader::new(sample_rate, min_hz, max_hz)),
+            reader: is_bass.then(|| Reader::new(sample_rate, min_hz, max_hz)),
         };
         if stream.reader.is_some() {
             stream.attacks.listen_to_swells();
@@ -251,7 +256,7 @@ impl Stream {
                 .iter_mut()
                 .for_each(|x| *x = reader.muffler.filter(*x));
         }
-        let level = heard.iter().fold(0.0, |max: f32, x| x.abs().max(max));
+        self.level = heard.iter().fold(0.0, |max: f32, x| x.abs().max(max));
         if let Some(offset) = self.attacks.push(&heard, &self.input) {
             let last = self.pending.take();
             // The first of two quick attacks is part of the same pluck.
@@ -285,7 +290,7 @@ impl Stream {
             });
         }
         if let Some(pending) = &mut self.pending {
-            pending.peak = pending.peak.max(level);
+            pending.peak = pending.peak.max(self.level);
         }
         if let Some(reader) = &mut self.reader {
             self.input.iter().for_each(|x| reader.sound.push(*x));
@@ -361,7 +366,9 @@ impl Stream {
                 let calm = ((since - SURE_FROM) / (SURE_TO - SURE_FROM)).clamp(0.0, 1.0);
                 let enough = SURE + calm * (SURE_LATER - SURE);
                 let clear = self.pitch.filter(|p| p.clarity >= strict);
-                read.filter(|(hz, sure)| {
+                // Only a piccolo bass goes over what the network knows.
+                let higher = clear.filter(|p| p.hz > ABOVE_NETWORK_HZ);
+                let known = read.filter(|(hz, sure)| {
                     let is_clear = clear.is_some_and(|p| same_note(p.hz, *hz));
                     let was_there = self.ringing.is_some_and(|before| same_note(before, *hz));
                     *sure
@@ -370,8 +377,8 @@ impl Stream {
                             (true, false) => SURE_LATER,
                             (true, true) => SURE_AGAIN,
                         }
-                })
-                .map(|(hz, clarity)| Pitch { hz, clarity })
+                });
+                higher.or(known.map(|(hz, clarity)| Pitch { hz, clarity }))
             }
         };
         match pitch {
@@ -459,9 +466,10 @@ impl Stream {
         self.attack
     }
 
-    /// Loudest sample of the last block, to notice when the player stops.
+    /// Loudest sample of the last block, to choose the gate and to notice when the player
+    /// stops. The sounds of the app are not in it when it is a bass.
     pub fn level(&self) -> f32 {
-        self.input.iter().fold(0.0, |max, x| x.abs().max(max))
+        self.level
     }
 
     /// Samples received so far.
