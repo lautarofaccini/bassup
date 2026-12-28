@@ -4,7 +4,6 @@ import {
   type Step,
   stringNumber,
   type Technique,
-  type TempoResult,
 } from "@bassup/core";
 import { createMemo, For, Show } from "solid-js";
 import { shortName } from "./Exercise.tsx";
@@ -27,6 +26,8 @@ const SIGNS: Record<Technique, string> = {
 
 /** Lines in sight: the one that is played and the next. */
 const LINES = 2;
+/** At the end, those of a long series that have something to fix. */
+const RESULT_LINES = 4;
 
 /** Two strings or positions in each line. */
 const FINGER_COLUMNS = 8;
@@ -61,7 +62,11 @@ export function Series(props: {
   notesPerBeat: number;
   /** The place that is on now. */
   active: number | null;
-  result: TempoResult | null;
+  result: {
+    readonly notes: readonly { readonly right: boolean; readonly lateMs: number | null }[];
+  } | null;
+  /** Instead of how late each note was. */
+  under?: (note: number) => string;
   /** Finger of the right hand for each note. */
   fingers?: readonly (PluckFinger | null)[] | undefined;
 }) {
@@ -88,8 +93,20 @@ export function Series(props: {
   };
   const columns = () =>
     hasFingers(props.steps) ? FINGER_COLUMNS : (COLUMNS[props.notesPerBeat] ?? 4);
+  /** All of the lines, or the ones with mistakes. */
+  const linesToFix = (all: readonly { note: number | null; slot: number }[]) => {
+    const lines = Array.from({ length: Math.ceil(all.length / columns()) }, (_, i) =>
+      all.slice(i * columns(), (i + 1) * columns()),
+    );
+    const isWrong = ({ note }: { note: number | null }) =>
+      note !== null && props.result?.notes[note]?.right === false;
+    const wrong = lines.filter((line) => line.some(isWrong));
+    const room = isFlat() ? 1 : RESULT_LINES;
+    return (lines.length > room && wrong.length > 0 ? wrong : lines).slice(0, room).flat();
+  };
   const places = createMemo(() => {
     const all = props.grid.map((note, slot) => ({ note, slot }));
+    if (props.under && props.result) return linesToFix(all);
     // After playing, the first line with something to fix.
     const wrong = props.result?.notes.findIndex(({ right }) => !right) ?? -1;
     const now = wrong >= 0 ? props.grid.indexOf(wrong) : (props.active ?? 0);
@@ -116,7 +133,8 @@ export function Series(props: {
               <Show when={judged()} fallback={<small class="pluck">{signOf(note)}</small>}>
                 {(each) => {
                   const late = () => each().lateMs;
-                  return <small>{late() === null ? "–" : t().late(late() ?? 0)}</small>;
+                  const text = () => (late() === null ? "–" : t().late(late() ?? 0));
+                  return <small>{props.under?.(note ?? 0) ?? text()}</small>;
                 }}
               </Show>
             </li>

@@ -9,6 +9,16 @@
     "confirmMs": 211.3,
     "attackMs": 72.1
   },
+  "recorded / phone / after a silence": {
+    "played": 77,
+    "right": 77,
+    "octave": 0,
+    "wrong": 0,
+    "missed": 0,
+    "extra": 7,
+    "confirmMs": 246.7,
+    "attackMs": 95.3
+  },
   "synthetic / long / Direct": {
     "played": 152,
     "right": 152,
@@ -36,7 +46,7 @@
     "wrong": 0,
     "missed": 0,
     "extra": 2,
-    "confirmMs": 84.0,
+    "confirmMs": 89.3,
     "attackMs": 0.4
   },
   "synthetic / long / TinyMic": {
@@ -46,7 +56,7 @@
     "wrong": 0,
     "missed": 0,
     "extra": 0,
-    "confirmMs": 89.3,
+    "confirmMs": 94.7,
     "attackMs": 0.4
   },
   "synthetic / melody / Direct": {
@@ -61,10 +71,10 @@
   },
   "synthetic / melody / NoFundamental": {
     "played": 1600,
-    "right": 1441,
+    "right": 1451,
     "octave": 0,
     "wrong": 0,
-    "missed": 159,
+    "missed": 149,
     "extra": 3,
     "confirmMs": 64.7,
     "attackMs": 2.4
@@ -96,7 +106,7 @@
     "wrong": 0,
     "missed": 37,
     "extra": 1,
-    "confirmMs": 70.5,
+    "confirmMs": 71.9,
     "attackMs": 3.7
   },
   "synthetic / repeated C drop / NoFundamental": {
@@ -126,7 +136,7 @@
     "wrong": 0,
     "missed": 13,
     "extra": 1,
-    "confirmMs": 90.4,
+    "confirmMs": 91.8,
     "attackMs": 3.0
   },
   "synthetic / repeated E / Direct": {
@@ -186,7 +196,7 @@
     "wrong": 0,
     "missed": 104,
     "extra": 1,
-    "confirmMs": 71.9,
+    "confirmMs": 72.7,
     "attackMs": 3.5
   },
   "synthetic / repeated softer / SmallMic": {
@@ -206,7 +216,7 @@
     "wrong": 0,
     "missed": 73,
     "extra": 1,
-    "confirmMs": 94.7,
+    "confirmMs": 95.3,
     "attackMs": 3.2
   }
 }

@@ -1,6 +1,6 @@
 //! Labeled recordings: `name.wav` next to `name.json`. See `fixtures/README.md`.
 
-use crate::score::{Played, Score, listen_with};
+use crate::score::{Heard, Played, Score, listen_with};
 use bassup_dsp::Settings;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
@@ -121,8 +121,19 @@ pub fn find(folder: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(paths)
 }
 
-/// Listens to a recording. Returns its input and its score.
-pub fn measure(path: &Path) -> Result<(String, Score), String> {
+/// A labeled recording, ready to be heard.
+pub struct Recording {
+    pub input: String,
+    settings: Settings,
+    sound: Vec<f32>,
+    rate: f32,
+    /// Lowest and highest note of the instrument.
+    range: (i32, i32),
+    a4_hz: f32,
+    played: Vec<Played>,
+}
+
+pub fn read(path: &Path) -> Result<Recording, String> {
     let error = |e: String| format!("{}: {e}", path.display());
     let text = std::fs::read_to_string(path).map_err(|e| error(e.to_string()))?;
     let label: Label = serde_json::from_str(&text).map_err(|e| error(e.to_string()))?;
@@ -152,15 +163,54 @@ pub fn measure(path: &Path) -> Result<(String, Score), String> {
     }
     let mut settings = Settings::default();
     settings.gate = label.gate.unwrap_or(settings.gate);
-    let heard = listen_with(
+    Ok(Recording {
+        input: label.input,
         settings,
-        &sound,
+        sound,
         rate,
-        *low,
-        high + label.frets,
-        label.a4_hz,
-    );
-    let mut score = Score::default();
-    score.judge(&played, &heard, rate);
-    Ok((label.input, score))
+        range: (*low, high + label.frets),
+        a4_hz: label.a4_hz,
+        played,
+    })
+}
+
+/// What sounds before a note that is heard alone, in seconds.
+const SILENCE: f32 = 1.0;
+/// Kept of the sound before its pluck, and left out before the next one, in seconds.
+const EDGE: f32 = 0.004;
+
+impl Recording {
+    fn listen(&self, sound: &[f32]) -> Vec<Heard> {
+        let (low, high) = self.range;
+        listen_with(self.settings, sound, self.rate, low, high, self.a4_hz)
+    }
+
+    /// As it was played.
+    pub fn score(&self) -> Score {
+        let mut score = Score::default();
+        score.judge(&self.played, &self.listen(&self.sound), self.rate);
+        score
+    }
+
+    /// Each note by itself, after a silence: how who waits for each question plays.
+    pub fn score_alone(&self) -> Score {
+        let samples = |seconds: f32| (seconds * self.rate) as usize;
+        let mut score = Score::default();
+        for (i, note) in self.played.iter().enumerate() {
+            let Some(at) = note.at else { continue };
+            let next = self.played.get(i + 1).and_then(|next| next.at);
+            let end = next.map_or(self.sound.len(), |next| next as usize - samples(EDGE));
+            let from = (at as usize).saturating_sub(samples(EDGE));
+            let mut sound = vec![0.0; samples(SILENCE)];
+            let at = (sound.len() + at as usize - from) as u64;
+            sound.extend(&self.sound[from..end.min(self.sound.len())]);
+            sound.extend(vec![0.0; samples(SILENCE)]);
+            let played = Played {
+                at: Some(at),
+                midi: note.midi,
+            };
+            score.judge(&[played], &self.listen(&sound), self.rate);
+        }
+        score
+    }
 }

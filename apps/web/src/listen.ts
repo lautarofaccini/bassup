@@ -21,6 +21,7 @@ import wasmUrl from "../../../target/wasm32-unknown-unknown/release/bassup_dsp.w
 import { recall, remember } from "./calibration.ts";
 import { isSounding } from "./cues.ts";
 import { chosenDevice } from "./devices.ts";
+import { followIntonation, forgetIntonation } from "./intonation.ts";
 import { instrument, settings, tuning } from "./settings.ts";
 
 /** Lets the microphone settle, then listens to the room. */
@@ -84,6 +85,7 @@ export async function startListening(
 ): Promise<Listening> {
   const input = await open(hearingOf(instrument(), tuning()), recordSeconds, loops);
   steps.onOpen(input);
+  forgetIntonation();
   const before = again ? undefined : recall(input);
   if (!before) steps.onQuiet();
   await wait(SETTLE_MS);
@@ -119,8 +121,9 @@ function follow(input: AudioInput, noise: Noise, start: Loudness): Listening {
   const [loudness, setLoudness] = createSignal(start);
   const next = followLoudness(noise, start);
   input.setGate(start.gate);
-  input.onNote(({ level }) => {
+  input.onNote(({ level, hz }) => {
     if (isSounding()) return;
+    followIntonation(hz);
     const changed = next(level);
     if (!changed) return;
     setLoudness(changed);

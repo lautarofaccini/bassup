@@ -120,6 +120,7 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
     size: steps.length === 0 ? 1 : steps.slice(from).findIndex(({ last }) => last) + 1,
     skipSeries: course.skipSeries,
     atStart: course.atStart,
+    ahead: course.ahead,
     miss: course.miss,
     answer(step: Step, right: boolean) {
       course.answer(step, right);

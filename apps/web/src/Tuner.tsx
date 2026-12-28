@@ -1,5 +1,12 @@
 import type { AudioInput } from "@bassup/audio";
-import { centsFrom, hzToMidi, IN_TUNE, stringNumber, stringToTune } from "@bassup/core";
+import {
+  centsFrom,
+  createStringFollower,
+  hzToMidi,
+  IN_TUNE,
+  stringNumber,
+  stringToTune,
+} from "@bassup/core";
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { Icon, IconButton } from "./icons.tsx";
 import { Level } from "./Level.tsx";
@@ -29,7 +36,9 @@ export function Tuner(props: { input: AudioInput; onBack: () => void }) {
   const [cents, setCents] = createSignal<number | null>(null);
   const good = () => tuned().includes(string()) && Math.abs(cents() ?? 0) <= LOST;
   const target = () => strings[string()];
+  /** The latest pitches. */
   let latest: number[] = [];
+  const follower = createStringFollower();
   let held = 0;
   let noise = 1;
   /** A new pluck may be of another string. */
@@ -44,25 +53,28 @@ export function Tuner(props: { input: AudioInput; onBack: () => void }) {
   }
 
   onCleanup(
-    input.onNote(() => {
+    input.onNote(({ hz }) => {
+      follower.pluck(hzToMidi(hz, a4Hz));
       isNew = true;
       latest = [];
     }),
   );
+  onCleanup(input.onCertain((hz) => follower.pluck(hzToMidi(hz, a4Hz))));
   onCleanup(
     input.onReading(({ hz, clarity, level }) => {
       noise = Math.min(Math.max(level, 1e-5), noise * 1.002);
       const heard = clarity > CLEAR && level > Math.max(QUIET, ABOVE_NOISE * noise);
-      if (!heard) return;
-      latest = [...latest, hz].slice(-SMOOTH);
+      const pitch = heard ? follower.read(hzToMidi(hz, a4Hz)) : null;
+      if (pitch === null) return;
+      latest = [...latest, pitch].slice(-SMOOTH);
       if (isNew) {
         if (latest.length < SMOOTH) return;
         isNew = false;
-        const middle = latest.toSorted((a, b) => a - b)[SMOOTH >> 1] ?? hz;
-        const next = stringToTune(strings, string(), tuned(), hzToMidi(middle, a4Hz));
+        const middle = latest.toSorted((a, b) => a - b)[SMOOTH >> 1] ?? pitch;
+        const next = stringToTune(strings, string(), tuned(), middle);
         if (next !== string()) return go(next);
       }
-      const now = centsFrom(target()?.midi ?? 0, latest, a4Hz);
+      const now = centsFrom(target()?.midi ?? 0, latest);
       setCents(now);
       if (now === null) return;
       const isTuned = tuned().includes(string());

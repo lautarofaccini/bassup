@@ -16,7 +16,10 @@ Conviene hacerlo en la PC y en el celular, con el ampli limpio y el equipo a men
 ## Qué devolver
 
 - **Copiar resultado**, para pegarlo en el chat.
-- **Guardar todo**, si algo falló: un archivo por sección, con el sonido, el video y lo que se midió. Va en `grabaciones/`, que git ignora.
+- La grabación, si algo falló, con el sonido, el video y lo que se midió. Va en `grabaciones/`, que git ignora:
+  - **Guardar esta prueba**, dentro de un ejercicio.
+  - **Guardar lo nuevo**, en una sección o en la pantalla principal: solo lo que no se había guardado.
+  - **Guardar todo.**
 
 ## Qué se saca
 

@@ -18,7 +18,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 
 - [x] Modo testeo: recorre todos los ejercicios en lento y en rápido, por secciones, y guarda sonido y video ([ADR 0043](adr/0043-modo-testeo-completo.md)).
 - [x] Oír bien el bajo con un celular, que corta los graves ([ADR 0044](adr/0044-notas-con-celular.md)).
-- [ ] Confirmarlo en vivo con el celular, y medir cuánto procesador usa.
+- [x] Oír la nota que sale de un silencio, entender un bajo desafinado, y que un error no trabe ([ADR 0046](adr/0046-errores-que-no-traban.md)).
+- [ ] Confirmarlo en vivo con el celular, también el afinador, y medir cuánto procesador usa.
 - [ ] Hacer el recorrido con el bajo, en PC, escritorio y celular ([cómo](pruebas/modo-testeo.md)).
 - [ ] Grabaciones etiquetadas en C, C drop y de 5 cuerdas en la medición de precisión.
 - [x] Manos libres: los toques de una orden pueden ir más lentos, y se ve cuántos van.
@@ -32,6 +33,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Volumen parejo entre notas, comparando cada nota con las iguales.
 - [ ] Bajar intervalos, y grados sueltos en una cuerda pedida.
 - [x] Demostración antes de un ejercicio con metrónomo nuevo, y a pedido.
+- [x] Demostración de las series que se tocan rápido.
 - [ ] Demostraciones en los demás ejercicios.
 - [x] Líneas de bajo sobre una progresión y temas cortos.
 - [ ] Más temas y estilos, y acompañamiento para auriculares o interfaz.

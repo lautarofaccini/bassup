@@ -7,7 +7,8 @@ const USAGE: &str = "usage:
   bassup-dsp report [--update]            compare the accuracy with crates/dsp-cli/baseline.json
   bassup-dsp measure <folder>             measure the labeled recordings of a folder
   bassup-dsp listen <file.wav> [low high]   print the notes of a recording, for example B0 G4
-  bassup-dsp events <low> <high> <gate> <file.wav>...  what the app hears, one JSON line per recording";
+  bassup-dsp events <low> <high> <gate> <file.wav>...  what the app hears, one JSON line per recording
+  bassup-dsp readings <low> <high> <file.wav>  what the tuner sees: second, pitch and clarity";
 const FIXTURES: &str = "fixtures";
 const BASELINE: &str = "crates/dsp-cli/baseline.json";
 
@@ -22,6 +23,7 @@ fn main() -> ExitCode {
         ["listen", file] => listen(file, "B0", "C5"),
         ["listen", file, low, high] => listen(file, low, high),
         ["events", low, high, gate, ref files @ ..] => events(low, high, gate, files),
+        ["readings", low, high, file] => readings(low, high, file),
         ["features", out, gate, ref files @ ..] => features(out, gate, files),
         _ => Err(USAGE.into()),
     };
@@ -92,6 +94,32 @@ fn events(low: &str, high: &str, gate: &str, files: &[&str]) -> Result<(), Strin
             "{}",
             serde_json::json!({ "file": file, "notes": notes, "attacks": attacks })
         );
+    }
+    Ok(())
+}
+
+/// The pitch as often as the app reports it.
+fn readings(low: &str, high: &str, file: &str) -> Result<(), String> {
+    use bassup_dsp::{BLOCK, Stream};
+    const REPORT: u64 = 16 * BLOCK as u64;
+    let (low, high) = range(low, high)?;
+    let (sound, rate) = fixture::read_wav(Path::new(file))?;
+    let hz = |midi: i32| 440.0 * 2f32.powf((midi - 69) as f32 / 12.0);
+    let mut stream = Stream::new(rate, hz(low), hz(high), true);
+    for block in sound.as_chunks::<BLOCK>().0 {
+        stream.input().copy_from_slice(block);
+        stream.push();
+        if !stream.time().is_multiple_of(REPORT) {
+            continue;
+        }
+        if let Some(pitch) = stream.pitch() {
+            println!(
+                "{:.3} {:.2} {:.3}",
+                stream.time() as f32 / rate,
+                69.0 + 12.0 * (pitch.hz / 440.0).log2(),
+                pitch.clarity
+            );
+        }
     }
     Ok(())
 }

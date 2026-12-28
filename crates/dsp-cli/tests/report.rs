@@ -153,7 +153,8 @@ fn measures_a_recording() {
         fixture::find(path.parent().unwrap()).unwrap(),
         std::slice::from_ref(&path)
     );
-    let (input, score) = fixture::measure(&path).unwrap();
+    let heard = fixture::read(&path).unwrap();
+    let (input, score) = (&heard.input, heard.score());
     assert_eq!(
         (input.as_str(), score.played, score.right, score.extra),
         ("mic", 2, 2, 0)
@@ -163,7 +164,7 @@ fn measures_a_recording() {
 #[test]
 fn a_wrong_label_is_not_right() {
     let notes = r#"[{"string":0,"fret":1,"attack":0.5},{"string":2,"fret":5,"attack":1.0}]"#;
-    let (_, score) = fixture::measure(&recording("wrong", notes)).unwrap();
+    let score = fixture::read(&recording("wrong", notes)).unwrap().score();
     assert_eq!((score.right, score.wrong, score.octave), (0, 1, 1));
 }
 
@@ -178,6 +179,6 @@ fn rejects_labels_that_cannot_be_judged() {
         ("no-fret", r#"[{"string":0,"fret":21}]"#),
     ];
     for (name, notes) in cases {
-        assert!(fixture::measure(&recording(name, notes)).is_err(), "{name}");
+        assert!(fixture::read(&recording(name, notes)).is_err(), "{name}");
     }
 }

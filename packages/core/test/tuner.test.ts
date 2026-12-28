@@ -1,11 +1,34 @@
 import { expect, test } from "vitest";
-import { centsFrom, isOutOfTune, midiToHz, stringToTune, tunerRange } from "../src/index.ts";
+import {
+  centsFrom,
+  createStringFollower,
+  isOutOfTune,
+  stringToTune,
+  tunerRange,
+} from "../src/index.ts";
 
 test("one bad reading does not move the needle", () => {
-  const steady = [28.1, 28.1, 40.1, 28.1, 28.1].map((midi) => midiToHz(midi));
-  expect(centsFrom(28, steady, 440)).toBeCloseTo(10);
-  expect(centsFrom(28, [], 440)).toBeNull();
-  expect(centsFrom(69, [442], 442)).toBeCloseTo(0);
+  expect(centsFrom(28, [28.1, 28.1, 40.1, 28.1, 28.1])).toBeCloseTo(10);
+  expect(centsFrom(28, [])).toBeNull();
+});
+
+test("a low string that loses its lowest part is still the same string", () => {
+  const string = createStringFollower();
+  expect(string.read(39.5)).toBe(39.5);
+  string.pluck(27.55);
+  // What the phone of the owner heard while the open E rang.
+  expect([27.56, 27.54, 39.56, 39.49, 46.5].map(string.read)).toEqual([
+    27.56,
+    27.54,
+    expect.closeTo(27.56),
+    expect.closeTo(27.49),
+    expect.closeTo(27.5),
+  ]);
+  // Something else, and the string while the peg turns.
+  expect(string.read(33.2)).toBeNull();
+  expect([28.2, 28.9, 41.6].map(string.read).at(-1)).toBeCloseTo(29.6);
+  string.pluck(33);
+  expect(string.read(45.05)).toBeCloseTo(33.05);
 });
 
 test("a string is out of tune when several notes agree", () => {
