@@ -129,6 +129,7 @@ export function littleByLittle(
  */
 export function lessonAgain(steps: readonly Step[], missed: number): Step[] | null {
   const step = steps[missed];
+  if (step?.shape) return chordAgain(steps, missed);
   const at = steps.findLastIndex(
     (before, i) =>
       i < missed &&
@@ -151,6 +152,16 @@ export function lessonAgain(steps: readonly Step[], missed: number): Step[] | nu
   const from = steps.findLastIndex(({ first }, i) => i <= at && first);
   const last = steps.findIndex((each, i) => i >= at && each.last);
   return steps.slice(from, last + 1 + (last + 1 - from));
+}
+
+/** The strings of a chord, one by one, and then all of them. */
+function chordAgain(steps: readonly Step[], missed: number): Step[] | null {
+  const strum = steps[missed];
+  const isIt = ({ guided, root, chord }: Step) =>
+    guided && root === strum?.root && chord === strum?.chord;
+  const last = steps.findLastIndex((each, i) => i < missed && isIt(each) && each.last);
+  const first = steps.findLastIndex((each, i) => i <= last && each.first);
+  return strum && last >= 0 ? [...steps.slice(first, last + 1), { ...strum, ...REHEARSED }] : null;
 }
 
 /** What there is to learn in a step. A shape is the same from any root. */

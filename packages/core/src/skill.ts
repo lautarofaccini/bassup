@@ -34,8 +34,18 @@ export function startingProgress(skill: Skill | undefined, now: number): ItemPro
 }
 
 /** Item of a note on a string, whatever the string is called. */
-export const noteItem = (tuning: Tuning, string: number, pitchClass: number) =>
-  `string:${tuning.strings[string]?.midi}:${pitchClass}`;
+export const noteItem = (tuning: Tuning, string: number, pitchClass: number, midi?: number) =>
+  `string:${tuning.strings[string]?.midi}:${pitchClass}${octaveOf(tuning, string, midi)}`;
+
+/**
+ * Knowing an open string says nothing about its octave on the neck. Only for who is asked for
+ * that place, and not for the note anywhere.
+ */
+function octaveOf(tuning: Tuning, string: number | null, midi: number | null = null): string {
+  const open = string === null ? undefined : tuning.strings[string]?.midi;
+  const octave = open === undefined || midi === null ? 0 : Math.floor((midi - open) / 12);
+  return octave > 0 ? `:${octave}` : "";
+}
 
 /**
  * What is being learned, whatever the exercise. A note is tied to the open
@@ -49,17 +59,23 @@ export function itemKey(
     pitchClass,
     pattern,
     semitones,
+    midi,
+    root,
+    chord,
     shape,
-  }: Pick<Step, "string" | "pitchClass" | "pattern" | "semitones"> & Partial<Pick<Step, "shape">>,
+  }: Pick<Step, "string" | "pitchClass" | "pattern" | "semitones"> &
+    Partial<Pick<Step, "midi" | "root" | "chord" | "shape">>,
 ): string {
-  if (shape) return `chord:${shape.root}:${shape.chord}`;
+  // The strings of a chord are only shown one by one: what is learned is the chord.
+  if (shape || spec.kind === "chords") return `chord:${root}:${chord}`;
   if (spec.kind === "ear") return `ear:${pattern}:${semitones}`;
   if (spec.kind === "theory") return `theory:${pattern}:${semitones}`;
   if (pattern !== null) return `pattern:${pattern}:${semitones}`;
   if (spec.kind === "cycle") return `cycle:${spec.semitones}:${pitchClass}`;
   const open = string === null ? "any" : tuning.strings[string]?.midi;
   // Following the frets in order says little about knowing the note.
-  return `${spec.kind === "chromatic" ? "chromatic" : "string"}:${open}:${pitchClass}`;
+  const kind = spec.kind === "chromatic" ? "chromatic" : "string";
+  return `${kind}:${open}:${pitchClass}${octaveOf(tuning, string, midi)}`;
 }
 
 /** The latest step answered in an exercise. */
@@ -75,15 +91,14 @@ export function resumeAt(steps: readonly Step[], last: LastStep | null): number 
   const places = steps.flatMap((step, i) =>
     step.index === last?.index && !step.rehearsal ? [i] : [],
   );
-  const at = places.find((i) => steps[i]?.partial === last?.partial) ?? places[0] ?? -1;
+  // The notes in the middle are asked twice: with the part before and with the one after.
+  const at = places.findLast((i) => steps[i]?.partial === last?.partial) ?? places[0] ?? -1;
   const step = steps[at];
   const isSame = (["string", "pitchClass", "pattern", "root"] as const).every(
     (key) => step?.[key] === last?.[key],
   );
   if (!step || step.guided || !isSame) return 0;
-  const next = steps.findIndex(({ guided }, i) => i > at && guided);
-  const end = next === -1 ? steps.length : next;
-  if (at === end - 1) return end % steps.length;
+  if (step.last) return (at + 1) % steps.length;
   const before = steps.slice(0, at);
   const guided = before.findLastIndex((each) => each.guided);
   return before.slice(0, guided + 1).findLastIndex((each) => !each.guided) + 1;

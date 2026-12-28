@@ -182,7 +182,7 @@ impl Input {
         let samples = (options.record_seconds * rate) as usize;
         let shared = Arc::new(Shared::new(samples, options.loops));
         let (min, max) = (options.min_hz, options.max_hz);
-        let engine = Engine::new(rate as f32, min, max, shared.clone())
+        let engine = Engine::new(rate as f32, min, max, options.is_bass, shared.clone())
             .ok_or(OpenError::UnsupportedFormat)?;
         let info = Info {
             device_id: device.get_id().map_err(reason)?,

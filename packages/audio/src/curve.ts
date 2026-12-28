@@ -13,9 +13,17 @@ export interface CurvePoint {
   readonly level: number;
 }
 
+/** What the detector has to know of the configured instrument. */
+export interface Hearing {
+  readonly minHz: number;
+  readonly maxHz: number;
+  /** A bass and a guitar are heard in different ways. */
+  readonly isBass: boolean;
+}
+
 export interface Dsp {
   readonly memory: WebAssembly.Memory;
-  bassup_new(sampleRate: number, minHz: number, maxHz: number): number;
+  bassup_new(sampleRate: number, minHz: number, maxHz: number, isBass: boolean): number;
   bassup_free(stream: number): void;
   bassup_input(stream: number): number;
   bassup_push(stream: number): number;
@@ -32,10 +40,10 @@ export interface Dsp {
 export async function pitchCurve(
   module: WebAssembly.Module,
   { samples, sampleRate }: { samples: Float32Array; sampleRate: number },
-  { min, max }: { min: number; max: number },
+  { minHz, maxHz, isBass }: Hearing,
 ): Promise<CurvePoint[]> {
   const dsp = (await WebAssembly.instantiate(module)).exports as unknown as Dsp;
-  const stream = dsp.bassup_new(sampleRate, min, max);
+  const stream = dsp.bassup_new(sampleRate, minHz, maxHz, isBass);
   if (!stream) throw new Error("Invalid detection range");
   // A pluck shortens what it listens to. Here the whole sound is followed.
   dsp.bassup_configure(stream, 2, 1, 1);

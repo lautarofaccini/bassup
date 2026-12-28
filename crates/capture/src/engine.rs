@@ -142,10 +142,16 @@ pub struct Engine {
 
 impl Engine {
     /// `None` when the range is not valid for that sample rate.
-    pub fn new(rate: f32, min_hz: f32, max_hz: f32, shared: Arc<Shared>) -> Option<Self> {
+    pub fn new(
+        rate: f32,
+        min_hz: f32,
+        max_hz: f32,
+        is_bass: bool,
+        shared: Arc<Shared>,
+    ) -> Option<Self> {
         let valid = min_hz >= 10.0 && min_hz < max_hz && max_hz < rate / 4.0;
         valid.then(|| Self {
-            stream: Stream::new(rate, min_hz, max_hz),
+            stream: Stream::new(rate, min_hz, max_hz, is_bass),
             shared,
             rate: rate.into(),
             gate: f32::NAN,

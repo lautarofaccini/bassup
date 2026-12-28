@@ -1,4 +1,4 @@
-import { BLOCK, type Dsp, REST_BLOCKS } from "./curve.ts";
+import { BLOCK, type Dsp, type Hearing, REST_BLOCKS } from "./curve.ts";
 
 /** A pluck in a recording. */
 export interface HeardPluck {
@@ -28,11 +28,11 @@ export function loudestAfter(
 export async function findPlucks(
   module: WebAssembly.Module,
   { samples, sampleRate }: { samples: Float32Array; sampleRate: number },
-  { min, max }: { min: number; max: number },
+  { minHz, maxHz, isBass }: Hearing,
   gate: number,
 ): Promise<HeardPluck[]> {
   const dsp = (await WebAssembly.instantiate(module)).exports as unknown as Dsp;
-  const stream = dsp.bassup_new(sampleRate, min, max);
+  const stream = dsp.bassup_new(sampleRate, minHz, maxHz, isBass);
   if (!stream) throw new Error("Invalid detection range");
   // The same as the microphone (ADR 0009).
   dsp.bassup_configure(stream, gate, 0.95, 2);

@@ -56,7 +56,7 @@ async function examplesOf({ samples, notes }, player, models, dsp) {
   const heard = await findPlucks(
     dsp,
     { samples, sampleRate: TAKE_RATE },
-    { min: 35, max: 420 },
+    { minHz: 35, maxHz: 420, isBass: true },
     0.003,
   );
   const plucks = heard.map(({ at, hz }) => ({ at, midi: hz === null ? null : hzToMidi(hz, 440) }));

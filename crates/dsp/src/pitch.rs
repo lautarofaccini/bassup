@@ -15,8 +15,6 @@ const PEAK_RATIO: f32 = 0.9;
 /// so less is enough. A bass reaches it too, but through a small microphone it
 /// may have no fundamental, and that would find an overtone.
 const TREBLE_HZ: f32 = 230.0;
-/// An instrument that starts over this is a guitar, also with seven strings.
-const GUITAR_FROM_HZ: f32 = 50.0;
 const TREBLE_RATIO: f32 = 0.7;
 /// Below this level there is only silence.
 const MIN_RMS: f32 = 1e-4;
@@ -47,9 +45,9 @@ pub struct PitchDetector {
 }
 
 impl PitchDetector {
-    /// `min_hz` and `max_hz` come from the configured instrument.
+    /// The range and the kind come from the configured instrument.
     /// Reserves all the memory: `detect` never allocates.
-    pub fn new(sample_rate: f32, min_hz: f32, max_hz: f32) -> Self {
+    pub fn new(sample_rate: f32, min_hz: f32, max_hz: f32, is_bass: bool) -> Self {
         assert!(
             sample_rate.is_finite()
                 && min_hz > 0.0
@@ -67,11 +65,7 @@ impl PitchDetector {
         Self {
             sample_rate,
             max_hz,
-            treble_ratio: if min_hz > GUITAR_FROM_HZ {
-                TREBLE_RATIO
-            } else {
-                PEAK_RATIO
-            },
+            treble_ratio: if is_bass { PEAK_RATIO } else { TREBLE_RATIO },
             window,
             len: 0,
             fft_len,

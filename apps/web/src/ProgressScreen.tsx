@@ -49,7 +49,7 @@ function week({ days }: Overview) {
 
 /** "4th string: E, C", or "Major scale: 3". Null when it is of another tuning. */
 function itemName(key: string): string | null {
-  const [kind, first = "", second = ""] = key.split(":");
+  const [kind, first = "", second = "", octave] = key.split(":");
   if (kind === "pattern" || kind === "ear" || kind === "theory") {
     const prefix = kind === "pattern" ? "" : `${moduleName(kind)}, `;
     return `${prefix}${patternName(first)?.[settings.language] ?? first}: ${degreeName(Number(second))}`;
@@ -57,7 +57,10 @@ function itemName(key: string): string | null {
   if (kind === "chord") return chordTitle(Number(first), second);
   const string = tuning().strings.findIndex(({ midi }) => String(midi) === first);
   if (kind !== "string" || string < 0) return null;
-  return `${stringName(string)}, ${noteName(Number(second))}`;
+  const name = `${stringName(string)}, ${noteName(Number(second))}`;
+  if (!octave) return name;
+  const fret = pitchClassOf(Number(second) - Number(first)) + 12 * Number(octave);
+  return `${name} (${t().atFret(fret)})`;
 }
 
 /** The ones that fail the most now, by name. */
@@ -91,7 +94,8 @@ function summary(all: Overview): string {
 function NeckLevels(props: { items: ReadonlyMap<string, Item> }) {
   const levelAt = (string: number, fret: number): Level | "none" => {
     const midi = (tuning().strings[string]?.midi ?? 0) + fret;
-    const item = props.items.get(noteItem(tuning(), string, pitchClassOf(midi)));
+    const note = [tuning(), string, pitchClassOf(midi)] as const;
+    const item = props.items.get(noteItem(...note, midi)) ?? props.items.get(noteItem(...note));
     return item ? levelOf(item) : "none";
   };
   const noteAt = (string: number, fret: number) =>

@@ -17,6 +17,7 @@ pub struct Options {
     /// Range of the configured instrument.
     pub min_hz: f32,
     pub max_hz: f32,
+    pub is_bass: bool,
     /// Empty for the system default.
     pub device_id: String,
     /// Keeps up to this many seconds of sound in memory. 0 records nothing.

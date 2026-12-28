@@ -108,7 +108,7 @@ fn features(out: &str, gate: &str, files: &[&str]) -> Result<(), String> {
     for file in files {
         let (sound, rate) = fixture::read_wav(Path::new(file))?;
         let loudest = sound.iter().fold(0.0f32, |max, x| max.max(x.abs()));
-        let mut stream = Stream::new(rate, 28.0, 700.0);
+        let mut stream = Stream::new(rate, 28.0, 700.0, true);
         stream.configure(Settings {
             gate: gate * loudest,
             ..Settings::default()

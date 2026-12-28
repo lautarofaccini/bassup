@@ -274,7 +274,8 @@ export function Practice(props: {
     const result = {
       // An evaluation does not teach: the practice goes on from where it was.
       step: props.assess ? null : asked.index,
-      ...(asked.partial && { partial: true }),
+      // Only the result of an evaluation passes an exercise.
+      ...((asked.partial || props.assess) && { partial: true }),
       outcome: answer === "right" ? ("correct" as const) : answer,
       played: note
         ? { midi: Math.round(hzToMidi(note.hz, tuned.a4Hz)), hz: note.hz, clarity: note.clarity }

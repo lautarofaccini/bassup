@@ -1,4 +1,4 @@
-import { detectionRange, formatNote, INSTRUMENTS } from "@bassup/core";
+import { formatNote, hearingOf, INSTRUMENTS } from "@bassup/core";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import {
@@ -37,11 +37,11 @@ describe("tuning library", () => {
     const midi = strings.map((s) => s.midi);
     expect(midi).toEqual([...midi].sort((a, b) => a - b));
     // Two periods must fit in the 4096-sample window (ADR 0001).
-    const { min } = detectionRange(
+    const { minHz } = hearingOf(
       { kind: "bass", frets: 24, handedness: "right" },
       { strings, a4Hz: 440 },
     );
-    expect((48000 / min) * 2).toBeLessThanOrEqual(4096);
+    expect((48000 / minHz) * 2).toBeLessThanOrEqual(4096);
   });
 });
 

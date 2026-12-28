@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  createCourse,
   type ExerciseSpec,
   exerciseSteps,
   type Instrument,
@@ -76,4 +77,20 @@ test("goes on with the next series, or repeats an unfinished one", () => {
   expect(resumeAt(steps, left(steps.length - 1))).toBe(0);
   expect(resumeAt(steps, { ...left(5), pitchClass: 1 })).toBe(0);
   expect(resumeAt(steps, { ...left(5), index: 9999 })).toBe(0);
+});
+
+test("goes on from the last part that was shown", () => {
+  const standard = tuning("E1", "A1", "D2", "G2");
+  const whole = exerciseSteps({ kind: "cycle", semitones: 5 }, bass, standard, options);
+  const start = { passed: false, isKnown: () => false, last: null, isEar: false } as const;
+  const { steps } = createCourse(whole, { ...start, help: "auto" });
+  const isShown = (i: number) => steps[i]?.guided === true && steps[i]?.first === true;
+  const parts = steps.flatMap((_, i) => (isShown(i) ? [i] : []));
+  expect(parts.length).toBeGreaterThan(2);
+  // The second time that parts are joined, closed after its first note.
+  const third = parts[2] ?? 0;
+  const join = steps.findIndex(({ partial }, i) => i > third && partial);
+  expect(
+    resumeAt(steps, { ...(steps[join] ?? expect.fail()), index: steps[join]?.index ?? -1 }),
+  ).toBe(third);
 });

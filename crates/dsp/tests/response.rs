@@ -38,6 +38,7 @@ fn settle_ms(from: Option<i32>, to: i32, source: Source, low: i32, high: i32) ->
         RATE,
         midi_to_hz(low as f32 - 1.0),
         midi_to_hz(high as f32 + 1.0),
+        true,
     );
     let mut run = 0;
     for (i, block) in sound.as_chunks::<BLOCK>().0.iter().enumerate() {

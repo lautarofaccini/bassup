@@ -1,8 +1,8 @@
 import { pitchCurve } from "@bassup/audio";
 import {
   type CurveMoment,
-  detectionRange,
   findTechniques,
+  hearingOf,
   hzToMidi,
   positionsOf,
   type Technique,
@@ -53,8 +53,7 @@ export async function followPitch(recording: {
   samples: Float32Array;
   sampleRate: number;
 }): Promise<CurveMoment[]> {
-  const range = detectionRange(instrument(), tuning());
-  const curve = await pitchCurve(await loadDsp(), recording, range);
+  const curve = await pitchCurve(await loadDsp(), recording, hearingOf(instrument(), tuning()));
   return curve.map(({ at, hz, clarity, level }) => ({
     at,
     level,

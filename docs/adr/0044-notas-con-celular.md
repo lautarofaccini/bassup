@@ -26,6 +26,10 @@ El banco sintético no lo veía: el detector viejo también lo aprueba con un mi
 
 **Un error se marca solo con 90 % de seguridad**, y nunca si lo oído puede ser una armónica de lo pedido. Una nota correcta se acepta enseguida; una equivocada con dudas se sigue escuchando hasta 0,6 segundos. El dedo estira la cuerda al atacar, así que recién a los 0,2 segundos se sabe qué nota quedó: si era la pedida, se acepta. Si la duda sigue, el ejercicio espera.
 
+**El nivel mínimo sale de ese mismo sonido**, sin lo que está por encima de los 2,5 kHz. Si no, un metrónomo más fuerte que el bajo lo subía y tapaba notas suaves. Con el clic al triple de volumen que las notas se oye lo mismo que sin clic.
+
+**El detector recibe qué instrumento es**, además del rango. No lo deduce de la cuerda más grave: un bajo tenor o piccolo empieza más arriba que una guitarra de siete cuerdas. Desde La1, las notas del dueño con el celular pasan de 60 a 97 % bien. La red llega hasta Do#5: más arriba, que solo pasa en un piccolo, decide el detector de antes. Con guitarra, 67 % bien de Re5 a Sol5.
+
 **Un ataque suave tarda más de un bloque en crecer**, así que el volumen se compara con el de hace 6 ms.
 
 **Un golpe muteado tiene que sonar más fuerte que lo que había antes**, para no confundirlo con el dedo que apaga la cuerda. Solo lo usan las tablaturas.

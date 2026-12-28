@@ -4,13 +4,23 @@ use crate::{Settings, Stream};
 
 /// Returns null when the range is not valid for that sample rate.
 #[unsafe(no_mangle)]
-pub extern "C" fn bassup_new(sample_rate: f32, min_hz: f32, max_hz: f32) -> *mut Stream {
+pub extern "C" fn bassup_new(
+    sample_rate: f32,
+    min_hz: f32,
+    max_hz: f32,
+    is_bass: u32,
+) -> *mut Stream {
     let valid =
         sample_rate.is_finite() && min_hz >= 10.0 && min_hz < max_hz && max_hz < sample_rate / 4.0;
     if !valid {
         return std::ptr::null_mut();
     }
-    Box::into_raw(Box::new(Stream::new(sample_rate, min_hz, max_hz)))
+    Box::into_raw(Box::new(Stream::new(
+        sample_rate,
+        min_hz,
+        max_hz,
+        is_bass != 0,
+    )))
 }
 
 /// # Safety

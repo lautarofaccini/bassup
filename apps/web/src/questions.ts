@@ -83,17 +83,18 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
   const options = neckOptions(exercise);
   const questions = neckQuestions(bass, tuned, options);
   const isEar = exercise.kind === "ear";
+  /** What was never asked is taught, also in an exercise that is passed. */
+  const wasLearned = (key: string) => past.passed && (past.isEvaluated || past.skills.has(key));
   const course = createCourse(exerciseSteps(exercise, bass, tuned, options), {
     passed: past.passed,
-    isKnown: (step) =>
-      past.passed && (past.isEvaluated || past.skills.has(itemKey(exercise, tuned, step))),
+    isKnown: (step) => wasLearned(itemKey(exercise, tuned, step)),
     last: past.lastStep,
     isEar,
     help,
   });
   const { steps, answers } = course;
-  const skillOf = (each: NeckQuestion) =>
-    past.skills.get(itemKey(exercise, tuned, { ...RANDOM, ...each }));
+  const keyOf = (each: NeckQuestion) => itemKey(exercise, tuned, { ...RANDOM, ...each });
+  const skillOf = (each: NeckQuestion) => past.skills.get(keyOf(each));
   /** Decides what to ask when the order is random. */
   const weights = new Map(
     questions.map((each) => {
@@ -105,7 +106,7 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
   /** A test asks for everything. */
   const learning = createLearning(
     questions.toSorted((a, b) => a.string - b.string || lowestFret(a) - lowestFret(b)),
-    (each) => help === "never" || past.passed || (skillOf(each)?.box ?? 0) > 0,
+    (each) => help === "never" || wasLearned(keyOf(each)) || (skillOf(each)?.box ?? 0) > 0,
     weights,
   );
   /** From memory: by ear, the guided note is the root. */

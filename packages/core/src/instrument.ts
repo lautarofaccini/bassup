@@ -26,11 +26,6 @@ export interface Position {
   readonly fret: number;
 }
 
-export interface HzRange {
-  readonly min: number;
-  readonly max: number;
-}
-
 /** Common string number, where 1 is the highest string. */
 export function stringNumber(tuning: Tuning, string: number): number {
   return tuning.strings.length - string;
@@ -55,11 +50,12 @@ export function positionsOf(instrument: Instrument, tuning: Tuning, midi: number
   });
 }
 
-/** Range the detector has to cover: the whole neck plus one semitone each side. */
-export function detectionRange(instrument: Instrument, tuning: Tuning): HzRange {
+/** What the detector has to know: the whole neck plus one semitone each side, and the kind. */
+export function hearingOf(instrument: Instrument, tuning: Tuning) {
   const open = tuning.strings.map((note) => note.midi);
   return {
-    min: midiToHz(Math.min(...open) - 1, tuning.a4Hz),
-    max: midiToHz(Math.max(...open) + instrument.frets + 1, tuning.a4Hz),
+    minHz: midiToHz(Math.min(...open) - 1, tuning.a4Hz),
+    maxHz: midiToHz(Math.max(...open) + instrument.frets + 1, tuning.a4Hz),
+    isBass: instrument.kind === "bass",
   };
 }

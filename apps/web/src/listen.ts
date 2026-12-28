@@ -2,6 +2,7 @@ import {
   type AudioInput,
   CALIBRATION_NOTES,
   followLoudness,
+  type Hearing,
   isDesktop,
   type Loudness,
   measureNoise,
@@ -14,7 +15,7 @@ import {
   watchUnheard,
 } from "@bassup/audio";
 import processorUrl from "@bassup/audio/processor.js?url&no-inline";
-import { detectionRange, midiToHz, tunerRange } from "@bassup/core";
+import { hearingOf, midiToHz, tunerRange } from "@bassup/core";
 import { createSignal } from "solid-js";
 import wasmUrl from "../../../target/wasm32-unknown-unknown/release/bassup_dsp.wasm?url";
 import { recall, remember } from "./calibration.ts";
@@ -59,17 +60,11 @@ export interface ListeningOptions {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function open(
-  minHz: number,
-  maxHz: number,
-  recordSeconds: number,
-  loops = false,
-): Promise<AudioInput> {
+async function open(hearing: Hearing, recordSeconds: number, loops = false): Promise<AudioInput> {
   const input = await (isDesktop() ? openNativeInput : openInput)({
     wasmUrl,
     processorUrl,
-    minHz,
-    maxHz,
+    ...hearing,
     deviceId: await chosenDevice("microphone"),
     recordSeconds,
     loops,
@@ -79,15 +74,15 @@ async function open(
 
 export function openTuner(): Promise<AudioInput> {
   const [low, high] = tunerRange(tuning().strings);
-  return open(midiToHz(low, settings.a4Hz), midiToHz(high, settings.a4Hz), 0);
+  const [minHz, maxHz] = [midiToHz(low, settings.a4Hz), midiToHz(high, settings.a4Hz)];
+  return open({ ...hearingOf(instrument(), tuning()), minHz, maxHz }, 0);
 }
 
 export async function startListening(
   { recordSeconds, loops, again }: ListeningOptions,
   steps: ListeningSteps,
 ): Promise<Listening> {
-  const range = detectionRange(instrument(), tuning());
-  const input = await open(range.min, range.max, recordSeconds, loops);
+  const input = await open(hearingOf(instrument(), tuning()), recordSeconds, loops);
   steps.onOpen(input);
   const before = again ? undefined : recall(input);
   if (!before) steps.onQuiet();
