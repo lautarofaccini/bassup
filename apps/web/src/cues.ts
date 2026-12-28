@@ -24,6 +24,11 @@ const CLICKS = {
   count: [4699, 0.03, 0.2],
   /** The beats during a series. */
   beat: [4699, 0.03, 0.12],
+  /** Over the notes of an example, when nobody is listening to the bass. */
+  exampleAccent: [3136, 0.05, 0.75],
+  example: [2349, 0.05, 0.6],
+  /** What goes between two beats of the count. */
+  part: [6272, 0.02, 0.07],
   /** Over a recording: the one that confuses the detector the least. */
   soft: [8000, 0.03, 0.05],
 } as const;

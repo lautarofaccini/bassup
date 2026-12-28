@@ -15,6 +15,17 @@ import type { UpdateState } from "./update.ts";
 const es = {
   places: { today: "Hoy", path: "Camino", play: "Tocar", gear: "Mi equipo" },
   noteChanges: "Cambia la nota",
+  notesPerBeat: (notes: number) => (notes === 1 ? "1 nota por golpe" : `${notes} notas por golpe`),
+  /** With rests: what a beat is divided in. */
+  placesPerBeat: (places: number) =>
+    places === 1 ? "Cada número es un golpe" : `Cada golpe se divide en ${places}`,
+  otherPace: (played: number, asked: number) => `Tocaste ${played} por golpe. Van ${asked}.`,
+  noteInstead: (place: number, played: string, asked: string) =>
+    `Nota ${place}: tocaste ${played}, va ${asked}`,
+  earlyNotes: (notes: number) => `${notes} antes de tiempo`,
+  lateNotes: (notes: number) => `${notes} tarde`,
+  early: "antes",
+  tardy: "tarde",
   isReady: "listo",
   notCalibrated: "sin calibrar",
   isOn: "en uso",
@@ -379,6 +390,15 @@ const es = {
   guided: "Mirá dónde está y tocala",
   newPart: "Notas nuevas",
   onceMore: "Otra vez",
+  allTogether: "Todas juntas",
+  startPart: "Tocá la primera cuando quieras.",
+  noteOf: (note: number, all: number) => `Nota ${note} de ${all}`,
+  /** "b3": how far a note is from the root. */
+  degreeOf: (name: string) => `Grado ${name}`,
+  fretsAway: (frets: number) => {
+    const far = Math.abs(frets) === 1 ? "1 traste" : `${Math.abs(frets)} trastes`;
+    return `Va ${far} más ${frets > 0 ? "arriba" : "abajo"}`;
+  },
   from: (pattern: string, root: string) => `${pattern} de ${root}`,
   next: "La que sigue",
   listen: "Escuchá",
@@ -537,6 +557,15 @@ const es = {
 const en: typeof es = {
   places: { today: "Today", path: "Path", play: "Play", gear: "My gear" },
   noteChanges: "The note changes",
+  notesPerBeat: (notes) => (notes === 1 ? "1 note per beat" : `${notes} notes per beat`),
+  placesPerBeat: (places) =>
+    places === 1 ? "Each number is a beat" : `Each beat is divided in ${places}`,
+  otherPace: (played, asked) => `You played ${played} per beat. There are ${asked}.`,
+  noteInstead: (place, played, asked) => `Note ${place}: you played ${played}, it is ${asked}`,
+  earlyNotes: (notes) => `${notes} early`,
+  lateNotes: (notes) => `${notes} late`,
+  early: "early",
+  tardy: "late",
   isReady: "ready",
   notCalibrated: "not calibrated",
   isOn: "in use",
@@ -879,6 +908,14 @@ const en: typeof es = {
   guided: "See where it is and play it",
   newPart: "New notes",
   onceMore: "Once more",
+  allTogether: "All together",
+  startPart: "Play the first one when you want.",
+  noteOf: (note, all) => `Note ${note} of ${all}`,
+  degreeOf: (name) => `Degree ${name}`,
+  fretsAway: (frets) => {
+    const far = Math.abs(frets) === 1 ? "1 fret" : `${Math.abs(frets)} frets`;
+    return `It is ${far} ${frets > 0 ? "higher" : "lower"}`;
+  },
   from: (pattern, root) => `${pattern} from ${root}`,
   next: "The next one",
   listen: "Listen",

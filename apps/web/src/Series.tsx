@@ -66,7 +66,7 @@ export function Series(props: {
     readonly notes: readonly { readonly right: boolean; readonly lateMs: number | null }[];
   } | null;
   /** Instead of how late each note was. */
-  under?: (note: number) => string;
+  under?: ((note: number) => string) | undefined;
   /** Finger of the right hand for each note. */
   fingers?: readonly (PluckFinger | null)[] | undefined;
 }) {
@@ -125,6 +125,7 @@ export function Series(props: {
               classList={{
                 rest: note === null,
                 active: slot === props.active,
+                beat: props.notesPerBeat > 1 && slot % props.notesPerBeat === 0,
                 good: judged()?.right === true,
                 bad: judged()?.right === false,
               }}

@@ -66,15 +66,16 @@ test("nothing is asked before it was shown and played", () => {
   }
 });
 
-test("at most four new notes are shown before asking for them", () => {
+test("at most four new notes are shown at once", () => {
   for (const spec of LEARNED) {
     const list = steps(spec);
     const seen = new Set<string | null>();
-    let shown = 0;
+    const shown = new Set<string>();
     for (const step of list) {
-      if (!step.guided) shown = 0;
-      else if (step.prompt === "theory" || !seen.has(step.pattern)) shown++;
-      expect(shown).toBeLessThanOrEqual(4);
+      if (!step.guided || step.rehearsal || (step.first && !step.last)) shown.clear();
+      if (step.guided && !step.rehearsal && (step.prompt === "theory" || !seen.has(step.pattern)))
+        shown.add(place(step));
+      expect(shown.size).toBeLessThanOrEqual(4);
       if (step.last && !step.guided) seen.add(step.pattern);
       seen.delete(null);
     }
@@ -82,12 +83,11 @@ test("at most four new notes are shown before asking for them", () => {
 });
 
 test("a scale grows from its first notes until it goes up and back", () => {
-  expect(shapes(steps(SCALE)).slice(0, 8)).toEqual([
+  expect(shapes(steps(SCALE)).slice(0, 6)).toEqual([
     "shown 4",
-    "tried 4",
     "shown 4",
-    "tried 4",
-    "part 8",
+    // Both together, still in sight.
+    "shown 8",
     "asked 15",
     // From another root it is the same shape.
     "shown 15",
@@ -123,7 +123,7 @@ test("the first time is told apart from a shape that is known", () => {
   expect(isFirstTime(list, 0)).toBe(true);
   expect(isFirstTime(list, second)).toBe(false);
   // The second half of the scale is still new.
-  expect(isFirstTime(list, 8)).toBe(true);
+  expect(isFirstTime(list, 4)).toBe(true);
   const theory = steps(THEORY);
   expect(theory.every((step, i) => !step.guided || isFirstTime(theory, i))).toBe(true);
 });
@@ -132,7 +132,7 @@ test("after a mistake only that part is shown and asked again", () => {
   const list = steps(SCALE);
   // The sixth note of the whole scale is in the second part.
   const missed = shapes(list)
-    .slice(0, 5)
+    .slice(0, 3)
     .reduce((sum, each) => sum + Number(each.slice(6)), 5);
   const again = lessonAgain(list, missed) ?? expect.fail("never shown");
   expect(shapes(again)).toEqual(["shown 4", "tried 4"]);

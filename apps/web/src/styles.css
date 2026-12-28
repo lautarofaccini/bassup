@@ -1762,6 +1762,46 @@ dialog::backdrop {
   fill: var(--ink);
 }
 
+.watch {
+  width: 100%;
+  text-align: center;
+}
+/* The beats of a bar, moving with the clicks. */
+.beats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.1rem, 0.6cqw, 0.4rem);
+  width: 100%;
+}
+.beats :is(b, i) {
+  display: grid;
+  place-items: center;
+  width: clamp(1.4rem, 9cqw, 2.4rem);
+  height: clamp(1.4rem, 9cqw, 2.4rem);
+  border: var(--line);
+  font-style: normal;
+  line-height: 1;
+}
+.beats i {
+  width: clamp(0.8rem, calc(10cqw / var(--parts)), 1.6rem);
+  height: clamp(0.8rem, calc(10cqw / var(--parts)), 1.6rem);
+  border: 0;
+  font-weight: 700;
+}
+.beats .on {
+  background: var(--ink);
+  color: var(--paper);
+}
+.score {
+  display: grid;
+  gap: 0.25rem;
+}
+.per-beat {
+  font-weight: 700;
+  line-height: 1.15;
+}
+
 .series {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
@@ -1776,6 +1816,10 @@ dialog::backdrop {
   line-height: 1.15;
   text-align: center;
 }
+/* Where the metronome clicks. */
+.series .beat {
+  border-top-width: 6px;
+}
 .series small {
   font-size: 0.8em;
 }
@@ -1788,6 +1832,10 @@ dialog::backdrop {
 }
 .series .active {
   background: var(--red);
+}
+.series .active.bad,
+.series .active small {
+  color: var(--ink);
 }
 .series .active .pluck {
   color: var(--ink);
@@ -2106,7 +2154,14 @@ dialog::backdrop {
     padding-block: 0.1rem;
   }
   .choose .tested {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
     gap: 0.35rem 0.5rem;
+  }
+  .choose .tested .open {
+    gap: 0;
+    padding-block: 0.1rem;
+    font-size: 0.9rem;
+    line-height: 1.15;
   }
   .choose .actions {
     padding-block: 0.3rem 0.5rem;
@@ -2674,6 +2729,9 @@ dialog::backdrop {
   }
   .exercise .panel.right {
     border-width: 5px;
+  }
+  .exercise .watch {
+    display: none;
   }
   .exercise .panel .feedback:not(.hidden-text) {
     padding: 0 0.5rem 0.3rem;

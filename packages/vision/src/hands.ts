@@ -18,6 +18,22 @@ export interface Hands {
 
 /** Index to little finger, in the 21 points of the model. */
 const TIPS = [8, 12, 16, 20];
+
+interface Joint {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/** Angle in the middle of three joints, in degrees. */
+function bendOf(a: Joint, middle: Joint, b: Joint): number {
+  const u = [a.x - middle.x, a.y - middle.y, a.z - middle.z] as const;
+  const v = [b.x - middle.x, b.y - middle.y, b.z - middle.z] as const;
+  const dot = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const cos = dot / (Math.hypot(...u) * Math.hypot(...v));
+  return (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
+}
+
 /** Side of the picture of the neck that the model sees. */
 const SIDE = 768;
 /** Room around the neck, in distances from the nut to fret 12. */
@@ -81,9 +97,19 @@ export async function openHands(options: HandsOptions): Promise<Hands> {
     engine,
     find: (video, neck, ms) => {
       const toPicture = drawNeck(context, video, neck);
-      return landmarker
-        .detectForVideo(canvas, ms)
-        .landmarks.map((points) => TIPS.map((i) => toPicture(points[i] as Point)));
+      const { landmarks, worldLandmarks } = landmarker.detectForVideo(canvas, ms);
+      return landmarks.map((points, hand) => {
+        const joints = worldLandmarks[hand] ?? points;
+        return TIPS.map((tip) => {
+          // Before each tip go the knuckle, the middle joint and the last one.
+          const [knuckle, middle, last] = joints.slice(tip - 3, tip) as unknown as readonly [
+            Joint,
+            Joint,
+            Joint,
+          ];
+          return { ...toPicture(points[tip] as Point), bend: bendOf(knuckle, middle, last) };
+        });
+      });
     },
     close: () => landmarker.close(),
   };

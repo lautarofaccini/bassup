@@ -144,13 +144,23 @@ function NeckLevels(props: { items: ReadonlyMap<string, Item> }) {
 
 function Patterns(props: { items: readonly Item[]; kind: "pattern" | "ear" | "theory" }) {
   const groups = () => {
-    const all = new Map<string, { semitones: number; item: Item }[]>();
+    const all = new Map<string, Map<string, { semitones: number; item: Item }>>();
     for (const item of props.items) {
-      const [kind, pattern = "", semitones] = item.itemKey.split(":");
+      const [kind, pattern = "", key] = item.itemKey.split(":");
       if (kind !== props.kind) continue;
-      all.set(pattern, [...(all.get(pattern) ?? []), { semitones: Number(semitones), item }]);
+      const semitones = Number(key);
+      const degrees = all.get(pattern) ?? new Map();
+      all.set(pattern, degrees);
+      // A scale has the same degree in several octaves: the one that is known the least counts.
+      const name = degreeName(semitones);
+      const known = degrees.get(name);
+      if (known && LEVELS.indexOf(levelOf(known.item)) <= LEVELS.indexOf(levelOf(item))) continue;
+      degrees.set(name, {
+        semitones: known ? Math.min(known.semitones, semitones) : semitones,
+        item,
+      });
     }
-    return [...all];
+    return [...all].map(([pattern, degrees]) => [pattern, [...degrees.values()]] as const);
   };
   return (
     <For each={groups()}>

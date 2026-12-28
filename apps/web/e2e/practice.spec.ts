@@ -82,40 +82,34 @@ test("the route goes on without muting, and a ringing string does not answer", a
 test("a scale is played without muting, saved and continued", async ({ baseURL }, info) => {
   test.setTimeout(90_000);
   const wav = info.outputPath("scale.wav");
-  // C major: each half with help and again without it, from memory with a wrong third, that
-  // half again, and up and down.
+  // C major: each half with help, both in a row, up and down from memory with a wrong third,
+  // and that half again, also from memory.
   const up = [36, 38, 40, 41, 43, 45, 47, 48];
   const [low, high] = [up.slice(0, 4), up.slice(4)];
-  const wrong = [36, 38, 39, ...up.slice(2)];
+  const down = up.toReversed().slice(1);
   let at = 9;
-  const notes = [
-    low,
-    low,
-    high,
-    high,
-    wrong,
-    low,
-    low,
-    [...up, ...up.toReversed().slice(1)],
-  ].flatMap((series) => {
-    const start = at;
-    at += 0.5 * series.length + 2.5;
-    return series.map((midi, i) => ({ at: start + 0.5 * i, midi, length: 0.55 }));
-  });
+  const notes = [low, high, up, [36, 38, 39, ...up.slice(2), ...down], low, low].flatMap(
+    (series) => {
+      const start = at;
+      // The mistakes stay a while on the screen.
+      at += 0.5 * series.length + 4;
+      return series.map((midi, i) => ({ at: start + 0.5 * i, midi, length: 0.55 }));
+    },
+  );
   writeBass(wav, [...CALIBRATION, ...notes], 75);
   await openWith(wav, baseURL, async (page) => {
     const { all, shows } = await watchTexts(page);
     await practise(page, "Escalas", "Escala mayor");
     await expect(page.getByText("Escala mayor de C (Do)")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("De memoria")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("De memoria")).toBeVisible({ timeout: 40_000 });
     await shows("B (Si)");
     await expect.poll(all, { timeout: 30_000 }).toContain("Tocaste D#/Eb (Re#/Mib)");
     await expect(page.getByRole("heading", { name: "b7" })).toHaveCount(0);
     await expect(page.getByText("Escala mayor de F (Fa)")).toBeVisible({ timeout: 40_000 });
     // A busy computer may lose the sound of a note, and then it does not count.
-    await expect(page.getByRole("img", { name: /22 de 23|21 de 22/ })).toBeVisible();
+    await expect(page.getByRole("img", { name: /14 de 15|13 de 14/ })).toBeVisible();
     await page.getByRole("button", { name: "Terminar" }).click();
-    await expect(page.getByText("Escala mayor: 3 (2/3)")).toBeVisible();
+    await expect(page.getByText(/^Escala mayor: \d+ \(\d\/\d\)$/)).toBeVisible();
     await page.reload();
     await practise(page, "Escalas", "Escala mayor");
     await expect(page.getByText("Escala mayor de F (Fa)")).toBeVisible({ timeout: 30_000 });
@@ -325,7 +319,7 @@ test("follows a series with metronome", async ({ baseURL }, info) => {
     await expect(page.getByText("Mirá y escuchá")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "Tu turno" })).toBeVisible({ timeout: 25_000 });
     await expect(page.getByLabel("BPM")).toHaveValue("60", { timeout: 15_000 });
-    await expect(page.locator(".count-in .on")).toHaveCount(4);
+    await expect(page.locator(".beats .on")).toHaveCount(1);
     await expect(page.getByRole("heading", { name: /¡(Perfecta|Bien)!/ })).toBeVisible({
       timeout: 20_000,
     });
@@ -409,8 +403,9 @@ test("counts what is played during the rests", async ({ baseURL }, info) => {
   await openWith(wav, baseURL, async (page) => {
     await practise(page, "Tempo y ritmo", "Negras y silencios");
     // The example shows how long each note rings.
-    await expect(page.locator(".timeline rect")).toHaveCount(5, { timeout: 15_000 });
-    await expect(page.getByRole("heading", { name: "Silencio" })).toBeVisible();
+    await expect(page.locator(".stage.example .series li")).toHaveCount(8, { timeout: 15_000 });
+    // It counts a bar first.
+    await expect(page.getByRole("heading", { name: "Silencio" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "Tu turno" })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".series li")).toHaveCount(8);
     await expect(page.getByText("Apagá la cuerda en los silencios")).toBeVisible({

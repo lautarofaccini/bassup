@@ -240,7 +240,43 @@
           "probe": true
         },
         {
+          "exercise": "pentatonic-position",
+          "probe": true
+        },
+        {
+          "exercise": "major-position",
+          "probe": true
+        },
+        {
           "exercise": "blues",
+          "probe": true
+        },
+        {
+          "exercise": "scale-thirds",
+          "probe": true
+        },
+        {
+          "exercise": "minor-position",
+          "probe": true
+        },
+        {
+          "exercise": "blues-position"
+        },
+        {
+          "exercise": "scale-one-string"
+        },
+        {
+          "exercise": "scale-fours"
+        },
+        {
+          "exercise": "two-octaves",
+          "probe": true
+        },
+        {
+          "exercise": "harmonic-minor"
+        },
+        {
+          "exercise": "modes",
           "probe": true
         }
       ]
@@ -341,9 +377,15 @@
           "probe": true
         },
         {
+          "exercise": "tempo-position"
+        },
+        {
           "exercise": "speed-fingers",
           "bpm": 120,
           "probe": true
+        },
+        {
+          "exercise": "tempo-thirds"
         },
         {
           "exercise": "speed-fingers",
@@ -732,7 +774,43 @@
           "probe": true
         },
         {
+          "exercise": "pentatonic-position",
+          "probe": true
+        },
+        {
+          "exercise": "major-position",
+          "probe": true
+        },
+        {
           "exercise": "blues",
+          "probe": true
+        },
+        {
+          "exercise": "scale-thirds",
+          "probe": true
+        },
+        {
+          "exercise": "minor-position",
+          "probe": true
+        },
+        {
+          "exercise": "blues-position"
+        },
+        {
+          "exercise": "scale-one-string"
+        },
+        {
+          "exercise": "scale-fours"
+        },
+        {
+          "exercise": "two-octaves",
+          "probe": true
+        },
+        {
+          "exercise": "harmonic-minor"
+        },
+        {
+          "exercise": "modes",
           "probe": true
         }
       ]
@@ -807,9 +885,15 @@
           "probe": true
         },
         {
+          "exercise": "tempo-position"
+        },
+        {
           "exercise": "speed-fingers",
           "bpm": 120,
           "probe": true
+        },
+        {
+          "exercise": "tempo-thirds"
         },
         {
           "exercise": "speed-fingers",

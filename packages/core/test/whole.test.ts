@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  bestTry,
   createCourse,
   exerciseSteps,
   type Instrument,
@@ -47,6 +48,21 @@ test("a wrong note, a missed one or one more leave the rest where it was", () =>
   // The same string, heard again at once, is not another note.
   const rings = judgeWhole(steps, play([28, 29, 30, 30, 31, 32, 31, 30, 29, 28], 0.1));
   expect(rings.extra).toBe(0);
+});
+
+test("who starts again, or plays on, is judged by the best time", () => {
+  const tryOf = (midis: number[]) => bestTry(steps, play(midis));
+  expect(tryOf(WHOLE)).toEqual([0, 9]);
+  // Twice in a row: the first one was right.
+  expect(tryOf([...WHOLE, ...WHOLE])).toEqual([0, 9]);
+  // A false start.
+  expect(tryOf([28, 29, 34, ...WHOLE])).toEqual([3, 12]);
+  // Playing something else after the end.
+  expect(tryOf([...WHOLE, 40, 45])).toEqual([0, 9]);
+  // A wrong note at the beginning is still told.
+  const [from] = tryOf([33, 29, 30, 31, 32, 31, 30, 29, 28]);
+  expect(from).toBe(0);
+  expect(bestTry(steps, [])).toEqual([0, 0]);
 });
 
 test("it knows how far the player is, also after a mistake", () => {

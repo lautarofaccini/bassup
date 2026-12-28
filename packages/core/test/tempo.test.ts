@@ -6,7 +6,9 @@ import {
   gridOf,
   judgeTempo,
   nextTempo,
+  paceOf,
   parseNote,
+  playedInstead,
   QUICK,
   seriesOf,
   type TempoLevel,
@@ -212,4 +214,20 @@ test("a line follows the chords, in parts of four bars", () => {
   expect(gridOf(first, 4)).toHaveLength(16);
   expect(second.map(({ root }) => root)).toEqual([5, 5, 5, 5, 5, 5]);
   expect(second[0]).toMatchObject({ pitchClass: 5, chord: "7", semitones: 0 });
+});
+
+test("tells what was played instead of a note, and nothing of those that were right", () => {
+  const played = play(() => 0).map((note, i) => (i === 2 ? { ...note, midi: 39 } : note));
+  const others = playedInstead(asked, played, judgeTempo(asked, played, SPACING), SPACING);
+  expect(others).toEqual([null, null, 39, null, null, null, null, null]);
+});
+
+test("tells the pace of who plays one note for each click where two go", () => {
+  const every = (seconds: number) =>
+    Array.from({ length: 6 }, (_, i) => ({ midi: 36, attack: seconds * i }));
+  expect(paceOf(every(2 * SPACING), SPACING, 2)).toBe(1);
+  expect(paceOf(every(SPACING / 2), SPACING, 1)).toBe(2);
+  expect(paceOf(every(SPACING), SPACING, 2)).toBeNull();
+  // A little faster is not another pace.
+  expect(paceOf(every(0.8 * SPACING), SPACING, 2)).toBeNull();
 });

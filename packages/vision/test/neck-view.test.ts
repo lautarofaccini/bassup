@@ -117,6 +117,16 @@ test("without a finger near, it is the open string or it does not know", () => {
   expect(findTouch(view(), [], places)).toBeNull();
 });
 
+test("a straight finger near may only rest on the strings", () => {
+  const spots = (bend: number) => [[{ fret: 4.6, string: 0, bend }]];
+  const pressed = { string: 0, fret: 5 };
+  const open = { string: 1, fret: 0 };
+  expect(touchOf(spots(145), [pressed, open])).toBeNull();
+  expect(touchOf(spots(115), [pressed, open])).toMatchObject(pressed);
+  // When the note cannot be open, a finger has to press it.
+  expect(touchOf(spots(145), [pressed])).toMatchObject(pressed);
+});
+
 test("two fingers on the same place leave a doubt", () => {
   const at = (fret: number) => view().pointOf({ fret, string: 1 });
   const places = [{ string: 1, fret: 5 }];

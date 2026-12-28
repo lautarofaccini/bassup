@@ -24,10 +24,17 @@ export interface NeckSpot {
   readonly fret: number;
   /** 0 is the lowest string. */
   readonly string: number;
+  /** Of the finger that is there. */
+  readonly bend?: number | undefined;
+}
+
+export interface Tip extends Point {
+  /** Angle of its middle joint, in degrees. 180 is a straight finger. */
+  readonly bend?: number;
 }
 
 /** Fingertips of one hand, from the index to the little finger. */
-export type Tips = readonly Point[];
+export type Tips = readonly Tip[];
 
 export interface Touch extends Position {
   /** 1 is the index. Null for an open string. */
@@ -94,6 +101,12 @@ const STRING_WEIGHT = 0.5;
 /** Farther than this from every place where the note is, no finger plays it. */
 const REACH = 1.6;
 
+/**
+ * A finger that presses is bent, and one that rests to mute lies straighter. In films of
+ * open strings, those that rested near a place had 139 degrees or more.
+ */
+const BENT = 130;
+
 /** The chosen finger has to be this much closer than the others, in frets. */
 const CLEAR = 0.2;
 
@@ -146,6 +159,12 @@ export function createNeckView(marks: NeckMarks, strings: number): NeckView | nu
 const middleOf = (values: number[]) =>
   values.sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
+/** Without its angle, the place has to be enough. */
+function isBent(spots: readonly (readonly NeckSpot[])[], finger: number): boolean {
+  const bends = spots.map((all) => all[finger]?.bend).filter((bend) => bend !== undefined);
+  return bends.length === 0 || middleOf(bends) < BENT;
+}
+
 /**
  * Which of the places of a note is being played, and with which finger. The sound
  * tells the note, so the camera only has to choose between a few places. The hand
@@ -157,6 +176,7 @@ export function touchOf(
 ): Touch | null {
   if (spots.length === 0) return null;
   const fingers = spots[0]?.length ?? 0;
+  const open = positions.find(({ fret }) => fret === 0);
   let best: Touch | null = null;
   for (const { string, fret } of positions) {
     if (fret === 0) continue;
@@ -175,6 +195,7 @@ export function touchOf(
     const finger = distances.indexOf(first) + 1;
     best = { string, fret, finger, isSure: second - first >= CLEAR, distance: first };
   }
-  const open = positions.find(({ fret }) => fret === 0);
+  // The string may be open under a hand that only rests on it.
+  if (open && best?.finger && !isBent(spots, best.finger - 1)) return null;
   return best ?? (open ? { ...open, finger: null, isSure: true, distance: 0 } : null);
 }

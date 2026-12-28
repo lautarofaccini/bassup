@@ -70,12 +70,14 @@ export function stepTitle(
 
 /** The big text of a question. `solved` when the answer can be seen. */
 export function headingOf(
-  { prompt, pitchClass, semitones, shape }: Step,
+  { prompt, pitchClass, semitones, shape, rehearsal }: Step,
   solved: boolean,
   sounding: boolean,
 ): string {
   if (shape) return chordTitle(shape.root, shape.chord);
   if (solved || prompt === "note") return noteName(pitchClass);
+  // It was just learned: what is asked is where it is.
+  if (rehearsal && prompt !== "theory" && prompt !== "ear") return noteName(pitchClass);
   if (prompt === "theory") return t().whichNote;
   if (prompt === "ear") return sounding ? t().listen : t().repeatIt;
   return prompt === "degree" ? degreeName(semitones ?? 0) : t().next;

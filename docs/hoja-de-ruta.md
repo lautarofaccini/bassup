@@ -11,6 +11,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [x] Elegir cualquier ejercicio, desde el Camino.
 - [x] Práctica sin micrófono.
 - [x] Las notas nuevas entran de a poco ([ADR 0026](adr/0026-de-menos-a-mas.md)), y también las series y la teoría ([ADR 0045](adr/0045-aprender-de-a-poco.md)).
+- [x] La pantalla espera a quien toca, marca el golpe y explica cada error ([ADR 0048](adr/0048-la-pantalla-acompana.md)).
 - [ ] Ajustar los umbrales con práctica real.
 - [x] Arranque inmediato: recuerda la calibración de cada micrófono.
 - [ ] Recordatorio diario opcional.
@@ -31,6 +32,7 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 
 - [x] Ritmo: silencios, corcheas, síncopas, tresillos y semicorcheas.
 - [x] Técnica: permutaciones de dedos y cambios de posición.
+- [x] Escalas: posición completa, dos octavas, una cuerda, terceras, grupos de cuatro y modos.
 - [x] Volumen parejo entre notas, comparando cada nota con las iguales.
 - [ ] Bajar intervalos, y grados sueltos en una cuerda pedida.
 - [x] Demostración antes de un ejercicio con metrónomo nuevo, y a pedido.
@@ -51,6 +53,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 - [ ] Distinguir mejor el dedo, sobre todo el medio.
 - [x] Los ejercicios comprueban la cuerda ([ADR 0030](adr/0030-seguir-sin-apagar.md)).
 - [x] Los ejercicios y las tablaturas avisan si el dedo de la izquierda es otro ([ADR 0033](adr/0033-digitacion.md)).
+- [x] Distinguir una mano apoyada de una cuerda apretada ([ADR 0048](adr/0048-la-pantalla-acompana.md)).
+- [ ] Medirlo con otros videos.
 - [ ] Comprobar los dedos de la mano derecha. Falta la grabación de la prueba.
 - [ ] Ejercicios con cuerda libre y revisión de la digitación.
 

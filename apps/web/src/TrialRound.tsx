@@ -29,6 +29,7 @@ import {
   tempoOf,
 } from "./rounds.ts";
 import { SongRun } from "./SongRun.tsx";
+import { watchScreen } from "./screen-log.ts";
 import { settings, t, tuning } from "./settings.ts";
 import { Tempo } from "./Tempo.tsx";
 import { TrialPart } from "./TrialPart.tsx";
@@ -73,8 +74,10 @@ export function TrialRound(props: {
   /** What the live detector heard. */
   let heard: { at: number; pitch: number; level: number }[] = [];
   let attacks: number[] = [];
+  let screen: ReturnType<typeof watchScreen> | null = null;
   onCleanup(() => {
     isGone = true;
+    screen?.stop();
     cancel();
     void endFilm?.();
   });
@@ -142,6 +145,8 @@ export function TrialRound(props: {
       () => {
         heard = [];
         attacks = [];
+        screen?.stop();
+        screen = watchScreen(input.now);
         // An improvisation films itself.
         if (now().item.kind !== "jam") film();
         setStage("playing");
@@ -166,6 +171,8 @@ export function TrialRound(props: {
   }
 
   async function keep(result: PassResult, ownFilm?: Film | null, leaves = false) {
+    screen?.stop();
+    const seen = screen?.seen ?? [];
     setStage("saving");
     const { item, pace } = now();
     const { index, take } = place();
@@ -202,6 +209,8 @@ export function TrialRound(props: {
         live: heard
           .filter(({ at }) => at >= from)
           .map(({ at, pitch, level }) => [round(at - from, 3), round(pitch, 2), round(level, 3)]),
+        /** Second and what the screen said, before it started too. */
+        screen: seen.map(({ at, text }) => [round(at - from, 2), text]),
         attacks: attacks.filter((at) => at >= from).map((at) => round(at - from, 3)),
         build: BUILD,
         gate: round(loudness().gate, 4),

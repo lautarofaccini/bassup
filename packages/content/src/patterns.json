@@ -23,5 +23,10 @@
   "maj7": { "es": "Mayor con séptima mayor", "en": "Major seventh chord" },
   "m7": { "es": "Menor con séptima", "en": "Minor seventh chord" },
   "dom7": { "es": "Séptima de dominante", "en": "Dominant seventh chord" },
-  "m7b5": { "es": "Semidisminuido", "en": "Half-diminished chord" }
+  "m7b5": { "es": "Semidisminuido", "en": "Half-diminished chord" },
+  "harmonic-minor": { "es": "Menor armónica", "en": "Harmonic minor" },
+  "dorian": { "es": "Modo dórico", "en": "Dorian mode" },
+  "phrygian": { "es": "Modo frigio", "en": "Phrygian mode" },
+  "lydian": { "es": "Modo lidio", "en": "Lydian mode" },
+  "mixolydian": { "es": "Modo mixolidio", "en": "Mixolydian mode" }
 }

@@ -15,35 +15,32 @@ const asks = (page: Page, note: string) =>
 test("a bass that is flat plays the lesson, and a missed note does not stop it", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const pluck = await withPlucks(page);
   await page.goto("/");
   await practise(page, "Mástil", "Traste por traste");
   await calibrate(page, pluck);
   // Between two notes, almost a semitone below the ones that are asked.
   const FLAT = 0.45;
-  const lesson = [
-    ["E (Mi)", 28],
-    ["F (Fa)", 29],
-    ["F#/Gb (Fa#/Solb)", 30],
-  ] as const;
-  for (const [name, midi] of lesson) {
-    await asks(page, name);
-    await page.waitForTimeout(300);
-    await pluck(midi - FLAT);
+  /** What is new waits for its first note. */
+  const play = async (heading: string, notes: readonly number[]) => {
+    await asks(page, heading);
+    await page.waitForTimeout(400);
+    for (const midi of notes) {
+      await pluck(midi - FLAT);
+      await page.waitForTimeout(600);
+    }
+  };
+  // The open string and twelve frets, in parts that are joined with the one before.
+  const string = Array.from({ length: 13 }, (_, fret) => 28 + fret);
+  const parts = [string.slice(0, 3), string.slice(3, 7), string.slice(7, 10), string.slice(10)];
+  for (const [i, part] of parts.entries()) {
+    await play("Notas nuevas", part);
+    if (i > 0) await play("Todas juntas", [...(parts[i - 1] ?? []), ...part]);
   }
-  // The same ones without looking: it is told, with their names.
-  await expect(page.getByRole("heading", { name: "De memoria" })).toBeVisible({ timeout: 5000 });
-  await expect(page.getByText("E · F · Gb")).toBeVisible();
-  await asks(page, "E (Mi)");
-  await page.waitForTimeout(300);
-  await pluck(28 - FLAT);
-  await asks(page, "F (Fa)");
-  // One that is not in the series, and the player goes on.
-  await page.waitForTimeout(300);
-  await pluck(35 - FLAT);
-  await page.waitForTimeout(600);
-  await pluck(30 - FLAT);
+  // Without looking: one that is not in the series, and the player goes on.
+  const down = string.toReversed().slice(1);
+  await play("De memoria", [28, 45, ...string.slice(2), ...down]);
   // It gets to the end, and only then that part comes back.
   await expect(page.getByRole("heading", { name: "Otra vez" })).toBeVisible({ timeout: 6000 });
   await expect(page.getByText("La 4ª cuerda está baja. Afinala.")).toBeVisible();
@@ -64,7 +61,7 @@ test("the fast one is shown, played whole and corrected at the end", async ({ pa
   await calibrate(page, pluck);
 
   // The slow one is left at once: it is for later.
-  await asks(page, "G (Sol)");
+  await asks(page, "Notas nuevas");
   for (let i = 0; i < 40; i++) {
     if (await page.getByText("Se corrige al final.").isVisible()) break;
     const skip = page.getByRole("button", { name: "Saltar" }).first();

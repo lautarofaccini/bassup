@@ -1,7 +1,7 @@
 # ADR 0045: Aprender una serie de a poco
 
 - Estado: aceptado; falta ajustarlo con práctica real
-- Fecha: 2026-12-27
+- Fecha: 2026-12-27. El orden de las partes es el del [ADR 0048](0048-la-pantalla-acompana.md)
 - Extiende: [ADR 0026](0026-de-menos-a-mas.md), que era solo para las notas al azar
 - Cambia: qué se pide de memoria en un ejercicio aprobado ([ADR 0026](0026-de-menos-a-mas.md)) y qué aprueba una evaluación ([ADR 0027](0027-nivel-por-disciplina.md))
 
@@ -13,9 +13,9 @@ En intervalos, escalas, acordes y teoría se mostraba la serie entera y después
 
 Mientras un ejercicio no está aprobado (`packages/core/src/gradual.ts`):
 
-- **Una serie va en partes de hasta cuatro notas.** Cada una se ve y se toca, se repite de memoria y se une con la anterior. La serie entera se pide recién al final. Las que tienen cuatro notas o menos, como un intervalo, se ven y se piden como antes.
+- **Una serie va en partes de hasta cuatro notas.** Cada una se ve y se toca, y después se toca unida a la anterior, todavía a la vista. De memoria se pide solo la serie entera, al final. Las que tienen cuatro notas o menos, como un intervalo, se ven y se piden como antes.
 - **En teoría y en la misma nota en dos cuerdas va una pregunta por vez**: se ve, se repite, y vuelve después de la siguiente.
-- **La primera repetición de una parte no suma ni resta.** Es un ensayo.
+- **Unir las partes no suma ni resta.** Es un ensayo.
 - **Para aprobar cuenta lo que se pide al final**, no las partes sueltas. Las partes quedan anotadas (`partial` en el evento), y la próxima vez se sigue con lo que viene después de la última que se terminó.
 - **Lo que se erra se vuelve a mostrar una vez**, solo esa parte. Un acorde, cuerda por cuerda.
 - **Un dibujo que ya se aprendió desde otra tónica no se corta en partes**: es el mismo con otra nota de partida.
