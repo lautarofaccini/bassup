@@ -61,9 +61,13 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - **Un aviso dura lo que dura el error.** Cuando se corrige, se va, y la app vuelve a mostrar que se va bien.
 - **En lo repetitivo, el cambio de nota se anuncia en grande y antes de que llegue.** Nadie tiene que enterarse porque lo corrigen.
 - Los ejercicios con metrónomo toleran errores: el metrónomo se oye, y una nota corrida no arruina la vuelta.
-- Se quieren probar las dos formas de corregir: en el momento y al terminar ([ADR 0007](adr/0007-modos-de-devolucion.md)).
+- **Un error nunca traba un ejercicio.** Si quien toca siguió, la app lo sigue.
+- **Lo que es de velocidad se toca entero y se corrige al final.** Lo que es de aprender una nota se corrige en el momento ([qué corrige cada ejercicio](adr/0046-errores-que-no-traban.md)).
+- **Cada parte nueva de un ejercicio se anuncia**: nadie tiene que adivinar que pasó a otra cosa.
+- **Todo se muestra antes de pedirlo**, también lo rápido.
 - Ver una demostración y tocar son dos momentos distintos. La demostración se tiene que oír en cualquier parlante y muestra cuánto dura cada nota y dónde se apaga. Después, quien toca decide cuándo empezar, y el comienzo se anuncia con una cuenta y un cambio visible.
 - El afinador sigue midiendo una cuerda aunque ya esté afinada.
+- Un bajo un poco desafinado se entiende igual. La app avisa qué cuerda afinar.
 
 ## Qué enseña
 
@@ -101,7 +105,7 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 
 ## Pruebas con el bajo
 
-- Lo que haya que medir se pide en el **Modo testeo** de la app, y solo ahí. Recorre todos los ejercicios en lento y en rápido, enteros o por secciones, guarda cámara y sonido, y muestra los resultados. Lo que ya está respondido se saca. El reporte se comparte en pocos pasos y dice en qué equipo se hizo.
+- Lo que haya que medir se pide en el **Modo testeo** de la app, y solo ahí. Recorre todos los ejercicios en lento y en rápido, enteros o por secciones, guarda cámara y sonido, y muestra los resultados. Lo que ya está respondido se saca. El reporte se comparte en pocos pasos y dice en qué equipo se hizo. **Cada prueba se puede descargar sola**, sin volver a bajar las anteriores.
 - Antes de cada prueba, la app muestra y hace sonar un ejemplo. Cada parte se puede repetir sin hacer las otras.
 - Son pasajeras: la que ya contestó su pregunta se saca. Sus grabaciones ocupan lo menos posible.
 - Las grabaciones y los proyectos parecidos de otros sirven para mejorar el reconocimiento, respetando sus licencias.

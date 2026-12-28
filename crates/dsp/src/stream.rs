@@ -62,6 +62,8 @@ pub const CERTAIN: f32 = 0.9;
 /// A finger bends the string when it plucks. After this, in seconds, the pitch is the one
 /// that was played.
 const SETTLED: f32 = 0.2;
+/// Two notes next to each other that sound closer than this ratio (15 cents) are one.
+const SAME_SOUND: f32 = 1.008_7;
 /// Half a semitone over the last note of the network, C#5.
 const ABOVE_NETWORK_HZ: f32 = 570.6;
 /// It never learned from later than this.
@@ -108,8 +110,22 @@ impl Reader {
         for (sure, now) in self.sure.iter_mut().zip(&self.answer) {
             *sure += (1.0 - MEMORY) * (now - *sure);
         }
-        let best = (0..NOTES).max_by(|&a, &b| self.sure[a].total_cmp(&self.sure[b]))?;
-        Some((self.sound.tuned(best), self.sure[best]))
+        let best = (0..NOTES).max_by(|&a, &b| self.shared(a).total_cmp(&self.shared(b)))?;
+        Some((self.sound.tuned(best), self.shared(best)))
+    }
+
+    /// How sure a note is. With a bass out of tune, one that falls between two is as likely
+    /// to be each of them: when both sound at the same frequency, they are one.
+    fn shared(&self, note: usize) -> f32 {
+        let hz = self.sound.tuned(note);
+        let is_same = |other: usize| {
+            let there = self.sound.tuned(other);
+            there < hz * SAME_SOUND && hz < there * SAME_SOUND
+        };
+        let below = note.checked_sub(1).filter(|&other| is_same(other));
+        let above = Some(note + 1).filter(|&other| other < NOTES && is_same(other));
+        let others = [below, above].into_iter().flatten();
+        self.sure[note] + others.map(|other| self.sure[other]).sum::<f32>()
     }
 }
 

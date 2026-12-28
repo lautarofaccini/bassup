@@ -1,5 +1,3 @@
-import { hzToMidi } from "./pitch.ts";
-
 /** Close enough to go to the next string, in cents. */
 export const IN_TUNE = 5;
 /** Off by this much, the notes sound wrong. A hard pluck alone does not. */
@@ -13,9 +11,9 @@ const median = (values: readonly number[]): number => {
 };
 
 /** Steady reading out of the latest ones, in cents from a note. */
-export function centsFrom(midi: number, hz: readonly number[], a4Hz: number): number | null {
-  if (hz.length === 0) return null;
-  return 100 * (hzToMidi(median(hz), a4Hz) - midi);
+export function centsFrom(midi: number, pitches: readonly number[]): number | null {
+  if (pitches.length === 0) return null;
+  return 100 * (median(pitches) - midi);
 }
 
 /** Farther than this from a string that is in tune, another one was played, in semitones. */
@@ -57,4 +55,33 @@ const REACH = 7;
 export function tunerRange(strings: readonly { readonly midi: number }[]): [number, number] {
   const midi = strings.map((string) => string.midi);
   return [Math.max(18, Math.min(...midi) - REACH), Math.max(...midi) + REACH];
+}
+
+/** What a poor microphone hears instead of a low string: its harmonics, in semitones. */
+const HARMONICS = [12, 19, 24];
+/** Between two readings the same string does not move more than this. */
+const MOVES = 1;
+
+/**
+ * Follows the string that was plucked. As it rings, the microphone of a phone loses the lowest
+ * part, and what is left repeats itself like the octave above.
+ */
+export function createStringFollower() {
+  let note: number | null = null;
+  return {
+    pluck(midi: number) {
+      note = midi;
+    },
+    /** The pitch of the string, or null when it is something else that sounds. */
+    read(midi: number): number | null {
+      if (note === null) return midi;
+      const before = note;
+      const real = [0, ...HARMONICS]
+        .map((up) => midi - up)
+        .find((each) => Math.abs(each - before) <= MOVES);
+      if (real === undefined) return null;
+      note = real;
+      return real;
+    },
+  };
 }

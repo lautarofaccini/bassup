@@ -15,6 +15,7 @@ import {
 } from "@bassup/core";
 import { onCleanup } from "solid-js";
 import type { Sounding } from "./cues.ts";
+import { heardA4 } from "./intonation.ts";
 import { instrument, settings, tuning } from "./settings.ts";
 
 /** Seconds of sound to keep: the longest series of chords, played slowly. */
@@ -73,7 +74,7 @@ export function listenStrums(
     const piece = pieceOf(sound, from);
     last = attack;
     const samples = piece(clearPart());
-    const notes = hearing?.(piece(BEFORE_PICK), samples, sound.sampleRate, tuning().a4Hz) ?? null;
+    const notes = hearing?.(piece(BEFORE_PICK), samples, sound.sampleRate, heardA4()) ?? null;
     onStrum({ attack, sound: { ...sound, samples }, notes });
     return true;
   });
@@ -102,7 +103,7 @@ export function listenPicks(
       return true;
     }
     const piece = pieceOf(sound, from);
-    const heard = hearing(piece(BEFORE_PICK), piece(AFTER_PICK), sound.sampleRate, tuning().a4Hz);
+    const heard = hearing(piece(BEFORE_PICK), piece(AFTER_PICK), sound.sampleRate, heardA4());
     const midi = startedNote(heard, notes, isLouder);
     if (midi !== null) onPick(attack, midi);
     return midi !== null || isLouder;
@@ -141,7 +142,7 @@ export async function hearAgain(
         Math.max(0, Math.min(attack + end, next) - from) * sampleRate,
       );
     const isLouder = gotLouderAt(piece, attack, attacks);
-    const heard = hearing(piece(BEFORE_PICK), piece(AFTER_PICK), sampleRate, tuning().a4Hz);
+    const heard = hearing(piece(BEFORE_PICK), piece(AFTER_PICK), sampleRate, heardA4());
     const midi =
       startedNote(heard, neck, isLouder) ??
       (isLouder ? played.find((note) => isNear(note.attack, attack))?.midi : undefined);

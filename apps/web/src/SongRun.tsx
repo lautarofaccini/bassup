@@ -9,7 +9,6 @@ import {
   clearPart,
   findStrums,
   fitSong,
-  hzToMidi,
   judgeSong,
   nextTempo,
   type PlacedNote,
@@ -29,6 +28,7 @@ import { Panel, type PanelState, Stage, Steps } from "./Exercise.tsx";
 import { songFingers } from "./fingering.ts";
 import { HandsFree } from "./HandsFree.tsx";
 import { IconButton } from "./icons.tsx";
+import { heardA4, noteOf } from "./intonation.ts";
 import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
@@ -251,16 +251,13 @@ export function SongRun(props: {
         );
       const chords = near.filter(({ midis }) => midis.length > 1);
       const chroma =
-        chords.length > 0 ? chromaOf(piece(clearPart(next - at)), sampleRate, tuned.a4Hz) : null;
+        chords.length > 0 ? chromaOf(piece(clearPart(next - at)), sampleRate, heardA4()) : null;
       const chord = chords.find(({ midis }) =>
         soundsLike(chroma, [...new Set(midis.map(pitchClassOf))]),
       );
       const string =
         hearing && !chord && chords.length < near.length
-          ? startedNote(
-              hearing(piece(BEFORE_PICK), piece(AFTER_PICK), sampleRate, tuned.a4Hz),
-              neck,
-            )
+          ? startedNote(hearing(piece(BEFORE_PICK), piece(AFTER_PICK), sampleRate, heardA4()), neck)
           : null;
       const midi =
         chord?.midis[0] ??
@@ -439,7 +436,7 @@ export function SongRun(props: {
   );
   onCleanup(
     input.onNote((note: HeardNote) => {
-      const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
+      const midi = noteOf(note.hz, (each) => asked.some(({ midis }) => midis.includes(each)));
       const last = played.at(-1);
       if (last) last.end = Math.min(last.end, note.attack);
       played.push({ attack: note.attack, midi, end: Number.POSITIVE_INFINITY });

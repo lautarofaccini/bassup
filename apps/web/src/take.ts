@@ -23,6 +23,7 @@ import {
 } from "@bassup/core";
 import { type HandsFrame, seeNote } from "@bassup/vision/move";
 import type { Film } from "./film.ts";
+import { a4Of } from "./intonation.ts";
 import { instrument, tuning } from "./settings.ts";
 import { addSight, followPitch, loadDsp } from "./techniques.ts";
 
@@ -65,20 +66,26 @@ export interface WrittenTab {
 const rest = () => new Promise<void>((resolve) => setTimeout(resolve));
 
 /** The live detector, for what has to answer at once and for the guitar. */
-async function detectPlucks({ samples, sampleRate, gate }: Take): Promise<TakenPluck[]> {
+async function detectPlucks({ samples, sampleRate, gate }: Take) {
   const hearing = hearingOf(instrument(), tuning());
   const heard = await findPlucks(await loadDsp(), { samples, sampleRate }, hearing, gate);
-  return heard.map(({ at, hz, level }) => ({
+  const a4Hz = a4Of(heard);
+  const plucks = heard.map(({ at, hz, level }) => ({
     at,
     level,
-    midi: hz === null ? null : hzToMidi(hz, tuning().a4Hz),
+    midi: hz === null ? null : hzToMidi(hz, a4Hz),
   }));
+  return { plucks, a4Hz };
 }
 
 /** The notes of a bass, heard with all the time that it takes and with what the camera saw. */
-async function hearBass(take: Take, plucks: readonly TakenPluck[]): Promise<TakenPluck[]> {
+async function hearBass(
+  take: Take,
+  plucks: readonly TakenPluck[],
+  a4Hz: number,
+): Promise<TakenPluck[]> {
   const { BASS_FOLLOW, BASS_HEARING } = await import("@bassup/content/bass-hearing");
-  const { strings, a4Hz } = tuning();
+  const { strings } = tuning();
   const midis = strings.map(({ midi }) => midi);
   const sound = toTakeRate(take.samples, take.sampleRate);
   await rest();
@@ -113,10 +120,10 @@ async function hearBass(take: Take, plucks: readonly TakenPluck[]): Promise<Take
 /** Writes what was played. */
 export async function writeTab(take: Take): Promise<WrittenTab> {
   const { samples, sampleRate, bpm, lead, gate, suppressed, frames } = take;
-  const plucks = await detectPlucks(take);
+  const { plucks, a4Hz } = await detectPlucks(take);
   const isBass = instrument().kind === "bass";
-  const heard = isBass ? addHits(await hearBass(take, plucks), plucks) : plucks;
-  const curve = await followPitch({ samples, sampleRate });
+  const heard = isBass ? addHits(await hearBass(take, plucks, a4Hz), plucks) : plucks;
+  const curve = await followPitch({ samples, sampleRate }, a4Hz);
   const techniques = addSight(
     findTechniques(curve, { gate, suppressed }),
     heard.flatMap(({ at, midi }) => (midi === null ? [] : [{ at, pitch: midi }])),

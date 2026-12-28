@@ -1,6 +1,6 @@
 # ADR 0007: Devolución inmediata o diferida
 
-- Estado: aceptado; falta elegir el modo inicial de cada ejercicio
+- Estado: aceptado. El modo de cada ejercicio está en el [ADR 0046](0046-errores-que-no-traban.md)
 - Fecha: 2026-12-21
 - Propuesta del usuario, a partir de la latencia medida en el [ADR 0004](0004-latencia.md).
 
@@ -28,7 +28,6 @@ El modo diferido no reemplaza al inmediato. En el mapa del mástil la app pide u
 
 ## Qué queda por resolver
 
-- **Modo inicial de cada ejercicio.** Se prueban los dos con el bajo. Punto de partida: inmediata en mapa del mástil, diferida en tempo y escalas.
 - **Metrónomo.** El micrófono también lo oye y puede confundirlo con un ataque. Hay que medirlo con parlante, auriculares y metrónomo visual.
 - **Pulso.** Para comparar la nota con el metrónomo se resta la ida y vuelta completa, que en la PC es de 156 ms. La calibración la mide en cada equipo.
 - **Segunda pasada.** Con la secuencia terminada se podría reanalizar el audio con más contexto, por ejemplo para las repetidas suaves. Se evalúa si las grabaciones muestran que hace falta.

@@ -2,6 +2,65 @@ import { type Browser, chromium, expect, type Page } from "@playwright/test";
 import { saveInDownloads } from "./bass.ts";
 import { returning } from "./returning.ts";
 
+/** A microphone that hears what the test plays, when it plays it. */
+export async function withPlucks(page: Page) {
+  await page.addInitScript(() => {
+    let context: AudioContext;
+    let out: MediaStreamAudioDestinationNode;
+    let ringing: GainNode | undefined;
+    navigator.mediaDevices.getUserMedia = async () => {
+      if (!context) {
+        context = new AudioContext({ sampleRate: 48_000 });
+        out = context.createMediaStreamDestination();
+        // Without any sound, the stream may stop.
+        const still = new ConstantSourceNode(context, { offset: 1e-5 });
+        still.connect(out);
+        still.start();
+      }
+      return out.stream;
+    };
+    /** With `lost` its first harmonic fades at once, as with the microphone of a phone. */
+    const pluck = (midi: number, lost = false) => {
+      const now = context.currentTime;
+      ringing?.gain.cancelScheduledValues(now);
+      ringing?.gain.setTargetAtTime(0, now, 0.01);
+      const string = new GainNode(context, { gain: 0.2 });
+      // It fades as a string does: a pluck is louder than what rings.
+      string.gain.setTargetAtTime(0, now + 0.05, 0.9);
+      string.connect(out);
+      ringing = string;
+      const hz = 440 * 2 ** ((midi - 69) / 12);
+      for (let k = 1; k <= 8; k++) {
+        const isLost = lost && k % 2 === 1;
+        const level = new GainNode(context, { gain: 1 / k });
+        level.gain.setTargetAtTime(isLost ? 0 : 1 / k ** 1.5, now + 0.15, isLost ? 0.05 : 0.4);
+        const wave = new OscillatorNode(context, { frequency: k * hz });
+        wave.connect(level).connect(string);
+        wave.start(now);
+        wave.stop(now + 3);
+      }
+    };
+    Object.assign(window, { pluck });
+  });
+  return (midi: number, lost = false) =>
+    page.evaluate(
+      ([note, isLost]) =>
+        (window as unknown as { pluck: (midi: number, lost: boolean) => void }).pluck(note, isLost),
+      [midi, lost] as const,
+    );
+}
+
+/** What the app needs to hear before it starts asking. */
+export async function calibrate(page: Page, pluck: (midi: number) => Promise<void>) {
+  await expect(page.getByRole("heading", { name: "Tocá tres notas" })).toBeVisible({
+    timeout: 15_000,
+  });
+  for (let i = 0; i < 3; i++) {
+    await pluck(33);
+    await page.waitForTimeout(1200);
+  }
+}
+
 export type Place = "Hoy" | "Camino" | "Tocar" | "Mi equipo";
 
 export const go = (page: Page, place: Place) =>

@@ -10,6 +10,7 @@ import {
 } from "@bassup/core";
 import { type HandsFrame, isTapped, seeMove, seeStretch } from "@bassup/vision/move";
 import wasmUrl from "../../../target/wasm32-unknown-unknown/release/bassup_dsp.wasm?url";
+import { heardA4 } from "./intonation.ts";
 import type { Listening } from "./listen.ts";
 import { instrument, tuning } from "./settings.ts";
 
@@ -49,15 +50,15 @@ export function loadDsp(): Promise<WebAssembly.Module> {
 }
 
 /** What sounds at each moment of a recording. */
-export async function followPitch(recording: {
-  samples: Float32Array;
-  sampleRate: number;
-}): Promise<CurveMoment[]> {
+export async function followPitch(
+  recording: { samples: Float32Array; sampleRate: number },
+  a4Hz = heardA4(),
+): Promise<CurveMoment[]> {
   const curve = await pitchCurve(await loadDsp(), recording, hearingOf(instrument(), tuning()));
   return curve.map(({ at, hz, clarity, level }) => ({
     at,
     level,
-    midi: hz > 0 && clarity >= MIN_CLARITY ? hzToMidi(hz, tuning().a4Hz) : null,
+    midi: hz > 0 && clarity >= MIN_CLARITY ? hzToMidi(hz, a4Hz) : null,
   }));
 }
 

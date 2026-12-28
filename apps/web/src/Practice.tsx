@@ -29,11 +29,12 @@ import {
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { sight } from "./camera.ts";
 import { type Cue, createCues, speak } from "./cues.ts";
-import { Instead, Panel, type PanelState, Stage, Steps, Where } from "./Exercise.tsx";
+import { Instead, Panel, type PanelState, Stage, Steps, shortName, Where } from "./Exercise.tsx";
 import { fingersOf } from "./fingering.ts";
 import { HandsFree } from "./HandsFree.tsx";
 import { HelpButton } from "./Help.tsx";
 import { IconButton } from "./icons.tsx";
+import { heardA4, knowNote, noteOf } from "./intonation.ts";
 import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
@@ -74,6 +75,19 @@ const WAIT_AFTER = 3;
 const REPLAY = 1200;
 /** A string plucked again before this is still the same answer, in seconds. */
 const SAME_PLUCK = 0.25;
+/** Two attacks closer than this are one pluck. */
+const ONE_PLUCK = 0.1;
+const KEPT_ATTACKS = 16;
+/** How many notes of a series may be missed before it stops looking for the place. */
+const LOOK_AHEAD = 3;
+/** The same wrong note so many times in a row: it goes on, whoever is wrong. */
+const INSISTS = 3;
+/** Time to read which part of the exercise comes next. */
+const NEW_PART = 1600;
+/** When it is about speed, to see what was wrong before the next question. */
+const QUICK_LOOK = 900;
+/** Names of a part that fit in a line. */
+const NAMES = 6;
 /** Quieter than this next to the right note, it is the hand leaving the string. */
 const LEAVING = 0.3;
 /** Times in a row that a string of a chord does not sound before it is told. */
@@ -101,7 +115,7 @@ const TEN = 10;
 /** The neck is drawn up to here. */
 const LAST_FRET = 12;
 
-type Phase = "asking" | "revealed" | "missed" | "right" | "paused";
+type Phase = "part" | "asking" | "revealed" | "missed" | "right" | "paused";
 
 export function Practice(props: {
   exercise: Exercise;
@@ -116,6 +130,8 @@ export function Practice(props: {
     | undefined;
   /** Who follows the answers instead of the progress. */
   session?: Session;
+  /** It is about speed: a mistake is not asked again. */
+  quick?: boolean;
   /** Without a limit it never ends by itself. */
   limit?: Limit | undefined;
   onLimit?: (result: Result) => void;
@@ -146,7 +162,9 @@ export function Practice(props: {
   let reportThen = input.report();
   /** How far from their pitch the right notes were, in cents, by string. */
   const offsets = new Map<number | null, number[]>();
-  const [outOfTune, setOutOfTune] = createSignal(false);
+  const [outOfTune, setOutOfTune] = createSignal<{ string: number | null; isLow: boolean } | null>(
+    null,
+  );
   /** Pitch chosen by the player as root of the pattern. */
   let root: number | null = null;
   /** The latest right note: it may be heard again while it rings. */
@@ -202,6 +220,13 @@ export function Practice(props: {
   const orderOf = listenOrders(tuned);
   /** A wrong note that the detector is not sure of yet. */
   let unsure: { asked: Step; note: HeardNote } | null = null;
+  /** The notes of the part that was asked, to tell when they change. */
+  let latestPart = "";
+  const [isOtherPart, setOtherPart] = createSignal(false);
+  /** Every pluck since the question was asked, whether its note was heard or not. */
+  let attacks: number[] = [];
+  /** The latest wrong note, and how many times in a row. */
+  let insisted = { midi: 0, times: 0 };
   /** A mistake that may be the start of a gesture. */
   let doubt: { confirm: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
 
@@ -255,6 +280,11 @@ export function Practice(props: {
     timer = setTimeout(action, ms);
   }
 
+  const isAnswer = (step: Step, midi: number) =>
+    judgeStep(bass, tuned, step, midi, root) === "right";
+  /** Between two notes, the one that was asked: the string may be out of tune. */
+  const midiOf = (hz: number, step = question()) => noteOf(hz, (midi) => isAnswer(step, midi));
+
   /** Only the first answer to each question counts. */
   function record(
     answer: Answer | "timeout" | "skipped",
@@ -277,9 +307,7 @@ export function Practice(props: {
       // Only the result of an evaluation passes an exercise.
       ...((asked.partial || props.assess) && { partial: true }),
       outcome: answer === "right" ? ("correct" as const) : answer,
-      played: note
-        ? { midi: Math.round(hzToMidi(note.hz, tuned.a4Hz)), hz: note.hz, clarity: note.clarity }
-        : null,
+      played: note ? { midi: midiOf(note.hz), hz: note.hz, clarity: note.clarity } : null,
       responseMs: attack === undefined ? null : Math.round((attack - shownAt) * 1000),
     };
     if (heardSomething) session.attempt(asked, result);
@@ -323,6 +351,8 @@ export function Practice(props: {
     setMuting(false);
     setPhase("asking");
     recorded = next.guided;
+    attacks = attacks.slice(-KEPT_ATTACKS);
+    insisted = { midi: 0, times: 0 };
     doubts = 0;
     octaves = 0;
     isWaiting = false;
@@ -390,6 +420,32 @@ export function Practice(props: {
       if (verdict !== null) return assess.onVerdict(verdict, result());
     } else if (isOver()) return props.onLimit?.(result());
     const next = questions.next();
+    if (!isNewPart(next)) return start(next);
+    clearTimeout(timer);
+    const places = JSON.stringify(partOf(next).map(({ at }) => at));
+    setOtherPart(places !== latestPart);
+    latestPart = places;
+    setQuestion(next);
+    setMistake(null);
+    setMuting(false);
+    recorded = next.guided;
+    setPhase("part");
+    later(NEW_PART, () => start(next));
+  }
+
+  /**
+   * Another series starts: it looks like the one before, so it has to be told. A chord already
+   * says its name.
+   */
+  const isNewPart = ({ first, last, prompt, rings }: Step) =>
+    !props.assess && first && !last && !rings && prompt !== "ear" && prompt !== "strum";
+
+  const partOf = (from: Step): readonly Step[] => {
+    const part = [from, ...questions.ahead()];
+    return part.slice(0, part.findIndex(({ last }) => last) + 1);
+  };
+
+  function start(next: Step) {
     // A strum is heard over what rings.
     if (next.prompt === "strum" && !settings.voice) {
       return ask(next, strummed ? strummed.attack + SAME_STRUM : input.now());
@@ -454,6 +510,7 @@ export function Practice(props: {
   onToggle(toggle, () => phase() === "paused");
 
   function skip() {
+    if (phase() === "part") return start(question());
     heardSomething = true;
     record("skipped");
     cue("pause");
@@ -465,10 +522,8 @@ export function Practice(props: {
     silent = heardSomething ? 0 : silent + 1;
     if (silent >= WAIT_AFTER) return waitForPlayer();
     settleDoubt(true);
-    accepted = null;
     record("timeout");
-    setPhase("revealed");
-    later(SKIP_AFTER, askNext);
+    showAnswer();
   }
 
   /** The answer does not wait for this: it is said during the next question. */
@@ -498,10 +553,12 @@ export function Practice(props: {
     };
     lookAtFinger(asked, note);
     setHits((now) => now + 1);
+    knowNote(note.hz, midi);
     const latest = offsets.get(asked.string) ?? [];
     latest.push(100 * (hzToMidi(note.hz, tuned.a4Hz) - midi));
     offsets.set(asked.string, latest.slice(-4));
-    setOutOfTune([...offsets.values()].some(isOutOfTune));
+    const off = [...offsets].find(([, cents]) => isOutOfTune(cents));
+    setOutOfTune(off ? { string: off[0], isLow: (off[1][0] ?? 0) < 0 } : null);
     if (!asked.last) return ask(questions.next(), note.attack);
     outcomes.push(true);
     setMistake(null);
@@ -554,7 +611,7 @@ export function Practice(props: {
       isSimple = true;
       return;
     }
-    const chroma = chromaOf(sound.samples, sound.sampleRate, tuned.a4Hz);
+    const chroma = chromaOf(sound.samples, sound.sampleRate, heardA4());
     const verdict = judgeChord(chroma, asked.shape);
     if (!verdict) return;
     // Many strums in a row are not an order.
@@ -631,6 +688,43 @@ export function Practice(props: {
     unheard = [];
   }
 
+  /**
+   * Who missed a note goes on playing, and so does the series: this note is one of those that
+   * come next, and there was a pluck for each one in between. What was not heard is not a mistake.
+   */
+  function followOn(note: HeardNote): boolean {
+    const plucks = attacks.filter(
+      (at, i) =>
+        at > shownAt &&
+        at < note.attack - ONE_PLUCK &&
+        at - (attacks[i - 1] ?? Number.NEGATIVE_INFINITY) > ONE_PLUCK,
+    );
+    const coming = questions.ahead().slice(0, Math.min(LOOK_AHEAD, plucks.length));
+    const found = coming.findIndex((step) => isAnswer(step, midiOf(note.hz, step)));
+    if (found < 0) return false;
+    settleDoubt(true);
+    for (let i = 0; i <= found; i++) ask(questions.next(), plucks.at(i - found - 1) ?? shownAt);
+    played();
+    consider(note, midiOf(note.hz));
+    return true;
+  }
+
+  /** The player is sure of that note: waiting for another one only blocks them. */
+  function giveIn(asked: Step, { attack }: HeardNote) {
+    settleDoubt(true);
+    questions.miss(asked);
+    if (!asked.guided) return showAnswer();
+    accepted = null;
+    if (asked.last) askNext();
+    else ask(questions.next(), attack);
+  }
+
+  function showAnswer() {
+    accepted = null;
+    setPhase("revealed");
+    later(SKIP_AFTER, askNext);
+  }
+
   function consider(note: HeardNote, midi: number) {
     const asked = question();
     const answer = judgeStep(bass, tuned, asked, midi, root);
@@ -652,24 +746,31 @@ export function Practice(props: {
         return;
       }
       if (answer === "wrong_octave") octaves++;
+      insisted = { midi, times: midi === insisted.midi ? insisted.times + 1 : 1 };
       setMistake({ answer, midi });
       if (asked.prompt === "ear" && !props.assess) playAgain(asked);
       const confirm = () => {
         record(answer, note);
         strike(asked);
+        if (!props.quick || question() !== asked) return;
+        accepted = null;
+        setPhase("missed");
+        later(QUICK_LOOK, askNext);
       };
       if (!settings.bassControl || !isOfGesture(tuned, midi)) confirm();
       else doubt ??= { confirm, timer: setTimeout(() => settleDoubt(true), 1000 * GESTURE_WAIT) };
+      if (!props.assess && !props.quick && insisted.times >= INSISTS) giveIn(asked, note);
     }
   }
 
+  onCleanup(input.onAttack((attack) => attacks.push(attack)));
   onCleanup(
     input.onCertain((hz) => {
       const last = unsure;
       unsure = null;
       if (!last || last.asked !== question()) return;
       if (phase() !== "asking" && phase() !== "revealed") return;
-      const midi = Math.round(hzToMidi(hz, tuned.a4Hz));
+      const midi = midiOf(hz);
       if (isOld(midi, last.note.attack, last.note.level)) return;
       consider({ ...last.note, hz, clarity: 1 }, midi);
     }),
@@ -680,7 +781,7 @@ export function Practice(props: {
       // The string may still be ringing from the previous answer.
       settleLook();
       if (phase() === "paused" || note.attack <= shownAt) return;
-      const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
+      let midi = midiOf(note.hz);
       const isDeaf = note.attack >= deaf.from && note.attack <= deaf.to;
       // The cue over a string that rings looks like the same note again, never like another.
       if (isDeaf && (!accepted || midi === accepted.midi)) return;
@@ -703,18 +804,28 @@ export function Practice(props: {
         if (isSimple && isOfChord && phase() !== "right") acceptChord(shape, note.attack);
         return;
       }
-      if (phase() === "right") {
+      const wasRight = phase() === "right";
+      if (wasRight) {
         if (!accepted || isOld(midi, note.attack, note.level)) return;
         // Whoever knows what comes next does not wait to read it.
         askNext();
-        if (phase() !== "asking" || note.attack <= shownAt) return;
-        if (judgeStep(bass, tuned, question(), midi, root) !== "right") return;
+      }
+      const wasPart = phase() === "part";
+      if (wasPart) {
+        midi = midiOf(note.hz);
+        if (isOld(midi, note.attack, note.level) || !isAnswer(question(), midi)) return;
+        start(question());
+      }
+      if (wasRight || wasPart) {
+        midi = midiOf(note.hz);
+        if (phase() !== "asking" || note.attack <= shownAt || !isAnswer(question(), midi)) return;
       }
       if (isOld(midi, note.attack, note.level)) return;
       if (doubt && !isOfGesture(tuned, midi)) settleDoubt(true);
+      if (!isAnswer(question(), midi) && followOn(note)) return;
       played();
       const isDoubtful = isGuitar && !isSimple;
-      if (isDoubtful && judgeStep(bass, tuned, question(), midi, root) !== "right") return;
+      if (isDoubtful && !isAnswer(question(), midi)) return;
       consider(note, midi);
     }),
   );
@@ -743,7 +854,7 @@ export function Practice(props: {
     );
   };
   const state = (): PanelState => {
-    if (phase() === "paused") return "calm";
+    if (phase() === "paused" || phase() === "part") return "calm";
     if (phase() === "right") return "right";
     return mistake() || phase() === "missed" ? "wrong" : "ask";
   };
@@ -766,7 +877,25 @@ export function Practice(props: {
     const fret = wrong.midi - (tuned.strings[string]?.midi ?? 0);
     return fret >= 0 && fret <= LAST_FRET ? { string, fret } : undefined;
   };
-  const heading = () => headingOf(question(), solved() || shown(), sounding());
+  /** The notes of the part that starts, unless they are what is asked. */
+  const partNames = () => {
+    const notes = partOf(question());
+    if (!question().guided && notes.some(({ prompt }) => prompt !== "note")) return undefined;
+    const names = notes.map(({ pitchClass }) => shortName(noteName(pitchClass)));
+    if (names.length <= NAMES) return names.join(" · ");
+    return [...names.slice(0, NAMES), "…"].join(" · ");
+  };
+  const heading = () => {
+    if (phase() === "part") {
+      if (!question().guided) return t().fromMemory;
+      return isOtherPart() ? t().newPart : t().onceMore;
+    }
+    return headingOf(question(), solved() || shown(), sounding());
+  };
+  const aroundNow = () => {
+    if (!question().guided || phase() === "paused") return [];
+    return phase() === "part" ? partOf(question()).flatMap(({ at }) => at) : question().around;
+  };
   const playedName = ({ midi, chord }: { midi: number; chord?: HeardChord }) =>
     chord ? chordTitle(chord.root, chord.chord) : noteName(midi);
   /** What was played instead, to see it at a glance. */
@@ -781,18 +910,19 @@ export function Practice(props: {
   const quiet = () => {
     const wrong = mistake();
     if (phase() === "right") return t().answers.right;
-    if (phase() === "paused" || phase() === "missed" || phase() === "revealed") return undefined;
+    if (["paused", "part", "missed", "revealed"].includes(phase())) return undefined;
     if (wrong) {
       return wrong.answer === "wrong_note"
         ? `${t().answers.wrong_note}. ${t().played(playedName(wrong))}.`
         : undefined;
     }
-    return question().guided ? t().guided : undefined;
+    return undefined;
   };
   const note = () => {
     const wrong = mistake();
     if (phase() === "paused") return t().pausedHint;
-    if (phase() === "missed") return t().another;
+    if (phase() === "part") return partNames();
+    if (phase() === "missed") return props.quick ? undefined : t().another;
     const other = finger();
     if (other && !wrong && phase() !== "revealed") return t().otherFinger(other.seen, other.asked);
     const silence = silentString();
@@ -809,7 +939,15 @@ export function Practice(props: {
       );
     }
     if (wrong) return wrong.answer === "wrong_note" ? undefined : t().answers[wrong.answer];
-    return question().guided || question().prompt === "ear" ? undefined : t().fromMemory;
+    if (question().guided) return t().guided;
+    return question().prompt === "ear" ? undefined : t().fromMemory;
+  };
+  const tuningText = () => {
+    const off = outOfTune();
+    if (!off) return undefined;
+    if (off.string === null) return t().outOfTune;
+    const number = stringNumber(tuned, off.string);
+    return off.isLow ? t().lowString(number) : t().highString(number);
   };
   /** The latest answers, by tens. */
   const latest = () => {
@@ -890,7 +1028,7 @@ export function Practice(props: {
           <Neck
             at={places()}
             string={phase() === "paused" ? null : question().string}
-            around={question().guided && phase() !== "paused" ? question().around : []}
+            around={aroundNow()}
             isChord={question().shape !== null}
             played={playedAt()}
             state={phase() === "right" ? "right" : undefined}
@@ -899,10 +1037,10 @@ export function Practice(props: {
         footer={
           <>
             <Show
-              when={outOfTune() || loudness().noisy}
+              when={tuningText() ?? (loudness().noisy ? t().loud : undefined)}
               fallback={<HandsFree skip={props.assess ? t().dontKnow : undefined} />}
             >
-              <p class="error">{outOfTune() ? t().outOfTune : t().loud}</p>
+              {(text) => <p class="error">{text()}</p>}
             </Show>
             <Level input={input} gate={loudness().gate} />
           </>

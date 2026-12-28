@@ -1,7 +1,7 @@
 import type { AudioInput } from "@bassup/audio";
 import type { LineModel } from "@bassup/core";
 import { doubtfulParts, hearLine, inPieces, type LiveNote, settleNotes } from "@bassup/core";
-import { tuning } from "./settings.ts";
+import { heardA4 } from "./intonation.ts";
 import { notesOfNeck } from "./strumming.ts";
 
 /** Of a pass, what is heard again: the rest would keep the player waiting. In seconds. */
@@ -41,7 +41,7 @@ export async function hearDoubts(
   ]);
   if (!line || !sound) return played;
   const neck = notesOfNeck();
-  const range = { lowest: neck[0] ?? 0, highest: neck.at(-1) ?? 0, a4Hz: tuning().a4Hz };
+  const range = { lowest: neck[0] ?? 0, highest: neck.at(-1) ?? 0, a4Hz: heardA4() };
   const { samples, sampleRate } = sound;
   const until = performance.now() + PATIENCE;
   const heard = [];

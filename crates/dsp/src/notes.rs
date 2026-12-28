@@ -20,6 +20,11 @@ const BEFORE: usize = 1024;
 /// Quieter than the loudest harmonic by this, in decades, it is nothing.
 const DEPTH: f32 = 3.0;
 
+/// How much louder than before a note is, at most: ten times, in units of two decades. The
+/// network learned from notes that follow each other, and after a real silence it took a
+/// clear one for a knock (ADR 0046).
+const FROM_SILENCE: f32 = 0.5;
+
 /// Delays compared, in periods of the note.
 const LAGS: [f32; 12] = [
     1.0, 2.0, 3.0, 0.5, 1.5, 0.333_333, 0.666_667, 1.333_333, 0.25, 0.75, 0.2, 0.4,
@@ -338,7 +343,7 @@ impl NoteReader {
             (self.frame[..self.len].iter().map(|x| x * x).sum::<f32>() / self.len as f32).sqrt();
         add((self.len as f32 / WINDOW as f32).sqrt());
         add((since / 0.2).min(2.0));
-        add(((now / self.old_rms.max(1e-5)).log10() / 2.0).clamp(-1.0, 1.0));
+        add(((now / self.old_rms.max(1e-5)).log10() / 2.0).clamp(-1.0, FROM_SILENCE));
         let best = self.nsdf[..self.lags()]
             .iter()
             .skip(self.rate as usize / 700)

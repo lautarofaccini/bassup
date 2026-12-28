@@ -1,11 +1,9 @@
 import { trialLibrary } from "@bassup/content/trials";
 import { createResource, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { Check } from "./fields.tsx";
-import { type FileToSave, timestamp } from "./files.ts";
-import { filmExtension, readyToMove } from "./film.ts";
+import { readyToMove } from "./film.ts";
 import { Icon, IconButton, Segments } from "./icons.tsx";
 import { type Pass, passes } from "./passes.ts";
-import { BUILD, platform } from "./platform.ts";
 import { profileKnown } from "./progress.ts";
 import {
   isTested,
@@ -24,7 +22,7 @@ import { SaveFiles } from "./SaveFiles.tsx";
 import { Inner } from "./Shell.tsx";
 import { setSettings, settings, t } from "./settings.ts";
 import { songs } from "./songs.ts";
-import { zip } from "./zip.ts";
+import { looseFiles, markSaved, megabytes, notSaved, testText, zippedFiles } from "./testFiles.ts";
 
 const KEY = "bassup.testAnswers";
 
@@ -72,6 +70,8 @@ export function Trials(props: {
   const items = () => testItems(kept.latest?.tabs ?? []);
   const sections = () => [...new Set(items().map(({ section }) => section))];
   const inSection = (section: string) => items().filter((each) => each.section === section);
+  const doneIn = (section: string) =>
+    done().filter(({ item }) => inSection(section).some(({ id }) => id === item));
   const chosen = () => items().find(({ id }) => id === props.item);
   /** What is left. Once nothing is, all of it again. */
   const toPlay = (all: readonly TestItem[]) => {
@@ -105,6 +105,7 @@ export function Trials(props: {
             item={item}
             done={done().filter((pass) => pass.item === item.id)}
             onChange={change}
+            onSaved={(taken) => markSaved(taken, done())}
             onStart={() => props.onStart([item], item.section)}
             onBack={props.onBack}
           />
@@ -130,6 +131,11 @@ export function Trials(props: {
                 )}
               </For>
             </ul>
+            <Show when={doneIn(section()).length > 0}>
+              <div class="actions keep-tests">
+                <SavePasses items={inSection(section())} done={doneIn(section())} all={done()} />
+              </div>
+            </Show>
           </Inner>
         )}
       </Match>
@@ -252,6 +258,7 @@ function ItemResults(props: {
   item: TestItem;
   done: readonly Pass[];
   onChange: (pass: Pass) => void;
+  onSaved: (taken: readonly Pass[]) => void;
   onStart: () => void;
   onBack: () => void;
 }) {
@@ -301,6 +308,15 @@ function ItemResults(props: {
         <Icon name="again" />
         {t().testOne}
       </button>
+      <Show when={all().length > 0}>
+        <div class="actions keep-tests">
+          <SaveFiles
+            files={() => looseFiles(all(), told())}
+            label={`${t().saveThis} · ${megabytes(all())} MB`}
+            onSaved={() => props.onSaved(all())}
+          />
+        </div>
+      </Show>
     </Inner>
   );
 }
@@ -393,71 +409,13 @@ function Results(props: {
 }) {
   const [copied, setCopied] = createSignal(false);
   const [deleting, setDeleting] = createSignal(false);
-  const report = () => ({
-    test: "round",
-    platform: platform(),
-    build: BUILD,
-    instrument: settings.instrument,
-    tuning: settings.tuningId,
-    userAgent: navigator.userAgent,
-    ...told(),
-  });
-  /** One line for each pass: short enough to paste in a chat. */
-  const text = () => {
-    const lines = props.done
-      .toSorted((a, b) => a.at - b.at)
-      .map(({ item, kind, pace, bpm, take, right, all, extra, clean, disputed, detail }) =>
-        JSON.stringify({
-          item: kind === "song" ? "song" : item,
-          pace,
-          ...(bpm !== null && { bpm }),
-          ...(take > 1 && { take }),
-          result: `${right}/${all}`,
-          ...(extra > 0 && { extra }),
-          clean,
-          ...(disputed && { appWasWrong: true }),
-          ...Object.fromEntries(
-            ["spreadMs", "driftMs", "offsetMs", "plain", "soft", "loud", "camera", "withHand"]
-              .filter((key) => detail[key])
-              .map((key) => [key, detail[key]]),
-          ),
-        }),
-      );
-    return `${JSON.stringify(report())}\n${lines.join("\n")}`;
-  };
-  const sizeOf = () =>
-    props.done.reduce((sum, { sound, film }) => sum + (sound?.size ?? 0) + (film?.size ?? 0), 0);
-  /** A file for each section, with its recordings and all that was measured. */
-  async function* files(): AsyncGenerator<FileToSave> {
-    const name = `bassup-testeo-${platform()}-${timestamp()}`;
-    yield { name: `${name}.txt`, blob: new Blob([text()], { type: "text/plain" }) };
-    for (const section of new Set(props.items.map((item) => item.section))) {
-      const inside = new Set(
-        props.items.filter((item) => item.section === section).map(({ id }) => id),
-      );
-      const found = props.done
-        .filter(({ item }) => inside.has(item))
-        .toSorted((a, b) => a.at - b.at);
-      if (found.length === 0) continue;
-      const all: FileToSave[] = [];
-      const listed = found.map(({ sound, film, profileId: _, id: __, ...pass }) => {
-        const title = [pass.item, pass.pace, pass.take].join("-");
-        if (sound) all.push({ name: `${title}.wav`, blob: sound });
-        if (film) all.push({ name: `${title}.${filmExtension(film)}`, blob: film });
-        return { file: title, ...pass };
-      });
-      const json = JSON.stringify({ ...report(), passes: listed });
-      all.push({ name: "results.json", blob: new Blob([json], { type: "application/json" }) });
-      yield { name: `${name}-${section}.zip`, blob: await zip(all) };
-    }
-  }
   return (
     <div class="actions keep-tests">
-      <SaveFiles files={() => []} slow={files} />
+      <SavePasses items={props.items} done={props.done} all={props.done} />
       <button
         type="button"
         onClick={async () => {
-          await navigator.clipboard.writeText(text());
+          await navigator.clipboard.writeText(testText(props.done, told()));
           setCopied(true);
         }}
       >
@@ -468,8 +426,42 @@ function Results(props: {
         onClick={() => (deleting() ? props.onForget() : setDeleting(true))}
         onBlur={() => setDeleting(false)}
       >
-        {deleting() ? t().deleteConfirm : `${t().deleteTests} · ${Math.ceil(sizeOf() / 1e6)} MB`}
+        {deleting() ? t().deleteConfirm : `${t().deleteTests} · ${megabytes(props.done)} MB`}
       </button>
     </div>
+  );
+}
+
+/** Takes out what was not saved yet, or all of it again. */
+function SavePasses(props: {
+  items: readonly TestItem[];
+  /** The ones of this screen. */
+  done: readonly Pass[];
+  /** Everything that is kept. */
+  all: readonly Pass[];
+}) {
+  const [saves, setSaves] = createSignal(0);
+  const fresh = () => {
+    saves();
+    return notSaved(props.done);
+  };
+  const isPart = () => fresh().length > 0 && fresh().length < props.done.length;
+  const buttonOf = (taken: () => readonly Pass[], label: string, plain = false) => (
+    <SaveFiles
+      plain={plain}
+      files={() => []}
+      slow={() => zippedFiles(props.items, taken(), told())}
+      label={`${label} · ${megabytes(taken())} MB`}
+      onSaved={() => {
+        markSaved(taken(), props.all);
+        setSaves((now) => now + 1);
+      }}
+    />
+  );
+  return (
+    <Show when={isPart()} fallback={buttonOf(() => props.done, t().saveAll)}>
+      {buttonOf(fresh, t().saveNew)}
+      {buttonOf(() => props.done, t().saveAll, true)}
+    </Show>
   );
 }

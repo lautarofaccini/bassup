@@ -79,6 +79,15 @@ export function createCourse(whole: readonly Step[], start: Start) {
     },
     /** Going on would only repeat what is known. */
     isDone: () => isPassed(counted.toReversed(), false),
+    /** What comes after the step that was asked, in the same series. */
+    ahead(): readonly Step[] {
+      const coming =
+        repeating.length > 0
+          ? repeating
+          : [...steps.slice(position % steps.length), ...steps.slice(0, position % steps.length)];
+      const end = coming.findIndex(({ first }) => first);
+      return end < 0 ? coming : coming.slice(0, end);
+    },
     /** Null without an order. */
     next(): Step | null {
       if (missed && repeating.length === 0 && now()?.first) showMissed();

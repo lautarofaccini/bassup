@@ -7,6 +7,7 @@ import { type Film, startFilm } from "./film.ts";
 import { HandsFree } from "./HandsFree.tsx";
 import { readingTime } from "./Help.tsx";
 import { IconButton } from "./icons.tsx";
+import { noteOf } from "./intonation.ts";
 import { CameraWait, Jam } from "./Jam.tsx";
 import { TEST_SECONDS } from "./lengths.ts";
 import { type Listening, whenStill } from "./listen.ts";
@@ -32,6 +33,7 @@ import { settings, t, tuning } from "./settings.ts";
 import { Tempo } from "./Tempo.tsx";
 import { TrialPart } from "./TrialPart.tsx";
 import { type Take, writeTab } from "./take.ts";
+import { Whole, wholeSeries } from "./Whole.tsx";
 
 /** Time to read what comes next, in milliseconds. */
 const INTRO = 3000;
@@ -81,7 +83,7 @@ export function TrialRound(props: {
     input.onNote(({ attack, hz, level }) => {
       const pitch = hzToMidi(hz, tuning().a4Hz);
       heard.push({ at: attack, pitch, level });
-      if (stage() === "intro" && orderOf(Math.round(pitch), attack)) skip();
+      if (stage() === "intro" && orderOf(noteOf(hz), attack)) skip();
     }),
   );
   onCleanup(input.onAttack((attack) => attacks.push(attack)));
@@ -275,11 +277,17 @@ export function TrialRound(props: {
     return { session, finish };
   }
 
+  /** At full speed a series is not stopped to correct it. */
+  const isWhole = () => {
+    const { item, pace } = now();
+    return pace === "fast" && item.kind === "exercise" && wholeSeries(item.exercise).length > 0;
+  };
   const hint = () => {
     const { item, pace } = now();
     if (item.kind === "jam") return t().jamTestHint;
     if (tempoOf(item, pace) !== null || pace === "once") return "";
-    return pace === "fast" ? t().playFast : t().playSlow;
+    if (pace !== "fast") return t().playSlow;
+    return isWhole() ? t().playWhole : t().playFast;
   };
   const text = () => (now().pace === "wrong" ? mistakeOf(now().item) : hint());
   const title = () => paceName(now().item, now().pace, tempoOf(now().item, now().pace));
@@ -326,10 +334,22 @@ export function TrialRound(props: {
         />
       );
     }
+    if (isWhole()) {
+      return (
+        <Whole
+          {...{ exercise, listening, onPass }}
+          title={title()}
+          onStart={film}
+          onSkip={skip}
+          onFinish={onStop}
+        />
+      );
+    }
     const { session, finish } = watchAnswers();
     return (
       <Practice
         {...{ exercise, listening, session }}
+        quick={pace === "fast"}
         past={{ ...NO_PAST, passed: pace === "fast", isEvaluated: true }}
         limit={{ ms: LONGEST_MS, answers: ANSWERS, early: false }}
         onLimit={finish}

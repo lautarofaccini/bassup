@@ -15,6 +15,11 @@ export function SaveFiles(props: {
   files: () => readonly FileToSave[];
   /** Instead of `files` for a folder: they take a while to make, and cannot be shared. */
   slow?: () => AsyncIterable<FileToSave>;
+  /** On the button, instead of "save everything". */
+  label?: string;
+  /** Another one next to it already tells the folder. */
+  plain?: boolean;
+  onSaved?: () => void;
 }) {
   const [message, setMessage] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -39,10 +44,17 @@ export function SaveFiles(props: {
     run(async () => {
       const saved = await saveFiles(props.slow ?? props.files());
       if (!saved) return null;
+      props.onSaved?.();
       if (isDesktop()) mutate(saved.folder);
       return saved.folder ? t().savedIn(saved.folder) : t().saved;
     });
-  const share = () => run(async () => ((await shareFiles(props.files())) ? t().shared : null));
+  const share = () =>
+    run(async () => {
+      if (!(await shareFiles(props.files()))) return null;
+      props.onSaved?.();
+      return t().shared;
+    });
+  const label = () => props.label ?? t().saveAll;
 
   return (
     <>
@@ -50,7 +62,7 @@ export function SaveFiles(props: {
         when={!props.slow && canShare(props.files())}
         fallback={
           <button type="button" class="primary" disabled={busy()} onClick={save}>
-            {t().saveAll}
+            {label()}
           </button>
         }
       >
@@ -58,10 +70,10 @@ export function SaveFiles(props: {
           {t().share}
         </button>
         <button type="button" disabled={busy()} onClick={save}>
-          {t().saveAll}
+          {label()}
         </button>
       </Show>
-      <Show when={folder()}>
+      <Show when={!props.plain && folder()}>
         <button
           type="button"
           disabled={busy()}
@@ -70,7 +82,9 @@ export function SaveFiles(props: {
           {t().changeFolder}
         </button>
       </Show>
-      <small role="status">{message() || (folder() ? t().savesIn(folder() ?? "") : "")}</small>
+      <small role="status">
+        {message() || (folder() && !props.plain ? t().savesIn(folder() ?? "") : "")}
+      </small>
     </>
   );
 }

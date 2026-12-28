@@ -7,7 +7,6 @@ import {
   type FittedChord,
   gridOf,
   hearStrums,
-  hzToMidi,
   isOnTime,
   judgeLegato,
   judgeTempo,
@@ -41,6 +40,7 @@ import { fingersOf } from "./fingering.ts";
 import { HandsFree } from "./HandsFree.tsx";
 import { HelpButton } from "./Help.tsx";
 import { Icon, IconButton } from "./icons.tsx";
+import { heardA4, knowNote, noteOf } from "./intonation.ts";
 import { onToggle } from "./keys.ts";
 import { Level } from "./Level.tsx";
 import { type Listening, whenStill } from "./listen.ts";
@@ -187,7 +187,7 @@ export function Tempo(props: {
   /** Who never played it sees first how it goes. */
   let isShown = test ? !test.shows : Boolean(props.assess) || past.passed || past.runs.length > 0;
   let tested: PassResult | null = null;
-  let played: { attack: number; midi: number }[] = [];
+  let played: { attack: number; midi: number; hz: number }[] = [];
   /** Every pluck, whether its note was heard or not. */
   let attacks: number[] = [];
   let tries = 0;
@@ -340,8 +340,13 @@ export function Tempo(props: {
         setCurrent(Math.min(places - 1, Math.floor(passed)));
         if (now > toldUntil) setWrong(null);
       }
-      if (now < ending) frame = requestAnimationFrame(follow);
-      else if (isLegato) {
+      if (now < ending) {
+        frame = requestAnimationFrame(follow);
+        return;
+      }
+      // By now it is known how the instrument is tuned.
+      played = played.map((note) => ({ ...note, midi: noteOf(note.hz, isOfSeries) }));
+      if (isLegato) {
         void recognizeBetween(listening, first - EARLY, ending)
           .catch(() => null)
           .then((events) => finish(played, events));
@@ -482,7 +487,7 @@ export function Tempo(props: {
     if (sound) {
       const { samples, sampleRate } = sound;
       const plucks = attacks.map((attack) => attack - from);
-      return hearStrums(samples, sampleRate, tuned.a4Hz, chords, plucks).map(({ at, chord }) => ({
+      return hearStrums(samples, sampleRate, heardA4(), chords, plucks).map(({ at, chord }) => ({
         attack: from + at,
         midi: chord ?? NO_CHORD,
       }));
@@ -562,13 +567,19 @@ export function Tempo(props: {
   const toggle = () => (phase() === "paused" ? prepare() : pause());
   onToggle(toggle, () => phase() === "paused" || phase() === "yours");
 
+  const isOfSeries = (midi: number) =>
+    series().some(({ pitchClass, shape }) =>
+      shape ? has(shape, midi) : pitchClass === pitchClassOf(midi),
+    );
+
   /** Tells a note that is not one of those around this moment. */
-  function check(midi: number, clarity: number) {
+  function check(midi: number, { hz, clarity }: HeardNote) {
     // While others ring the detector is not sure: it is heard again at the end.
     if (series()[0]?.shape || isHeld()) return;
     const at = now();
     const near = series().slice(Math.max(0, at - 1), at + 2);
     if (near.some(({ pitchClass }) => pitchClass === pitchClassOf(midi))) {
+      knowNote(hz, midi);
       setWrong(null);
       setHit(nearest);
       return;
@@ -599,17 +610,14 @@ export function Tempo(props: {
   );
   onCleanup(
     input.onNote((note: HeardNote) => {
-      const midi = Math.round(hzToMidi(note.hz, tuned.a4Hz));
-      played.push({ attack: note.attack, midi });
+      const midi = noteOf(note.hz, isOfSeries);
+      played.push({ attack: note.attack, midi, hz: note.hz });
       if (note.attack < deafUntil) return;
       if (phase() === "yours") return prepare();
       if (phase() === "paused" || phase() === "example") return;
       // During a series, quick repeated notes may be the exercise.
-      const isAsked = series().some(({ pitchClass, shape }) =>
-        shape ? has(shape, midi) : pitchClass === pitchClassOf(midi),
-      );
-      if (!(phase() === "run" && isAsked) && orderOf(midi, note.attack)) skip();
-      else if (phase() === "run") check(midi, note.clarity);
+      if (!(phase() === "run" && isOfSeries(midi)) && orderOf(midi, note.attack)) skip();
+      else if (phase() === "run") check(midi, note);
     }),
   );
   onCleanup(halt);

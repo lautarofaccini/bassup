@@ -164,8 +164,14 @@ pub fn recordings(folder: &Path) -> Result<Report, String> {
     let mut report = Report::new();
     let mut recorded: BTreeMap<String, Score> = BTreeMap::new();
     for path in fixture::find(folder)? {
-        let (input, score) = fixture::measure(&path)?;
-        recorded.entry(input).or_default().add(score);
+        let recording = fixture::read(&path)?;
+        let alone = format!("{} / after a silence", recording.input);
+        recorded
+            .entry(alone)
+            .or_default()
+            .add(recording.score_alone());
+        let input = recording.input.clone();
+        recorded.entry(input).or_default().add(recording.score());
     }
     for (input, score) in &recorded {
         report.insert(format!("recorded / {input}"), Stats::from(score));
