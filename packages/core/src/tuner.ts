@@ -61,6 +61,8 @@ export function tunerRange(strings: readonly { readonly midi: number }[]): [numb
 const HARMONICS = [12, 19, 24];
 /** Between two readings the same string does not move more than this. */
 const MOVES = 1;
+/** Readings that may come before the note that they belong to is known. */
+const EARLY = 4;
 
 /**
  * Follows the string that was plucked. As it rings, the microphone of a phone loses the lowest
@@ -68,18 +70,36 @@ const MOVES = 1;
  */
 export function createStringFollower() {
   let note: number | null = null;
+  /** It was read at its own pitch, and not only through its harmonics. */
+  let isRead = false;
+  let latest: number[] = [];
+  const isHarmonic = (midi: number) =>
+    isRead && HARMONICS.some((up) => Math.abs(midi - up - (note ?? midi)) <= MOVES);
+  function set(midi: number) {
+    note = midi;
+    isRead = latest.some((each) => Math.abs(each - midi) <= MOVES);
+  }
   return {
-    pluck(midi: number) {
-      note = midi;
+    /** A note was heard. Without a louder sound, a harmonic is what is left of the string. */
+    pluck(midi: number, isLouder = true): boolean {
+      if (!isLouder && isHarmonic(midi)) return false;
+      set(midi);
+      return true;
+    },
+    /** What the latest pluck was, for sure. By then its lowest part may be lost. */
+    settle(midi: number) {
+      if (!isHarmonic(midi)) set(midi);
     },
     /** The pitch of the string, or null when it is something else that sounds. */
     read(midi: number): number | null {
+      latest = [...latest, midi].slice(-EARLY);
       if (note === null) return midi;
       const before = note;
       const real = [0, ...HARMONICS]
         .map((up) => midi - up)
         .find((each) => Math.abs(each - before) <= MOVES);
       if (real === undefined) return null;
+      if (real === midi) isRead = true;
       note = real;
       return real;
     },

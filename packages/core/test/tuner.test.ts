@@ -31,6 +31,30 @@ test("a low string that loses its lowest part is still the same string", () => {
   expect(string.read(45.05)).toBeCloseTo(33.05);
 });
 
+test("a harmonic that is heard later does not change the string", () => {
+  const string = createStringFollower();
+  string.pluck(27.55);
+  string.read(27.55);
+  string.settle(39.55);
+  expect(string.read(39.55)).toBeCloseTo(27.55);
+  expect(string.pluck(39.55, false)).toBe(false);
+  expect(string.read(39.55)).toBeCloseTo(27.55);
+  // Also when it was read before the note was known.
+  const late = createStringFollower();
+  late.read(27.55);
+  late.pluck(27.55);
+  late.settle(39.55);
+  expect(late.read(39.55)).toBeCloseTo(27.55);
+  // It was plucked: on a guitar, the highest string is two octaves over the lowest.
+  expect(string.pluck(51.5, true)).toBe(true);
+  expect(string.read(51.5)).toBe(51.5);
+  // The first guess was wrong: nothing sounded there.
+  const wrong = createStringFollower();
+  wrong.pluck(28);
+  wrong.settle(40);
+  expect(wrong.read(40.02)).toBeCloseTo(40.02);
+});
+
 test("a string is out of tune when several notes agree", () => {
   expect(isOutOfTune([40, 45, 38])).toBe(false);
   expect(isOutOfTune([0, 40, 45, 38, 41])).toBe(true);
