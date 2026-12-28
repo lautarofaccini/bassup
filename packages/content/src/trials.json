@@ -515,6 +515,13 @@
       }
     },
     {
+      "id": "clear",
+      "text": {
+        "es": "Mientras tocás, ¿se entiende siempre qué nota va y a qué ritmo?",
+        "en": "While you play, is it always clear which note comes and at what pace?"
+      }
+    },
+    {
       "id": "fingers",
       "text": {
         "es": "¿Los dedos que propone en las tablaturas son cómodos?",

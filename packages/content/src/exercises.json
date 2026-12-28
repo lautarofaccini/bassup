@@ -333,6 +333,198 @@
     ]
   },
   {
+    "id": "pentatonic-position",
+    "module": "scales",
+    "name": {
+      "es": "Pentatónicas en todas las cuerdas",
+      "en": "Pentatonics on every string"
+    },
+    "kind": "pattern",
+    "back": true,
+    "reach": "position",
+    "patterns": [
+      {
+        "id": "minor-pentatonic",
+        "semitones": [3, 5, 7, 10, 12]
+      },
+      {
+        "id": "major-pentatonic",
+        "semitones": [2, 4, 7, 9, 12]
+      }
+    ]
+  },
+  {
+    "id": "major-position",
+    "module": "scales",
+    "name": {
+      "es": "Escala mayor en todas las cuerdas",
+      "en": "Major scale on every string"
+    },
+    "kind": "pattern",
+    "back": true,
+    "reach": "position",
+    "patterns": [
+      {
+        "id": "major-scale",
+        "semitones": [2, 4, 5, 7, 9, 11, 12]
+      }
+    ]
+  },
+  {
+    "id": "minor-position",
+    "module": "scales",
+    "name": {
+      "es": "Escala menor en todas las cuerdas",
+      "en": "Minor scale on every string"
+    },
+    "kind": "pattern",
+    "back": true,
+    "reach": "position",
+    "patterns": [
+      {
+        "id": "minor-scale",
+        "semitones": [2, 3, 5, 7, 8, 10, 12]
+      }
+    ]
+  },
+  {
+    "id": "blues-position",
+    "module": "scales",
+    "name": {
+      "es": "Escala de blues en todas las cuerdas",
+      "en": "Blues scale on every string"
+    },
+    "kind": "pattern",
+    "back": true,
+    "reach": "position",
+    "patterns": [
+      {
+        "id": "blues",
+        "semitones": [3, 5, 6, 7, 10, 12]
+      }
+    ]
+  },
+  {
+    "id": "scale-thirds",
+    "module": "scales",
+    "name": {
+      "es": "Escala mayor por terceras",
+      "en": "Major scale in thirds"
+    },
+    "kind": "pattern",
+    "back": true,
+    "sequence": "thirds",
+    "patterns": [
+      {
+        "id": "major-scale",
+        "semitones": [2, 4, 5, 7, 9, 11, 12]
+      }
+    ]
+  },
+  {
+    "id": "scale-fours",
+    "module": "scales",
+    "name": {
+      "es": "Escalas de a cuatro notas",
+      "en": "Scales in groups of four"
+    },
+    "kind": "pattern",
+    "back": false,
+    "sequence": "fours",
+    "patterns": [
+      {
+        "id": "major-scale",
+        "semitones": [2, 4, 5, 7, 9, 11, 12]
+      },
+      {
+        "id": "minor-scale",
+        "semitones": [2, 3, 5, 7, 8, 10, 12]
+      }
+    ]
+  },
+  {
+    "id": "scale-one-string",
+    "module": "scales",
+    "name": {
+      "es": "Escala mayor por una sola cuerda",
+      "en": "Major scale on a single string"
+    },
+    "kind": "pattern",
+    "back": true,
+    "reach": "string",
+    "patterns": [
+      {
+        "id": "major-scale",
+        "semitones": [2, 4, 5, 7, 9, 11, 12]
+      }
+    ]
+  },
+  {
+    "id": "two-octaves",
+    "module": "scales",
+    "name": {
+      "es": "Escalas en dos octavas",
+      "en": "Scales in two octaves"
+    },
+    "kind": "pattern",
+    "back": true,
+    "reach": "twoOctaves",
+    "patterns": [
+      {
+        "id": "major-scale",
+        "semitones": [2, 4, 5, 7, 9, 11, 12]
+      },
+      {
+        "id": "minor-scale",
+        "semitones": [2, 3, 5, 7, 8, 10, 12]
+      }
+    ]
+  },
+  {
+    "id": "harmonic-minor",
+    "module": "scales",
+    "name": {
+      "es": "Menor armónica",
+      "en": "Harmonic minor"
+    },
+    "kind": "pattern",
+    "back": true,
+    "patterns": [
+      {
+        "id": "harmonic-minor",
+        "semitones": [2, 3, 5, 7, 8, 11, 12]
+      }
+    ]
+  },
+  {
+    "id": "modes",
+    "module": "scales",
+    "name": {
+      "es": "Modos",
+      "en": "Modes"
+    },
+    "kind": "pattern",
+    "back": true,
+    "patterns": [
+      {
+        "id": "dorian",
+        "semitones": [2, 3, 5, 7, 9, 10, 12]
+      },
+      {
+        "id": "mixolydian",
+        "semitones": [2, 4, 5, 7, 9, 10, 12]
+      },
+      {
+        "id": "phrygian",
+        "semitones": [1, 3, 5, 7, 8, 10, 12]
+      },
+      {
+        "id": "lydian",
+        "semitones": [2, 4, 6, 7, 9, 11, 12]
+      }
+    ]
+  },
+  {
     "id": "seventh-chords",
     "module": "chords",
     "name": {
@@ -587,6 +779,48 @@
     },
     "kind": "pattern",
     "back": true,
+    "patterns": [
+      {
+        "id": "major-scale",
+        "semitones": [2, 4, 5, 7, 9, 11, 12]
+      }
+    ]
+  },
+  {
+    "id": "tempo-position",
+    "module": "speed",
+    "name": {
+      "es": "Escala mayor en todas las cuerdas, en corcheas",
+      "en": "Major scale on every string, in eighth notes"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "pattern",
+    "back": true,
+    "reach": "position",
+    "patterns": [
+      {
+        "id": "major-scale",
+        "semitones": [2, 4, 5, 7, 9, 11, 12]
+      }
+    ]
+  },
+  {
+    "id": "tempo-thirds",
+    "module": "speed",
+    "name": {
+      "es": "Escala mayor por terceras, en corcheas",
+      "en": "Major scale in thirds, in eighth notes"
+    },
+    "tempo": {
+      "bpm": 60,
+      "notesPerBeat": 2
+    },
+    "kind": "pattern",
+    "back": true,
+    "sequence": "thirds",
     "patterns": [
       {
         "id": "major-scale",

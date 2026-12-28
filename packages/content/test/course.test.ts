@@ -88,8 +88,10 @@ function student(
         if (step.guided) {
           // The strings of a chord are one thing to learn.
           if (step.first) isUseful = false;
+          // Each part is seen by itself, and the player starts it.
+          if (step.first && !step.last) fresh = 0;
           isUseful ||= !asked.has(lesson(step));
-          if (step.last && wasPassed && !isUseful) shownAgain.add(lesson(step));
+          if (step.last && wasPassed && !isUseful && !step.rehearsal) shownAgain.add(lesson(step));
           if (!seen.has(lesson(step))) fresh++;
           seen.add(lesson(step));
           if (!isWhole && fresh > 4) wrong.add(`many new notes at once: ${lesson(step)}`);

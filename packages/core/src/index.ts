@@ -27,6 +27,7 @@ export * from "./plucking.ts";
 export * from "./repeats.ts";
 export * from "./riff.ts";
 export * from "./ringing.ts";
+export * from "./scale-shapes.ts";
 export * from "./skill.ts";
 export * from "./song.ts";
 export * from "./strums.ts";

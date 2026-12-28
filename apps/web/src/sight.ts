@@ -7,6 +7,7 @@ import {
   type NeckView,
   openCamera,
   openHands,
+  type Tip,
   type Tips,
   type Touch,
   watchNeck,
@@ -143,7 +144,8 @@ export function openSight(now: () => number, seconds: number, hands: 1 | 2 = 1):
         const current = view;
         if (current && around) {
           const found = finder.find(video, around, from).filter((tips) => isOnNeck(current, tips));
-          seen.push({ at, hands: found.map((tips) => tips.map((tip) => current.spotOf(tip))) });
+          const spotOf = (tip: Tip) => ({ ...current.spotOf(tip), bend: tip.bend });
+          seen.push({ at, hands: found.map((tips) => tips.map(spotOf)) });
           if ((seen[0]?.at ?? at) < at - 2 * seconds) {
             seen = seen.filter((frame) => frame.at > at - seconds);
           }

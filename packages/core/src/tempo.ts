@@ -17,6 +17,8 @@ export interface TempoResult {
     readonly right: boolean;
     /** Late is positive. Null when it was not played, or was another note. */
     readonly lateMs: number | null;
+    /** Close enough to the pulse. */
+    readonly onTime: boolean;
   }[];
   readonly right: number;
   /** Notes close enough to the pulse. */
@@ -108,6 +110,7 @@ export function judgeTempo(
     notes: late.map((each) => ({
       right: each !== null,
       lateMs: each === null ? null : Math.round(1000 * each),
+      onTime: each !== null && Math.abs(each) <= tolerance,
     })),
     right: heard.length,
     steady,
@@ -118,6 +121,51 @@ export function judgeTempo(
     clean: asked.length > 0 && mistakes <= MISTAKES * asked.length,
     perfect: asked.length > 0 && mistakes === 0,
   };
+}
+
+/** What was played instead of each note that is missing. Null when there was nothing. */
+export function playedInstead(
+  asked: readonly TempoNote[],
+  played: readonly PlayedNote[],
+  { notes, offset }: TempoResult,
+  spacing: number,
+): (number | null)[] {
+  const isAsked = (note: PlayedNote) =>
+    asked.some(
+      ({ at, pitchClass }, i) =>
+        notes[i]?.right &&
+        pitchClassOf(note.midi) === pitchClass &&
+        Math.abs(note.attack - at - offset) < spacing / 2,
+    );
+  const others = played.filter((note) => !isAsked(note));
+  return asked.map(({ at }, i) => {
+    if (notes[i]?.right) return null;
+    const away = (note: PlayedNote) => Math.abs(note.attack - at - offset);
+    const [nearest] = others
+      .filter((note) => away(note) < spacing / 2)
+      .toSorted((a, b) => away(a) - away(b));
+    return nearest?.midi ?? null;
+  });
+}
+
+/** How far from what is asked it has to be to say that the pace was another one. */
+const [SLOWER, FASTER] = [1.6, 0.62];
+
+/**
+ * How many notes went in each beat, when they were not those that were asked: who plays one
+ * for each click where two go hears why nothing matched. Null when the pace was right.
+ */
+export function paceOf(
+  played: readonly PlayedNote[],
+  spacing: number,
+  notesPerBeat: number,
+): number | null {
+  if (played.length < 3) return null;
+  const gaps = played.slice(1).map(({ attack }, i) => attack - (played[i]?.attack ?? attack));
+  const times = median(gaps) / spacing;
+  if (times > FASTER && times < SLOWER) return null;
+  const pace = Math.round(notesPerBeat / times);
+  return pace >= 1 && pace !== notesPerBeat ? pace : null;
 }
 
 export interface TempoLevel {

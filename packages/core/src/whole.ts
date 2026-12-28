@@ -23,11 +23,8 @@ export interface WholeResult {
 export const isStepNote = ({ pitchClass }: Step, played: number): boolean =>
   pitchClassOf(played) === pitchClass;
 
-/**
- * Compares a series with what was played, without a metronome. A missed note, or one more, does
- * not make the rest wrong: it goes on from the closest place.
- */
-export function judgeWhole(steps: readonly Step[], played: readonly LiveNote[]): WholeResult {
+/** How to tell what a note and a step cost. */
+function pricesOf(steps: readonly Step[], played: readonly LiveNote[]) {
   const isRight = (step: number, note: number) => {
     const [asked, heard] = [steps[step], played[note]];
     return asked !== undefined && heard !== undefined && isStepNote(asked, heard.midi);
@@ -38,25 +35,40 @@ export function judgeWhole(steps: readonly Step[], played: readonly LiveNote[]):
       before !== undefined && now?.midi === before.midi && now.attack - before.attack < RINGS;
     return isSame ? 0 : EXTRA;
   };
-  // cost[note][step]: the cheapest way to explain so many notes with so many steps.
-  const cost = [[0]];
-  for (let step = 1; step <= steps.length; step++) cost[0]?.push(step * LOST);
-  const at = (note: number, step: number) => cost[note]?.[step] ?? Number.POSITIVE_INFINITY;
-  const pairs = (note: number, step: number) =>
-    at(note - 1, step - 1) + (isRight(step - 1, note - 1) ? 0 : OTHER);
+  return { isRight, extraCost };
+}
+
+/** costs[note][step]: the cheapest way to explain so many notes with so many steps. */
+function costsOf(steps: readonly Step[], played: readonly LiveNote[]): number[][] {
+  const { isRight, extraCost } = pricesOf(steps, played);
+  const costs = [Array.from({ length: steps.length + 1 }, (_, step) => step * LOST)];
   for (let note = 1; note <= played.length; note++) {
-    const row = [at(note - 1, 0) + extraCost(note - 1)];
-    cost.push(row);
+    const above = costs[note - 1] ?? [];
+    const row = [(above[0] ?? 0) + extraCost(note - 1)];
+    costs.push(row);
     for (let step = 1; step <= steps.length; step++) {
       row.push(
         Math.min(
-          pairs(note, step),
-          at(note - 1, step) + extraCost(note - 1),
+          (above[step - 1] ?? 0) + (isRight(step - 1, note - 1) ? 0 : OTHER),
+          (above[step] ?? 0) + extraCost(note - 1),
           (row[step - 1] ?? 0) + LOST,
         ),
       );
     }
   }
+  return costs;
+}
+
+/**
+ * Compares a series with what was played, without a metronome. A missed note, or one more, does
+ * not make the rest wrong: it goes on from the closest place.
+ */
+export function judgeWhole(steps: readonly Step[], played: readonly LiveNote[]): WholeResult {
+  const { isRight, extraCost } = pricesOf(steps, played);
+  const cost = costsOf(steps, played);
+  const at = (note: number, step: number) => cost[note]?.[step] ?? Number.POSITIVE_INFINITY;
+  const pairs = (note: number, step: number) =>
+    at(note - 1, step - 1) + (isRight(step - 1, note - 1) ? 0 : OTHER);
   // While it is played, the steps that are left are not lost.
   const last = cost.at(-1) ?? [];
   const reached = last.reduce((best, each, step) => (each < (last[best] ?? 0) ? step : best), 0);
@@ -78,6 +90,33 @@ export function judgeWhole(steps: readonly Step[], played: readonly LiveNote[]):
     extra,
     reached,
   };
+}
+
+/** Leaving out what was played before or after costs a little: once, whatever it is. */
+const APART = 0.2;
+/** A try has at least this part of the notes of the series. */
+const A_TRY = 0.5;
+
+/**
+ * Who starts again, or goes on playing after the end, is judged by the best time that they
+ * went through the series: from which note, and up to which one.
+ */
+export function bestTry(steps: readonly Step[], played: readonly LiveNote[]): [number, number] {
+  const least = Math.max(1, Math.floor(A_TRY * steps.length));
+  let best: [number, number] = [0, played.length];
+  let cheapest = Number.POSITIVE_INFINITY;
+  for (let from = 0; from <= played.length - least; from++) {
+    const costs = costsOf(steps, played.slice(from));
+    for (let count = least; count < costs.length; count++) {
+      const to = from + count;
+      const cost =
+        (costs[count]?.at(-1) ?? 0) + (from > 0 ? APART : 0) + (to < played.length ? APART : 0);
+      if (cost >= cheapest - 1e-9) continue;
+      cheapest = cost;
+      best = [from, to];
+    }
+  }
+  return best;
 }
 
 /** Of the usual time between two notes, and its limits in seconds. */

@@ -33,6 +33,8 @@ export function Stage(props: {
 }
 
 const HEIGHTS = [52, 62, 56, 40];
+/** Beats in each bar. */
+const BAR = 4;
 
 /** A hand, as a bar for each finger. Those to use are filled. */
 function Hand(props: { fingers: number; now: readonly number[]; name: string }) {
@@ -155,8 +157,9 @@ export function Panel(props: {
         <Show when={icon()}>{(name) => <Icon name={name()} />}</Show>
       </div>
       <p class="feedback" classList={{ "hidden-text": !props.note }}>
-        {props.quiet}
-        <Show when={props.quiet && props.note}> </Show>
+        <Show when={props.quiet}>
+          <span class={props.note ? "hidden-text" : undefined}>{props.quiet}</span>
+        </Show>
         {props.note}
       </p>
     </div>
@@ -196,6 +199,33 @@ export function Count(props: { beats: number; now: number }) {
     <span class="count-in" aria-hidden="true">
       <For each={Array.from({ length: props.beats }, (_, i) => i)}>
         {(i) => <b classList={{ on: i <= props.now }}>{i + 1}</b>}
+      </For>
+    </span>
+  );
+}
+
+/** A bar with its beats and what goes between them: "1 y 2 y 3 y 4 y". It moves with the click. */
+export function Beats(props: {
+  /** Places in each beat. */
+  parts: number;
+  /** The place that is on, from the start of a bar. Null when nothing moves. */
+  now: number | null;
+}) {
+  const places = () => Array.from({ length: BAR * props.parts }, (_, i) => i);
+  const isOn = (place: number) =>
+    props.now !== null &&
+    place === ((props.now % (BAR * props.parts)) + BAR * props.parts) % (BAR * props.parts);
+  return (
+    <span class="beats" style={{ "--parts": props.parts }} aria-hidden="true">
+      <For each={places()}>
+        {(place) => {
+          const within = place % props.parts;
+          return within === 0 ? (
+            <b classList={{ on: isOn(place) }}>{place / props.parts + 1}</b>
+          ) : (
+            <i classList={{ on: isOn(place) }}>{t().offbeats[props.parts]?.[within - 1] ?? "·"}</i>
+          );
+        }}
       </For>
     </span>
   );

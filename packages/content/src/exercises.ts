@@ -1,4 +1,4 @@
-import type { ExerciseSpec } from "@bassup/core";
+import { type ExerciseSpec, REACHES, type Sequence } from "@bassup/core";
 import * as v from "valibot";
 import { chordLibrary } from "./chords.ts";
 import exercises from "./exercises.json" with { type: "json" };
@@ -165,6 +165,8 @@ export const exerciseLibrarySchema = v.pipe(
         patterns: v.pipe(v.array(pattern), v.minLength(1)),
         back: v.optional(v.boolean(), false),
         fromRoot: v.optional(v.boolean(), false),
+        reach: v.optional(v.picklist(REACHES)),
+        sequence: v.optional(v.picklist(["thirds", "fours"] satisfies Sequence[])),
       }),
     ]),
   ),

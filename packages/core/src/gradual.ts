@@ -37,23 +37,23 @@ const asSeries = (notes: readonly Step[], how: Partial<Step> = {}): Step[] =>
 
 /** Right after seeing it: it is not known yet. */
 const REHEARSED = { rehearsal: true };
+/** The parts that were just learned, in a row and still in sight. */
+const JOINED = { rehearsal: true, guided: true };
 const PARTIAL = { partial: true };
 
-/** Each part is shown and played, then asked, and then asked with the one before. */
+/** Each part is shown and played, and then with the one before. From memory, only the whole. */
 function teachSeries(notes: readonly Note[]): Step[] {
   const isRoundTrip =
     notes.length > 2 &&
     notes.every(({ shown }, i) => samePlace(shown, notes[notes.length - 1 - i]?.shown));
   // The way back has nothing new.
   const parts = inParts(isRoundTrip ? notes.slice(0, Math.ceil(notes.length / 2)) : notes);
-  const isWhole = parts.length === 1 && !isRoundTrip;
+  if (parts.length === 1) return [...asSeries(shownOf(notes)), ...askedOf(notes)];
   const steps = parts.flatMap((part, i) => {
     const before = parts[i - 1];
-    const both = before && (parts.length > 2 || isRoundTrip) ? [...before, ...part] : [];
     return [
       ...asSeries(shownOf(part)),
-      ...(isWhole ? [] : asSeries(askedOf(part), REHEARSED)),
-      ...asSeries(askedOf(both), PARTIAL),
+      ...asSeries(shownOf(before ? [...before, ...part] : []), JOINED),
     ];
   });
   return [...steps, ...askedOf(notes)];
@@ -110,13 +110,15 @@ export function littleByLittle(
       return same && samePlace(note, same) ? [{ shown: note, asked: same }] : [];
     });
     const isLesson = 2 * shown.length === block.length && notes.length === shown.length;
-    const shapes = shown.flatMap((note) => shapeOf(note) ?? []);
-    const isShapeKnown = shapes.length > 0 && shapes.every((shape) => learned.has(shape));
+    // The same scale is another shape when it starts somewhere else.
+    const isShape = shown.some((note) => shapeOf(note) !== null);
+    const shape = shown.map(lessonOf).join(" ");
+    const isShapeKnown = isShape && learned.has(shape);
     if (!isLesson || isShapeKnown || shown.every(isKnown)) {
       out.push(...block);
       continue;
     }
-    for (const shape of shapes) learned.add(shape);
+    learned.add(shape);
     const isPlain = shown.every(({ first, last }) => first && last);
     out.push(...(isPlain ? teachNotes(notes) : teachSeries(notes)));
   }
@@ -134,6 +136,7 @@ export function lessonAgain(steps: readonly Step[], missed: number): Step[] | nu
     (before, i) =>
       i < missed &&
       before.guided &&
+      !before.rehearsal &&
       before.pattern === step?.pattern &&
       before.root === step.root &&
       samePlace(before, step),
@@ -151,7 +154,8 @@ export function lessonAgain(steps: readonly Step[], missed: number): Step[] | nu
   }
   const from = steps.findLastIndex(({ first }, i) => i <= at && first);
   const last = steps.findIndex((each, i) => i >= at && each.last);
-  return steps.slice(from, last + 1 + (last + 1 - from));
+  const part = steps.slice(from, last + 1);
+  return [...part, ...part.map((each) => ({ ...each, ...REHEARSED, guided: false }))];
 }
 
 /** The strings of a chord, one by one, and then all of them. */

@@ -62,11 +62,8 @@ export function seeNote(
   places: readonly Position[],
 ): { place: Position | null; hand: number | null } {
   // That no finger is near does not tell that a string is open: it may be hidden.
-  const place = seePlace(
-    frames,
-    at,
-    places.filter(({ fret }) => fret > 0),
-  );
+  const touch = seePlace(frames, at, places);
+  const place = touch && touch.fret > 0 ? touch : null;
   return { place, hand: seeHand(frames, at) ?? handNear(frames, at) };
 }
 

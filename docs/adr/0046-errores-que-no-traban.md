@@ -46,7 +46,7 @@ Una nota perdida o mal leída trababa el ejercicio, también cuando se tocaba lo
 
 ### Cada parte se anuncia
 
-Antes de cada parte de una serie la pantalla dice, durante 1,6 s, si son **Notas nuevas**, si va **Otra vez** o si es **De memoria**, con el nombre de las notas y su lugar en el mástil. Quien ya sabe qué sigue toca y entra directo.
+Antes de cada parte de una serie la pantalla dice, durante 1,6 s, si son **Notas nuevas**, si va **Otra vez** o si es **De memoria**, con el nombre de las notas y su lugar en el mástil. Quien ya sabe qué sigue toca y entra directo. Desde el [ADR 0048](0048-la-pantalla-acompana.md) espera a la primera nota.
 
 ### Guardar solo lo nuevo
 

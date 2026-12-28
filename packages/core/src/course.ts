@@ -48,7 +48,8 @@ export function createCourse(whole: readonly Step[], start: Start) {
     for (let i = 0; i < steps.length; i++) {
       const step = now();
       if (!step?.guided && !step?.rehearsal && !step?.partial) return;
-      if (step.guided && step.first) {
+      // Parts that go together are as needed as each of them.
+      if (step.guided && step.first && !step.rehearsal) {
         const isNew = position < steps.length && isFirstTime(steps, position, isKnown);
         skipsHelp = help === "never" || (!isNew && !needsHelp(passed, answers));
       }

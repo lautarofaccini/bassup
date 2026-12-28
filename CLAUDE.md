@@ -64,6 +64,7 @@ Al terminar cada tarea, un hook (`.claude/hooks/check.mjs`) corre lint, tipos y 
 - El micrófono abierto es una entrada de primera clase, no un modo degradado (ADR 0001). También el de un celular, que corta los graves ([ADR 0044](docs/adr/0044-notas-con-celular.md)).
 - La app no marca un error si no está segura, y un error no suena. Sus sonidos van por encima de lo que se escucha del bajo.
 - Un error nunca traba un ejercicio, y lo rápido se corrige al final ([ADR 0046](docs/adr/0046-errores-que-no-traban.md)).
+- La pantalla espera a quien toca, dice cuántas notas van por golpe y explica cada error ([ADR 0048](docs/adr/0048-la-pantalla-acompana.md)).
 - Nada se pide de memoria sin haberlo tocado antes ([ADR 0045](docs/adr/0045-aprender-de-a-poco.md)).
 - Lo que falta probar con el bajo va al **Modo testeo** de la app ([ADR 0043](docs/adr/0043-modo-testeo-completo.md)). Un ejercicio nuevo entra solo; lo demás se agrega a `trials.json`, y se saca cuando está respondido. No frena el desarrollo; lo que muestren esas pruebas tiene prioridad.
 

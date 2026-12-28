@@ -1,6 +1,7 @@
 import type { HeardNote } from "@bassup/audio";
 import type { Exercise } from "@bassup/content";
 import {
+  bestTry,
   exerciseSteps,
   isStepNote,
   judgeWhole,
@@ -106,6 +107,8 @@ export function Whole(props: {
   let played: (LiveNote & { hz: number })[] = [];
   let attacks: number[] = [];
   let deafUntil = 0;
+  /** It got to the last note: nothing that sounds after it makes it longer. */
+  let isOver = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let frame = 0;
 
@@ -149,6 +152,7 @@ export function Whole(props: {
     halt();
     played = [];
     attacks = [];
+    isOver = false;
     deafUntil = input.now() + ECHO;
     setCurrent(0);
     setResult(null);
@@ -165,6 +169,7 @@ export function Whole(props: {
   function pluck(attack: number) {
     if (phase() === "yours" && attack > deafUntil) setPhase("run");
     if (phase() !== "run") return;
+    if (isOver) return;
     attacks.push(attack);
     wait(attack - (attacks[0] ?? attack) > LONGEST ? 0 : silenceAfter(attacks));
   }
@@ -184,7 +189,9 @@ export function Whole(props: {
       const answered = heard.lastIndexOf(played.length - 1);
       if (right[answered]) knowNote(note.hz, midi);
       const isEnd = reached === steps.length && right.at(-1) === true;
-      if (isEnd && played.length >= ALMOST * steps.length) wait(AFTER);
+      if (!isEnd || isOver || played.length < ALMOST * steps.length) return;
+      isOver = true;
+      wait(AFTER);
     }),
   );
 
@@ -211,7 +218,15 @@ export function Whole(props: {
     setPhase("reading");
     const span = [first - BEFORE, last + AFTER] as const;
     // By now it is known how the instrument is tuned.
-    const live = played.map((note) => ({ ...note, midi: noteOf(note.hz, isAsked) }));
+    const all = played.map((note) => ({ ...note, midi: noteOf(note.hz, isAsked) }));
+    // Who started again is judged by the best time.
+    const tried = bestTry(steps, all);
+    const live = all.slice(...tried);
+    const [from, to] = [live[0]?.attack ?? first, live.at(-1)?.attack ?? last];
+    const sounding = [
+      tried[0] > 0 ? from - BEFORE : span[0],
+      tried[1] < all.length ? to + BEFORE : span[1],
+    ] as const;
     const before = judgeWhole(steps, live);
     const times = timesOf(before.heard, live);
     const near = nearOf(times);
@@ -221,10 +236,11 @@ export function Whole(props: {
     const others = live.flatMap(({ attack }, i) => (before.heard.includes(i) ? [] : [attack]));
     const isBass = settings.instrument === "bass";
     const notes = isBass
-      ? await hearDoubts(input, span, live, [...lost, ...others], isRight)
+      ? await hearDoubts(input, sounding, live, [...lost, ...others], isRight)
       : live;
     if (phase() !== "reading") return;
     const { heard, right, extra } = judgeWhole(steps, notes);
+    const [start, end] = [notes[0]?.attack ?? first, notes.at(-1)?.attack ?? last];
     const judged = steps.map((_, i) => {
       const note = heard[i];
       const other = right[i] || note == null ? undefined : notes[note];
@@ -235,7 +251,7 @@ export function Whole(props: {
       };
     });
     const count = right.filter(Boolean).length;
-    const perSecond = last > first ? (steps.length - 1) / (last - first) : 0;
+    const perSecond = end > start ? (steps.length - 1) / (end - start) : 0;
     setResult({ notes: judged, right: count, extra, perSecond });
     setPhase("result");
     if (settings.sounds && isPerfect()) cues.play("right");
@@ -288,7 +304,12 @@ export function Whole(props: {
     if (phase() === "run") return t().goOn;
     if (!run) return t().recognizing;
     const unheard = run.notes.filter(({ right, played }) => !right && !played).length;
+    const missed = run.notes.findIndex(({ played }) => played !== null);
+    const [other, asked] = [run.notes[missed]?.played, steps[missed]];
     const parts = [t().notesPerSecond(run.perSecond.toLocaleString(settings.language, SPEED))];
+    if (other && asked) {
+      parts.push(t().noteInstead(missed + 1, shortName(other), noteName(asked.pitchClass)));
+    }
     if (unheard > 0) parts.push(t().notesUnheard(unheard));
     if (run.extra > 0) parts.push(t().extraNotes(run.extra));
     return parts.join(" · ");

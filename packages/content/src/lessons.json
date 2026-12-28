@@ -105,7 +105,7 @@
       "es": "Son escalas de cinco notas sin las distancias de un solo traste, así que casi todo suena bien. La menor es la base del rock y el blues.",
       "en": "Scales of five notes without one-fret distances, so almost everything sounds right. The minor one is the base of rock and blues."
     },
-    "exercises": ["pentatonics", "tempo-pentatonic"]
+    "exercises": ["pentatonics", "tempo-pentatonic", "pentatonic-position"]
   },
   {
     "id": "scales",
@@ -117,7 +117,13 @@
       "es": "Una escala es un camino de siete notas desde la tónica. La mayor avanza 2, 2, 1, 2, 2, 2 y 1 trastes. La menor cambia tres notas: b3, b6 y b7.",
       "en": "A scale is a path of seven notes from the root. The major one moves 2, 2, 1, 2, 2, 2 and 1 frets. The minor one changes three notes: b3, b6 and b7."
     },
-    "exercises": ["major-scale", "minor-scale", "major-from-root", "tempo-major-scale"]
+    "exercises": [
+      "major-scale",
+      "minor-scale",
+      "major-from-root",
+      "tempo-major-scale",
+      "minor-position"
+    ]
   },
   {
     "id": "blues",
@@ -129,7 +135,43 @@
       "es": "Es la pentatónica menor con una nota más, la b5. Esa nota suena tensa: se usa de paso.",
       "en": "The minor pentatonic with one more note, the b5. It sounds tense: use it on the way to another."
     },
-    "exercises": ["blues"]
+    "exercises": ["blues", "blues-position"]
+  },
+  {
+    "id": "positions",
+    "title": {
+      "es": "Toda la posición",
+      "en": "The whole position"
+    },
+    "text": {
+      "es": "Sin mover la mano hay más notas de la escala que las de una octava: sigue por las cuerdas que quedan. Aprendela entera, de la nota más grave a la más aguda.",
+      "en": "Without moving the hand there are more notes of the scale than an octave: it goes on over the other strings. Learn all of it, from the lowest note to the highest."
+    },
+    "exercises": ["major-position", "tempo-position", "two-octaves", "scale-one-string"]
+  },
+  {
+    "id": "sequences",
+    "title": {
+      "es": "Secuencias",
+      "en": "Sequences"
+    },
+    "text": {
+      "es": "Una escala casi nunca se toca en fila. Por terceras se saltea una nota: 1 3 2 4 3 5. De a cuatro, cada grupo empieza una nota más arriba: 1 2 3 4, 2 3 4 5.",
+      "en": "A scale is almost never played in a row. In thirds you skip a note: 1 3 2 4 3 5. In fours, each group starts one note higher: 1 2 3 4, 2 3 4 5."
+    },
+    "exercises": ["scale-thirds", "scale-fours", "tempo-thirds"]
+  },
+  {
+    "id": "modes",
+    "title": {
+      "es": "Modos",
+      "en": "Modes"
+    },
+    "text": {
+      "es": "Son escalas mayores o menores con una nota cambiada. Dórico: menor con 6. Frigio: menor con b2. Lidio: mayor con b5. Mixolidio: mayor con b7. La menor armónica es la menor con 7.",
+      "en": "Major or minor scales with one note changed. Dorian: minor with 6. Phrygian: minor with b2. Lydian: major with b5. Mixolydian: major with b7. The harmonic minor is the minor with 7."
+    },
+    "exercises": ["modes", "harmonic-minor"]
   },
   {
     "id": "sevenths",

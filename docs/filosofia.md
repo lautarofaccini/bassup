@@ -64,6 +64,9 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - **Un error nunca traba un ejercicio.** Si quien toca siguió, la app lo sigue.
 - **Lo que es de velocidad se toca entero y se corrige al final.** Lo que es de aprender una nota se corrige en el momento ([qué corrige cada ejercicio](adr/0046-errores-que-no-traban.md)).
 - **Cada parte nueva de un ejercicio se anuncia**: nadie tiene que adivinar que pasó a otra cosa.
+- **La pantalla va al ritmo de quien toca.** Una parte nueva espera a que se toque su primera nota. Mientras se toca solo se ve lo que hay que tocar ahora, y cuánto falta ([ADR 0048](adr/0048-la-pantalla-acompana.md)).
+- **Siempre se sabe cuántas notas van por golpe**, antes de empezar y mientras se toca. El golpe se oye y se ve, también en las demostraciones: si no, una síncopa no se entiende.
+- **Un error se explica**: qué se tocó, qué iba y para dónde queda, o si fue antes o tarde.
 - **Todo se muestra antes de pedirlo**, también lo rápido.
 - Ver una demostración y tocar son dos momentos distintos. La demostración se tiene que oír en cualquier parlante y muestra cuánto dura cada nota y dónde se apaga. Después, quien toca decide cuándo empezar, y el comienzo se anuncia con una cuenta y un cambio visible.
 - El afinador sigue midiendo una cuerda aunque ya esté afinada.
@@ -81,6 +84,7 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - El golpe muteado, sin nota, también es tocar. El slap queda para más adelante.
 - **Tablaturas:** se tiene que poder cargar una, practicarla entera o por secciones, y saber si se tocó bien. Practicarla cuenta para la racha y los objetivos.
 - **Improvisar:** tempo configurable, metrónomo, acompañamiento opcional (acordes de guitarra, y un bajo cuando se toca la guitarra), al azar o elegido, y una guía opcional con la tónica y el dibujo de la escala. Al terminar, la app escribe la tablatura, que se puede corregir **con el teclado**, escribiendo el traste en un campo, sin un botón por traste. La cámara tiene que ayudar a escribirla, y la app dice cuánto vio. Se elige qué parte guardar, y lo demás no ocupa lugar. También se guarda el video, si se quiere.
+- **Las escalas tienen profundidad.** Ir hasta la tónica y volver es solo el comienzo: siguen la posición completa, dos octavas, una sola cuerda, terceras, grupos de cuatro y modos.
 - El catálogo de ejercicios del libro es una referencia. Su texto no se copia ni se publica.
 
 ## Los dedos
@@ -101,6 +105,7 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 - En **Mi equipo** se elige qué micrófono y qué cámara usar.
 - **Cámara:** ubica el mástil sola, por sus puntos, trastes y cuerdas, y sabe en todo momento dónde está cada cosa. Tiene que servir para enseñar los dedos, no solo la cuerda y el traste. Los ejercicios la usan si está disponible; en «Una nota por todo el mástil» es imprescindible. Lo que ve cuenta: si la mano no se movió, la nota de otra cuerda no se acepta. Su imagen aparece solo mientras no encuentra el mástil, y se puede esconder y apagar.
 - **Celular acostado:** es la posición normal, porque así la cámara ve el mástil. La pantalla tiene que leerse de lejos sin que todo sea gigante ni quede apretado.
+- **Una mano apoyada no aprieta.** La cámara distingue el dedo que aprieta una cuerda del que la apaga. Si no está segura, vale lo que se pidió.
 - Las técnicas se reconocen con el sonido y con la cámara juntos: el sonido da las notas y la cámara, qué dedo o qué mano se movió, y hacia dónde. Cuando un dedo tapa a otro, el sonido dice qué traste es.
 
 ## Pruebas con el bajo

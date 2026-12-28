@@ -3,6 +3,7 @@ import { type Instrument, midiAt, type Position, positionsOf, type Tuning } from
 import { type Answer, fretsFor, judge, type NeckOptions, neckQuestions } from "./neck-map.ts";
 import { FOURTHS, neckRoute } from "./neck-route.ts";
 import { isNatural, type PitchClass, pitchClassOf } from "./notation.ts";
+import { inSequence, placeScale, type Reach, type Sequence } from "./scale-shapes.ts";
 import type { Technique } from "./technique.ts";
 
 /** What an exercise asks for. The content package has the list. */
@@ -66,6 +67,10 @@ export type ExerciseSpec =
       readonly back: boolean;
       /** Plays the root before each note. */
       readonly fromRoot: boolean;
+      /** Further than an octave. */
+      readonly reach?: Reach | undefined;
+      /** Not one after the other. */
+      readonly sequence?: Sequence | undefined;
     };
 
 export interface LegatoStep {
@@ -135,7 +140,7 @@ const DEGREES = ["1", "b2", "2", "b3", "3", "4", "b5", "5", "b6", "6", "b7", "7"
 
 /** Name of a distance to the root, as in "b3". The octave is 8. */
 export const degreeName = (semitones: number): string =>
-  semitones > 0 && semitones % 12 === 0 ? "8" : (DEGREES[semitones % 12] ?? "");
+  semitones > 0 && semitones % 12 === 0 ? "8" : (DEGREES[((semitones % 12) + 12) % 12] ?? "");
 
 type Draft = Partial<Step> & Pick<Step, "pitchClass">;
 
@@ -495,18 +500,22 @@ function stepsOf(
       );
     }
     case "pattern":
-      return roots.flatMap((root) =>
+      return roots.flatMap((root, turn) =>
         spec.patterns.flatMap((pattern) => {
-          const shape = shapeOf(instrument, tuning, strings, root, [0, ...pattern.semitones]);
+          const { reach, sequence } = spec;
+          const shape = reach
+            ? placeScale(instrument, tuning, strings, root, pattern.semitones, reach, turn)
+            : shapeOf(instrument, tuning, strings, root, [0, ...pattern.semitones]);
           if (!shape) return [];
+          const line = sequence ? inSequence(shape, sequence) : shape;
           const up = spec.fromRoot
             ? shape.slice(1).flatMap((each) => [...shape.slice(0, 1), each])
-            : shape;
+            : line;
           const around = shape.map((each) => each.position);
           const order = spec.back && !spec.fromRoot ? roundTrip(up) : up;
           return run(
             order.map(({ semitones, position }, i) => ({
-              pitchClass: (root + semitones) % 12,
+              pitchClass: pitchClassOf(root + semitones),
               semitones,
               pattern: pattern.id,
               root,
