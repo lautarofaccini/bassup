@@ -2049,6 +2049,84 @@ dialog::backdrop {
 .tested {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
 }
+.setup.choose {
+  max-width: 76rem;
+}
+.choose h2 {
+  font-size: 1.3rem;
+}
+.choose .row {
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+}
+.tested.fixed li {
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.4rem 0.7rem;
+  background: var(--soft);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.tested.fixed small {
+  display: block;
+}
+/* In one line that moves to the side, where there is little room. */
+.filters {
+  display: flex;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0.3rem;
+  border: 0;
+}
+.filters button {
+  flex: none;
+  min-height: 2.6rem;
+  padding: 0.3rem 0.8rem;
+}
+.choose > .actions {
+  position: sticky;
+  bottom: 0;
+  padding-block: 0.5rem;
+  background: var(--paper);
+}
+.choose .huge {
+  height: 4rem;
+}
+@media (max-height: 30rem), (min-width: 40rem) and (max-height: 50rem) and (min-aspect-ratio: 1) {
+  .setup.choose {
+    gap: clamp(0.3rem, 1.2vh, 0.7rem);
+    padding-block: 0.6rem;
+  }
+  .choose .icon-button {
+    height: 2.6rem;
+  }
+  .choose .filters button {
+    min-height: 2.2rem;
+    padding-block: 0.1rem;
+  }
+  .choose .tested {
+    gap: 0.35rem 0.5rem;
+  }
+  .choose .actions {
+    padding-block: 0.3rem 0.5rem;
+  }
+  .choose .huge {
+    height: 3rem;
+    font-size: 1.5rem;
+  }
+  .choose .huge .icon {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+}
+@media (min-width: 60rem) {
+  .filters {
+    flex-wrap: wrap;
+    overflow: visible;
+    padding: 0;
+  }
+}
 .test-sections button {
   width: 100%;
   height: 100%;

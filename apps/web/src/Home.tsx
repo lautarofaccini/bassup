@@ -68,7 +68,7 @@ function Hero(props: Moves) {
   );
 }
 
-/** Open it and play: the practice of today is one press away. */
+/** What today is about, and how long it takes. */
 export function Home(
   props: Moves & {
     error: string | null;
@@ -128,7 +128,7 @@ export function Home(
                   <Icon name={done ? "check" : "start"} />
                 </Show>
               </span>
-              <p>{bySong ? t().songGoal : exercise.name[settings.language]}</p>
+              <p>{bySong ? t().songGoal : (exercise?.name[settings.language] ?? t().freeGoal)}</p>
             </li>
           )}
         </For>

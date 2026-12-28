@@ -10,9 +10,11 @@ import {
   dailyGoals,
   type ExerciseHistory,
   goalSize,
+  hasFixed,
   hasSteps,
   stepStates,
   streak,
+  weakestFirst,
 } from "@bassup/core";
 import { SONG } from "@bassup/db";
 import { createMemo, createRoot } from "solid-js";
@@ -46,13 +48,15 @@ export function recentScore({ id }: Exercise): number | undefined {
   return past && past.asked > 0 ? Math.round((100 * past.right) / past.asked) : undefined;
 }
 
+const LATER = { passed: false, current: false } as const;
+
 /** What depends on what the player knows. */
 export function readLevels(passed: ReadonlySet<string>) {
   const playable = playableIds();
   const states = stepStates(disciplines(), passed, (id) => playable.has(id));
   const statesOf = ({ id }: DisciplineInfo) => states.get(id) ?? [];
-  const candidates = (past: readonly ExerciseHistory[]): Candidate[] =>
-    disciplines().flatMap((discipline) => {
+  const candidates = (past: readonly ExerciseHistory[]): Candidate[] => {
+    const ready = disciplines().flatMap((discipline) => {
       const now = statesOf(discipline);
       const next = discipline.steps[now.indexOf("open")]?.exercise;
       const known = discipline.steps
@@ -68,6 +72,15 @@ export function readLevels(passed: ReadonlySet<string>) {
           past: past.find(({ exerciseId }) => exerciseId === id),
         }));
     });
+    // What comes later on counts too, once the player tried it.
+    const early = past.flatMap((each): Candidate[] => {
+      const exercise = exerciseOf(each.exerciseId);
+      if (!exercise || !playable.has(exercise.id)) return [];
+      if (ready.some(({ id }) => id === exercise.id)) return [];
+      return [{ ...LATER, id: exercise.id, module: exercise.module, past: each }];
+    });
+    return [...ready, ...early];
+  };
   /** Steps known, whatever their order. */
   const doneOf = (discipline: DisciplineInfo) =>
     statesOf(discipline).filter((state) => state === "done").length;
@@ -103,7 +116,9 @@ export const passedIds = ({ journey }: Training) =>
   new Set(journey.passed.map(({ exerciseId }) => exerciseId));
 
 export interface Goal {
-  readonly exercise: Exercise;
+  /** Null while it is free: anything that the player wants. */
+  readonly exercise: Exercise | null;
+  readonly free: boolean;
   readonly done: boolean;
   /** A tablature was practised instead. */
   readonly bySong: boolean;
@@ -111,21 +126,57 @@ export interface Goal {
 /** Passes over a tablature that fulfil a goal. */
 const SONG_PASSES = 2;
 
-/** The goals come from how the day started, so they do not change during it. */
+/**
+ * What is needed most, and one that the player chooses. They come from how the day started,
+ * so they do not change during it.
+ */
 export function goalsOf({ since, before, journey }: Training): Goal[] {
   const passed = journey.passed.filter(({ at }) => at < since).map(({ exerciseId }) => exerciseId);
   const { candidates } = readLevels(new Set(passed));
   const answersOf = (id: string) =>
     journey.practised.find(({ exerciseId }) => exerciseId === id)?.answers ?? 0;
-  const goals = dailyGoals(candidates(before), since).flatMap(({ id }) => {
+  const isDone = (exercise: Exercise) =>
+    answersOf(exercise.id) >= goalSize(exercise.tempo !== undefined);
+  const goals = dailyGoals(candidates(before), since).flatMap(({ id }): Goal[] => {
     const exercise = exerciseOf(id);
-    if (!exercise) return [];
-    const done = answersOf(id) >= goalSize(exercise.tempo !== undefined);
-    return { exercise, done, bySong: false };
+    return exercise ? [{ exercise, free: false, done: isDone(exercise), bySong: false }] : [];
   });
+  if (goals.length === 0) return [];
+  const others = journey.practised.flatMap(({ exerciseId }) => exerciseOf(exerciseId) ?? []);
+  const own = others.find(
+    (each) => isDone(each) && !goals.some(({ exercise }) => exercise === each),
+  );
+  goals.push({ exercise: own ?? null, free: true, done: own !== undefined, bySong: false });
   const last = answersOf(SONG) >= SONG_PASSES ? goals.findLastIndex(({ done }) => !done) : -1;
   return goals.map((goal, i) => (i === last ? { ...goal, done: true, bySong: true } : goal));
 }
+
+/** What a session of this length has whatever the player chooses: the goals still to do. */
+export const fixedFor = (minutes: number | null): Exercise[] =>
+  hasFixed(minutes)
+    ? goalsOf(training()).flatMap(({ exercise, free, done }) =>
+        exercise && !free && !done ? [exercise] : [],
+      )
+    : [];
+
+const readyNow = () => readLevels(passedIds(training())).candidates(history());
+
+/** Any exercise can be chosen, also those that come later on. */
+export function candidatesOf(ids: readonly string[]): Candidate[] {
+  const ready = readyNow();
+  return ids.flatMap((id) => {
+    const exercise = exerciseOf(id);
+    if (!exercise) return [];
+    const module = exercise.module;
+    return ready.find((each) => each.id === id) ?? { ...LATER, id, module, past: undefined };
+  });
+}
+
+/** From the weakest. What was never played goes after what goes badly. */
+export const weakest = (): Exercise[] => {
+  const ids = weakestFirst(readyNow(), Date.now()).map(({ id }) => id);
+  return [...new Set(ids)].flatMap((id) => exerciseOf(id) ?? []);
+};
 
 /** The latest seven days, today last. */
 export function week({ since, journey }: Training) {

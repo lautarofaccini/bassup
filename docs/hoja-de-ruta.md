@@ -4,7 +4,8 @@ Qué falta para considerar terminado el producto, en orden. Los criterios salen 
 
 ## 1. Práctica diaria
 
-- [x] Objetivos del día, racha y sesiones de 1 minuto a sin límite.
+- [x] Objetivos del día, racha y sesiones de 5 minutos a sin límite.
+- [x] Elegir qué practicar hoy, con lo que más falta fijo ([ADR 0047](adr/0047-elegir-que-practicar.md)).
 - [x] Un nivel por disciplina, que la app encuentra haciendo tocar ([ADR 0027](adr/0027-nivel-por-disciplina.md)).
 - [ ] Ajustar la evaluación con [el modo testeo](pruebas/modo-testeo.md).
 - [x] Elegir cualquier ejercicio, desde el Camino.

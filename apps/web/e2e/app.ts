@@ -61,6 +61,14 @@ export async function calibrate(page: Page, pluck: (midi: number) => Promise<voi
   }
 }
 
+/** Starts the practice of the day with what the app chooses, or with some exercises. */
+export async function startDay(page: Page, names: readonly string[] = []) {
+  await page.getByRole("button", { name: /^Empezar: / }).click();
+  await expect(page.getByRole("heading", { name: "¿Qué practicás hoy?" })).toBeVisible();
+  for (const name of names) await page.locator(".tested .open", { hasText: name }).first().click();
+  await page.getByRole("button", { name: /^Empezar: / }).click();
+}
+
 export type Place = "Hoy" | "Camino" | "Tocar" | "Mi equipo";
 
 export const go = (page: Page, place: Place) =>

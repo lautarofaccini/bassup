@@ -5,6 +5,7 @@ import { createSignal, lazy, Match, onCleanup, Show, Switch } from "solid-js";
 import { createBack, leaving } from "./back.ts";
 import { Calibration, Dots } from "./Calibration.tsx";
 import { CameraCorner } from "./CameraCorner.tsx";
+import { Choose } from "./Choose.tsx";
 import { sight, useCamera } from "./camera.ts";
 import type { Clip } from "./clips.ts";
 import { type Lesson, newLesson } from "./Help.tsx";
@@ -98,6 +99,7 @@ type Screen =
         | "welcome"
         | "opening"
         | "quiet"
+        | "choose"
         | "path"
         | "gear"
         | "known"
@@ -360,10 +362,8 @@ export function App() {
     songs.save(changed).catch(console.warn);
     return changed;
   }
-  const daily = (): Request => ({
-    kind: "session",
-    plan: { kind: "daily", minutes: settings.minutes },
-  });
+  const daily = (list: readonly string[]) =>
+    practice({ kind: "session", plan: { kind: "daily", minutes: settings.minutes, list } });
   const assess = (discipline: DisciplineInfo | null) =>
     practice({ kind: "session", plan: { kind: "assess", discipline } });
   const ifPossible = (request: Request | null) =>
@@ -405,12 +405,15 @@ export function App() {
             <Home
               error={now().error}
               onFollow={ifPossible(now().retry)}
-              onStart={() => practice(daily())}
+              onStart={() => show({ at: "choose" })}
               onTune={tune}
               onInstrument={learn}
               onGo={go}
             />
           )}
+        </Match>
+        <Match when={screen().at === "choose"}>
+          <Choose onStart={daily} onBack={goBack} />
         </Match>
         <Match when={screen().at === "path"}>
           <Path
@@ -536,9 +539,7 @@ export function App() {
             <SessionSummary
               summary={summary}
               onAgain={() =>
-                summary.plan.kind === "assess"
-                  ? assess(null)
-                  : start({ kind: "session", plan: summary.plan })
+                summary.plan.kind === "assess" ? assess(null) : show({ at: "choose" })
               }
               onBack={() => home()}
             />

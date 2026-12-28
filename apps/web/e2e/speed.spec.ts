@@ -31,7 +31,8 @@ for (const kind of ["bass", "guitar"] as const) {
       await page.waitForLoadState("networkidle");
       const times: [string, number][] = [];
       const visit = [
-        ...["Camino", "Tocar", "Mi equipo", "Hoy", "Camino", "Hoy", "Mi equipo"],
+        ...["Camino", "Tocar", "Mi equipo", "Hoy", "Empezar", "Volver", "Camino", "Hoy"],
+        "Mi equipo",
         ...["Más opciones", "Testeo", "Volver", "Volver", "Perfil"],
       ];
       for (const name of visit) {

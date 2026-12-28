@@ -28,7 +28,7 @@ Una nota perdida o mal leída trababa el ejercicio, también cuando se tocaba lo
 - `packages/core/src/intonation.ts` calcula cuánto se corren del semitono las últimas ocho notas y las lee con esa corrección. Con menos de tres notas, o si no coinciden, no corrige nada.
 - Una nota que cae entre dos es la que se pidió, si está a menos de 0,65 semitonos.
 - El aviso dice qué cuerda está baja o alta. La afinación se mide siempre contra la referencia elegida.
-- El afinador sabe qué nota se pulsó, y un armónico cuenta como esa nota.
+- El afinador sabe qué nota se pulsó, y un armónico cuenta como esa nota. Si ya midió la cuerda en su altura, una confirmación posterior en un armónico no la cambia, y una púa en un armónico tiene que sonar más fuerte que lo que quedaba.
 
 ### Cuándo corrige cada ejercicio
 
@@ -77,5 +77,6 @@ Con las grabaciones enteras, ninguna empeora.
 
 - Lo que no está etiquetado como nota, golpes y roces incluidos, da una nota un poco más seguido después de un silencio: 170 de 519 contra 142.
 - En una serie rápida no se distingue una octava de otra, porque el celular la pierde. Tocarla en otra octava se da por buena.
+- Si el sonido se corta un instante, el afinador puede tomar el armónico por una púa nueva. Con cortes forzados pasó en 4 de 400 pruebas.
 - Si dos cuerdas están desafinadas para lados distintos, la corrección tarda unas notas en cambiar.
 - Con el bajo medio semitono corrido, las primeras notas de una pregunta sin orden pueden leerse para el otro lado.

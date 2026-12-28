@@ -24,6 +24,15 @@ for (const kind of ["bass", "guitar"] as const) {
       await page.goto("/");
       await expect(page.locator(".goals li").first()).toBeVisible();
       await fits(page, "today");
+      await press("15 min");
+      await press("Empezar: 15 min");
+      await heading("¿Qué practicás hoy?");
+      const filters = page.locator(".filters button");
+      for (let i = 0; i <= DISCIPLINES[kind]; i++) {
+        await filters.nth(i).click();
+        await fits(page, `what to practise, list ${i + 1}`);
+      }
+      await press("Volver");
       await go(page, "Camino");
       await fits(page, "path");
       for (let i = 0; i < DISCIPLINES[kind]; i++) {

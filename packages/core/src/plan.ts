@@ -38,6 +38,12 @@ export interface Block {
 const WEEK = 7;
 const NEVER_PASSED = 3;
 const LEFT_BEHIND = 1.5;
+/** What goes badly comes before what is new. */
+const WEAK = 4;
+/** One bad answer alone does not make an exercise a weak one. */
+const DOUBT = 2;
+/** With more wrong answers than this it goes badly. To pass it takes less. */
+const WEAK_MISSES = 0.25;
 
 /** Known for days: repeating it soon would be a formality. */
 const SOLID_DAYS = 2;
@@ -46,15 +52,28 @@ const SOLID_MISSES = 0.1;
 /** How much less wanted a discipline is, each time that it was practised in the session. */
 const SEEN = 0.5;
 
+/** Part of the latest answers that were wrong. */
+const missesOf = (past: ExerciseHistory | undefined): number =>
+  past ? (past.asked - past.right) / (past.asked + DOUBT) : 0;
+
 /** How much an exercise needs practice, whatever was just played. */
 function need({ passed, current, past }: Candidate, now: number): number {
   // Known from an evaluation and never practised: it was just checked.
   const never = passed ? 0 : 1;
   const away = past ? Math.min(WEEK, Math.max(0, now - past.lastAt) / DAY) / WEEK : never;
-  if (!passed) return (current ? NEVER_PASSED : LEFT_BEHIND) + away;
-  const misses = past && past.asked > 0 ? 1 - past.right / past.asked : 0;
+  const misses = missesOf(past);
+  if (!passed) return (current ? NEVER_PASSED : LEFT_BEHIND) + away + WEAK * misses;
   const isSolid = past !== undefined && past.days >= SOLID_DAYS && misses <= SOLID_MISSES;
-  return 0.5 + 2 * away * (isSolid ? away : 1) + 2 * misses;
+  return 0.5 + 2 * away * (isSolid ? away : 1) + WEAK * misses;
+}
+
+/** What goes worst first, then the rest by how much it needs practice. */
+export function weakestFirst(candidates: readonly Candidate[], now: number): Candidate[] {
+  const weakness = ({ past }: Candidate) => {
+    const misses = missesOf(past);
+    return misses > WEAK_MISSES ? misses : 0;
+  };
+  return candidates.toSorted((a, b) => weakness(b) - weakness(a) || need(b, now) - need(a, now));
 }
 
 /**
@@ -88,12 +107,20 @@ export function chooseNext(
   return best;
 }
 
-export const DAILY_GOALS = 3;
+/** What is needed most. The player chooses the rest. */
+export const FIXED_GOALS = 2;
 
-/** The goals of a day. The same all day long if `now` is its start. */
+/**
+ * The fixed goals of a day: what goes badly, of different skills, and then what comes next.
+ * The same all day long if `now` is its start.
+ */
 export function dailyGoals(candidates: readonly Candidate[], now: number): Candidate[] {
   const goals: Candidate[] = [];
-  while (goals.length < DAILY_GOALS) {
+  for (const each of weakestFirst(candidates, now)) {
+    if (goals.length === FIXED_GOALS || missesOf(each.past) <= WEAK_MISSES) break;
+    if (!goals.some(({ module }) => module === each.module)) goals.push(each);
+  }
+  while (goals.length < FIXED_GOALS) {
     const left = candidates.filter((each) => !goals.includes(each));
     const next = chooseNext(
       left,
@@ -111,17 +138,52 @@ export const goalSize = (tempo: boolean) => (tempo ? 2 : 5);
 
 const MINUTE = 60_000;
 const LONGEST_BLOCK = 3 * MINUTE;
-
-/** How long to stay on an exercise. Without `minutes` the session has no end. */
-export function blockLength(minutes: number | null, played: number): number {
-  if (minutes === null) return LONGEST_BLOCK;
-  const total = minutes * MINUTE;
-  const usual = Math.min(LONGEST_BLOCK, Math.max(MINUTE, total / DAILY_GOALS));
-  return Math.min(usual, total - played);
-}
+/** Even the shortest session has this many exercises. */
+const FEWEST_BLOCKS = 3;
+/** With less time than this, the player chooses everything. */
+const LONG_SESSION = 15;
 
 /** A session does not start another exercise for less than this. */
 export const SHORTEST_BLOCK = MINUTE / 2;
+
+const usualBlock = (minutes: number | null) =>
+  minutes === null ? LONGEST_BLOCK : Math.min(LONGEST_BLOCK, (minutes * MINUTE) / FEWEST_BLOCKS);
+
+/**
+ * How long to stay on an exercise. Without `minutes` the session has no end.
+ * `pending` are the ones that were chosen and not played yet, this one too: all of them fit.
+ */
+export function blockLength(minutes: number | null, played: number, pending = 0): number {
+  if (minutes === null) return LONGEST_BLOCK;
+  const left = minutes * MINUTE - played;
+  if (pending === 0) return Math.min(usualBlock(minutes), left);
+  return Math.max(SHORTEST_BLOCK, Math.min(usualBlock(minutes), left / pending));
+}
+
+/** Whether there is time for what is needed most, besides what the player feels like. */
+export const hasFixed = (minutes: number | null) => minutes === null || minutes >= LONG_SESSION;
+
+/** How many exercises fit in a session. */
+export const roomFor = (minutes: number | null) =>
+  minutes === null
+    ? Number.POSITIVE_INFINITY
+    : Math.floor((minutes * MINUTE) / usualBlock(minutes));
+
+/** One of each in turns, starting with what is fixed. */
+export function inTurns<T>(fixed: readonly T[], chosen: readonly T[]): T[] {
+  const length = Math.max(fixed.length, chosen.length);
+  return Array.from({ length }, (_, i) => [fixed.slice(i, i + 1), chosen.slice(i, i + 1)]).flat(2);
+}
+
+/** Goes through a list that was chosen, and then again by what needs it most. */
+export function nextChosen(
+  list: readonly Candidate[],
+  visited: ReadonlySet<string>,
+  done: readonly Block[],
+  now: number,
+): Candidate | undefined {
+  return list.find(({ id }) => !visited.has(id)) ?? chooseNext(list, done, now);
+}
 
 /** Days in a row with practice. Today still counts as pending. */
 export function streak(days: readonly number[], today: number): number {

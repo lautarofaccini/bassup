@@ -1,5 +1,5 @@
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
-import { choose, fits, go, withoutMicrophone } from "./app.ts";
+import { choose, fits, go, startDay, withoutMicrophone } from "./app.ts";
 import { backup, load } from "./backup.ts";
 import { CALIBRATION, writeBass } from "./bass.ts";
 import { returning } from "./returning.ts";
@@ -25,13 +25,12 @@ test("a day without a microphone counts for the streak and opens nothing", async
   browser,
   baseURL,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(200_000);
   const page = await visit(browser, baseURL);
   await expect(page.getByRole("heading", { name: "Sin racha" })).toBeVisible();
   await expect(page.locator(".goals li")).toHaveCount(3);
-  await page.getByRole("button", { name: "1 min", exact: true }).click();
   await withoutMicrophone(page);
-  await page.getByRole("button", { name: "Empezar" }).click();
+  await startDay(page);
   await expect(page.getByText("Empezamos con")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Cuerdas al aire" })).toBeVisible();
   await expect(page.getByText("se toca sin pisar ningún traste")).toBeVisible();
@@ -45,8 +44,10 @@ test("a day without a microphone counts for the streak and opens nothing", async
   await page.waitForTimeout(4000);
   expect(await page.locator("h1").textContent()).toBe(before);
   await page.getByRole("button", { name: "Seguir" }).click();
-  // A minute is a single exercise.
-  await expect(page.getByRole("heading", { name: "1 min" })).toBeVisible({ timeout: 90_000 });
+  // Another exercise comes by itself.
+  await expect(page.getByText("Ahora", { exact: true })).toBeVisible({ timeout: 120_000 });
+  await page.getByRole("button", { name: "Terminar" }).click();
+  await expect(page.getByRole("heading", { name: "2 min" })).toBeVisible();
   await expect(page.getByText("Objetivos de hoy: 1 de 3 · Racha: 1 día")).toBeVisible();
   await page.getByRole("button", { name: "Listo" }).click();
   await expect(page.locator(".goals .done")).toHaveCount(1);
@@ -82,7 +83,7 @@ test("follows a series with metronome without a microphone", async ({ browser, b
   await page.close();
 });
 
-test("each discipline goes on by itself, and goals review what is known", async ({
+test("each discipline goes on by itself, and goals take what comes next of each", async ({
   browser,
   baseURL,
 }) => {
@@ -92,12 +93,59 @@ test("each discipline goes on by itself, and goals review what is known", async 
   await load(page, backup({ "open-strings": 10, "random-low": 10 }, 8));
   await go(page, "Hoy");
   await expect(page.locator(".goals")).toContainText("Una nota por todo el mástil");
-  await expect(page.locator(".goals")).toContainText(/(Cuerdas al aire|hasta el traste 3)$/);
+  await expect(page.locator(".goals")).toContainText("Pulso en una nota");
+  await expect(page.locator(".goals")).toContainText(/Uno a elección$/);
   await go(page, "Camino");
   await expect(page.locator(".opened .done")).toHaveCount(2);
   await expect(page.locator(".chosen-step")).toContainText("Una nota por todo el mástil");
   // Enough to start with intervals and scales, and not with technique: it also needs the pulse.
   await expect(page.locator(".track .open")).toHaveCount(8);
+  await page.close();
+});
+
+test("shows what goes badly, keeps what is needed most and lets choose the rest", async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await visit(browser, baseURL);
+  await go(page, "Camino");
+  const answers = { "open-strings": 10, "random-low": 10, "tempo-pulse": [2, 6] } as const;
+  await load(page, backup(answers, 8));
+  await withoutMicrophone(page);
+  const start = page.getByRole("button", { name: /^Empezar: / });
+  const options = page.locator("button.open");
+  // With little time, everything is chosen.
+  await start.click();
+  await expect(page.locator(".fixed li")).toHaveCount(0);
+  await expect(options.first()).toContainText("Pulso en una nota");
+  await expect(options.first()).toContainText("25 % bien");
+  for (let i = 0; i < 3; i++) await options.nth(i).click();
+  await expect(page.getByRole("status")).toHaveText("Elegiste 3 de 3");
+  await expect(options.nth(3)).toBeDisabled();
+  await options.nth(0).click();
+  await expect(options.nth(3)).toBeEnabled();
+  await page.getByRole("button", { name: "Volver" }).click();
+  // With more, what is needed most stays.
+  await page.getByRole("button", { name: "15 min", exact: true }).click();
+  await start.click();
+  await expect(page.locator(".fixed li")).toHaveCount(2);
+  const [first = ""] = (await page.locator(".fixed li span").first().innerText()).split("\n");
+  await page.getByRole("button", { name: "Escalas", exact: true }).click();
+  // Also one that comes later on.
+  await options.last().click();
+  const own = await options.last().locator("span").innerText();
+  await expect(page.getByRole("status")).toHaveText("Elegiste 1 de 3");
+  await start.click();
+  await expect(page.getByRole("heading", { name: first, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Terminar" }).click();
+  await page.getByRole("button", { name: "Listo" }).click();
+  // Alone, it is the only one of the day.
+  await page.getByRole("button", { name: "5 min", exact: true }).click();
+  await start.click();
+  await page.getByRole("button", { name: "Escalas", exact: true }).click();
+  await options.last().click();
+  await start.click();
+  await expect(page.getByRole("heading", { name: own, exact: true })).toBeVisible();
   await page.close();
 });
 
@@ -108,7 +156,7 @@ test("offers to go on when the microphone fails", async ({ browser, baseURL }) =
       throw new DOMException("no", "NotFoundError");
     };
   });
-  await page.getByRole("button", { name: "Empezar" }).click();
+  await startDay(page);
   await expect(page.getByText("No encontré ningún micrófono.")).toBeVisible();
   await page.getByRole("button", { name: "Practicar sin micrófono" }).click();
   await page.getByRole("button", { name: "Empezar" }).click();
@@ -131,14 +179,14 @@ async function openStrings(
   await withBass(wav, baseURL, notes, run);
 }
 
-test("a minute of practice ends by itself and counts", async ({ baseURL }, info) => {
-  test.setTimeout(150_000);
+test("a practice goes on by itself and counts", async ({ baseURL }, info) => {
+  test.setTimeout(200_000);
   await openStrings(info.outputPath("day.wav"), baseURL, async (page) => {
-    await page.getByRole("button", { name: "1 min", exact: true }).click();
-    await page.getByRole("button", { name: "Empezar" }).click();
+    await startDay(page, ["Cuerdas al aire", "Pulso en una nota"]);
     // With help: a wrong note may change the text at once, but not the neck.
     await expect(page.getByRole("img", { name: "Al aire" })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole("button", { name: "Listo" })).toBeVisible({ timeout: 110_000 });
+    await expect(page.getByText("Ahora", { exact: true })).toBeVisible({ timeout: 140_000 });
+    await page.getByRole("button", { name: "Terminar" }).click();
     await expect(page.locator(".list")).toContainText(/Cuerdas al aire \d+\/\d+/);
     await expect(page.getByText("Racha: 1 día")).toBeVisible();
     // A long practice has many exercises.

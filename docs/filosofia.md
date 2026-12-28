@@ -11,11 +11,11 @@ Tiene que ser usable y estándar para cualquiera, en todo el mundo: quien recié
 ## Principios
 
 1. **Todos los días, con objetivos.** Un plan de aprendizaje al estilo de Duolingo: objetivos diarios que mejoran de a poco cada habilidad.
-2. **Cualquier rato sirve.** Vale el día en que hay un minuto y el día en que se puede tocar por horas.
+2. **Cualquier rato sirve, desde 5 minutos.** Menos no aporta casi nada. También vale el día en que se puede tocar por horas.
 3. **Se adapta al bajista.** La dificultad, la ayuda y lo que se repasa salen de cómo toca.
 4. **Ni aburrido ni repetitivo.** Las sesiones mezclan habilidades y no repiten el mismo ejercicio seguido.
 5. **Los ejercicios se desbloquean de a poco.** Cada disciplina muestra qué sigue.
-6. **Libertad.** En el Camino, cualquier ejercicio, sin parar y sin candados.
+6. **Libertad.** Antes de empezar, la app muestra en qué se está más flojo y se elige qué practicar hoy. Con tiempo, lo que más falta queda fijo y el resto es a elección ([ADR 0047](adr/0047-elegir-que-practicar.md)). En el Camino, cualquier ejercicio, sin parar y sin candados.
 7. **Se adapta a lo que puede oír o ver.** Sin cámara, o con un micrófono malo, se practica igual. Lo que la app no puede comprobar no hace avanzar el progreso.
 8. **Enseña lo que dice enseñar.** Un ejercicio entra si sirve para aprender algo concreto y se puede saber si se aprendió.
 9. **Sin tocar la pantalla mientras se toca.** Todo entra en la pantalla: nunca hay que desplazarla.

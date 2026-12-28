@@ -5,6 +5,7 @@ import {
   chooseNext,
   createLadder,
   isStepDone,
+  nextChosen,
   SHORTEST_BLOCK,
   startingRung,
   stepKey,
@@ -21,6 +22,7 @@ import { moduleName } from "./names.ts";
 import { LevelBar } from "./Path.tsx";
 import { Practice } from "./Practice.tsx";
 import {
+  candidatesOf,
   disciplines,
   exerciseOf,
   goalsOf,
@@ -45,7 +47,12 @@ const HARD = 0.5;
 
 /** The practice of the day, or the search of the level. */
 export type SessionPlan =
-  | { readonly kind: "daily"; readonly minutes: number | null }
+  | {
+      readonly kind: "daily";
+      readonly minutes: number | null;
+      /** Exercises that were chosen, in order. Without any, the app chooses. */
+      readonly list: readonly string[];
+    }
   /** Without a discipline, all those that were never evaluated. */
   | { readonly kind: "assess"; readonly discipline: DisciplineInfo | null };
 
@@ -106,6 +113,8 @@ export function Session(props: {
   const before = knownSteps();
   const blocks: { exercise: Exercise; answers: readonly boolean[] }[] = [];
   const done: Block[] = [];
+  /** Of the ones chosen, those that already had their turn, heard or not. */
+  const visited = new Set<string>();
   const assessed: { discipline: string; rungs: Rung[] }[] = [];
   /** Exercises judged, of any discipline. */
   let judged = 0;
@@ -136,14 +145,19 @@ export function Session(props: {
 
   const finish = () => props.onFinish({ plan, ms, blocks, before, assessed });
 
-  function choose(): Exercise | undefined {
+  function choose(list: readonly string[]): Exercise | undefined {
+    if (list.length > 0) {
+      return exerciseOf(nextChosen(candidatesOf(list), visited, done, Date.now())?.id ?? "");
+    }
     const { candidates } = readLevels(passedIds(training()));
     const options = candidates(history());
-    const goals = goalsOf(training()).filter(
-      (goal) => !goal.done && !done.some(({ id }) => id === goal.exercise.id),
+    const goals = goalsOf(training()).flatMap((goal) =>
+      goal.exercise && !goal.done && !done.some(({ id }) => id === goal.exercise?.id)
+        ? [goal.exercise]
+        : [],
     );
     const needsRest = done.at(-1)?.hard && options.some(({ passed }) => passed);
-    if (goals[0] && !needsRest) return goals[0].exercise;
+    if (goals[0] && !needsRest) return goals[0];
     return exerciseOf(chooseNext(options, done, Date.now())?.id ?? "");
   }
 
@@ -199,13 +213,19 @@ export function Session(props: {
     await refresh().catch(console.warn);
     if (closed) return;
     if (plan.kind !== "daily") return;
+    const { minutes, list } = plan;
+    const pending = list.filter((id) => !visited.has(id)).length;
+    // Only one was chosen: it is not cut in parts.
+    const isAlone = list.length === 1;
+    const whole = minutes === null ? Number.POSITIVE_INFINITY : minutes * 60_000 - ms;
     const limit = {
-      ms: blockLength(plan.minutes, ms),
+      ms: isAlone ? whole : blockLength(minutes, ms, pending),
       answers: Number.POSITIVE_INFINITY,
-      early: true,
+      early: !isAlone,
     };
-    const exercise = limit.ms < SHORTEST_BLOCK ? undefined : choose();
+    const exercise = limit.ms < SHORTEST_BLOCK ? undefined : choose(list);
     if (!exercise) return finish();
+    visited.add(exercise.id);
     const lesson = newLesson(exercise);
     const text = lesson?.text;
     setStage({ at: "intro", exercise, text });

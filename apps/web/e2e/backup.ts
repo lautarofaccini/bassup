@@ -2,7 +2,8 @@ import { expect, type Page } from "@playwright/test";
 
 /** A backup where some exercises were answered right, days ago, or passed an evaluation. */
 export function backup(
-  answers: Record<string, number>,
+  /** How many were right, and how many were wrong before them. */
+  answers: Record<string, number | readonly [number, number]>,
   daysAgo: number,
   evaluated: readonly string[] = [],
 ) {
@@ -26,8 +27,9 @@ export function backup(
   if (evaluated.length > 0) {
     events.push(event("level.assessed", { discipline: "neck", passed: evaluated }));
   }
-  for (const [exerciseId, count] of Object.entries(answers)) {
-    for (let i = 0; i < count; i++) {
+  for (const [exerciseId, given] of Object.entries(answers)) {
+    const [right, wrong] = typeof given === "number" ? [given, 0] : given;
+    for (let i = 0; i < right + wrong; i++) {
       events.push(
         event("attempt.recorded", {
           exerciseId,
@@ -35,7 +37,7 @@ export function backup(
           step: null,
           expected: { string: 0, pitchClass: 0, pattern: null, root: null },
           played: null,
-          outcome: "correct",
+          outcome: i < wrong ? "wrong_note" : "correct",
           responseMs: null,
         }),
       );

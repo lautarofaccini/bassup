@@ -24,6 +24,8 @@ const ABOVE_NOISE = 3;
 const QUIET = 0.002;
 /** A string that rings loses a little pitch: it is still in tune up to here, in cents. */
 const LOST = 10;
+/** A string that was plucked again sounds this much louder than while it faded. */
+const LOUDER = 1.3;
 /** Cents at each end of the scale. */
 const SCALE = 50;
 
@@ -41,6 +43,9 @@ export function Tuner(props: { input: AudioInput; onBack: () => void }) {
   const follower = createStringFollower();
   let held = 0;
   let noise = 1;
+  let level = 0;
+  /** The lowest level since the latest pluck. */
+  let faded = 0;
   /** A new pluck may be of another string. */
   let isNew = false;
 
@@ -54,14 +59,18 @@ export function Tuner(props: { input: AudioInput; onBack: () => void }) {
 
   onCleanup(
     input.onNote(({ hz }) => {
-      follower.pluck(hzToMidi(hz, a4Hz));
+      const isLouder = level > LOUDER * faded;
+      if (!follower.pluck(hzToMidi(hz, a4Hz), isLouder)) return;
+      faded = level;
       isNew = true;
       latest = [];
     }),
   );
-  onCleanup(input.onCertain((hz) => follower.pluck(hzToMidi(hz, a4Hz))));
+  onCleanup(input.onCertain((hz) => follower.settle(hzToMidi(hz, a4Hz))));
   onCleanup(
-    input.onReading(({ hz, clarity, level }) => {
+    input.onReading(({ hz, clarity, level: heardNow }) => {
+      level = heardNow;
+      faded = Math.min(faded, level);
       noise = Math.min(Math.max(level, 1e-5), noise * 1.002);
       const heard = clarity > CLEAR && level > Math.max(QUIET, ABOVE_NOISE * noise);
       const pitch = heard ? follower.read(hzToMidi(hz, a4Hz)) : null;
