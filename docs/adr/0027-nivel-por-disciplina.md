@@ -3,6 +3,7 @@
 - Estado: aceptado; falta ajustar los umbrales con el bajo
 - Fecha: 2026-12-24
 - Reemplaza el camino de etapas y **Rendir la etapa** del [ADR 0018](0018-practica-diaria.md)
+- La práctica diaria la cambia el [ADR 0047](0047-elegir-que-practicar.md)
 
 ## Contexto
 

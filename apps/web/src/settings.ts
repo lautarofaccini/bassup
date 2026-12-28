@@ -22,7 +22,7 @@ const KEY = "bassup.settings";
 export const FRETS = [19, 20, 21, 22, 24];
 export const ZONES = [5, 7, 12];
 export const A4 = [432, 438, 439, 440, 441, 442, 443, 444];
-export const MINUTES = [1, 5, 15, 30];
+export const MINUTES = [5, 15, 30];
 export const PACES = [2, 3, 4, 5, 6, 8, 10, 15];
 /** Tuning that is not in the library: the notes are in `customTuning`. */
 export const CUSTOM = "custom";

@@ -52,6 +52,12 @@ test("every screen can be used with any size, a keyboard or a screen reader", as
   await page.goto("/");
   await expect(page.locator(".goals li").first()).toBeVisible();
   await look(page, "today");
+  await press("15 min");
+  await press("Empezar: 15 min");
+  await heading("¿Qué practicás hoy?");
+  await page.locator("button.open").first().click();
+  await look(page, "what to practise today");
+  await press("Volver");
   await go(page, "Camino");
   await look(page, "path");
   await press("Lo que sé");
