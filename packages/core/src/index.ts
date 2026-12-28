@@ -3,6 +3,7 @@ export * from "./backing.ts";
 export * from "./bass-line.ts";
 export * from "./bass-notes.ts";
 export * from "./chords.ts";
+export * from "./course.ts";
 export * from "./discipline.ts";
 export * from "./exercise.ts";
 export * from "./fingers.ts";

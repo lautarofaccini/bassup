@@ -360,9 +360,13 @@ export function openStore(db: Database) {
       const latest = run(
         query
           .selectFrom("attempts")
+          .innerJoin("events", "events.id", "attempts.event_id")
           .select("correct")
-          .where(({ and }) => and(own))
-          .orderBy("occurred_at", "desc")
+          .where("attempts.profile_id", "=", own.profile_id)
+          .where("attempts.instrument", "=", own.instrument)
+          .where("attempts.exercise_id", "=", exerciseId)
+          .where(sql`json_extract(events.payload, '$.partial')`, "is", null)
+          .orderBy("attempts.occurred_at", "desc")
           .limit(PASS_WINDOW),
       );
       const right = latest.map(({ correct }) => correct === 1);
@@ -749,16 +753,22 @@ export function openStore(db: Database) {
           .where("attempts.exercise_id", "=", exerciseId)
           // A series counts as an attempt too, but it has no place in the exercise.
           .where("events.type", "=", "attempt.recorded")
+          // Neither does the answer of an evaluation.
+          .where(sql`json_extract(events.payload, '$.step')`, "is not", null)
           .orderBy("attempts.occurred_at", "desc")
           .orderBy("events.device_seq", "desc")
           .limit(1),
       );
       if (!row) return null;
-      const { step, expected } = checkPayload(
-        "attempt.recorded",
-        JSON.parse(row.payload),
-      ) as Extract<NewEvent, { type: "attempt.recorded" }>["payload"];
-      return step === null ? null : { ...expected, index: step };
+      const {
+        step,
+        partial = false,
+        expected,
+      } = checkPayload("attempt.recorded", JSON.parse(row.payload)) as Extract<
+        NewEvent,
+        { type: "attempt.recorded" }
+      >["payload"];
+      return step === null ? null : { ...expected, partial, index: step };
     },
   };
 }

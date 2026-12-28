@@ -1,20 +1,14 @@
 import type { Exercise } from "@bassup/content";
 import {
-  afterLearning,
+  createCourse,
   createLearning,
   exerciseSteps,
   fretsFor,
   type ItemProgress,
-  isFirstTime,
-  isPassed,
   itemKey,
-  lessonAgain,
-  littleByLittle,
   type NeckQuestion,
   neckQuestions,
-  needsHelp,
   questionKey,
-  resumeAt,
   type Step,
   startingProgress,
 } from "@bassup/core";
@@ -24,6 +18,8 @@ import { instrument, neckOptions, tuning } from "./settings.ts";
 /** What random notes share. */
 const RANDOM = {
   rehearsal: false,
+  partial: false,
+  index: null,
   midi: null,
   semitones: null,
   pattern: null,
@@ -86,9 +82,16 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
   const tuned = tuning();
   const options = neckOptions(exercise);
   const questions = neckQuestions(bass, tuned, options);
-  const whole = exerciseSteps(exercise, bass, tuned, options);
-  const isLearning = help === "auto" && !past.passed;
-  const steps = isLearning ? littleByLittle(whole) : whole;
+  const isEar = exercise.kind === "ear";
+  const course = createCourse(exerciseSteps(exercise, bass, tuned, options), {
+    passed: past.passed,
+    isKnown: (step) =>
+      past.passed && (past.isEvaluated || past.skills.has(itemKey(exercise, tuned, step))),
+    last: past.lastStep,
+    isEar,
+    help,
+  });
+  const { steps, answers } = course;
   const skillOf = (each: NeckQuestion) =>
     past.skills.get(itemKey(exercise, tuned, { ...RANDOM, ...each }));
   /** Decides what to ask when the order is random. */
@@ -105,46 +108,8 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
     (each) => help === "never" || past.passed || (skillOf(each)?.box ?? 0) > 0,
     weights,
   );
-  const isEar = exercise.kind === "ear";
   /** From memory: by ear, the guided note is the root. */
   const from = steps.findIndex(({ first, guided }) => first && (isEar || !guided));
-  const answers: boolean[] = [];
-  const { lastStep } = past;
-  let position = resumeAt(steps, lastStep);
-  // It was passed the last time, so its steps are others now.
-  if (position === 0 && lastStep && !isLearning) {
-    position = resumeAt(steps, afterLearning(whole, lastStep));
-  }
-  let skipsHelp = false;
-  /** What was missed in the series of now. It is shown again when it ends, once. */
-  let missed: Step | null = null;
-  let repeating: Step[] = [];
-  const repeated = new Set<Step>();
-
-  function showMissed() {
-    const again = missed && lessonAgain(steps, steps.indexOf(missed));
-    const first = again?.[0];
-    missed = null;
-    if (!isLearning || isEar || !again || !first || repeated.has(first)) return;
-    repeated.add(first);
-    repeating = again;
-  }
-
-  /** Leaves out the series with help when they are not needed. */
-  function skipHelp() {
-    // By ear, the guided note is the root: there is no exercise without it.
-    if (isEar) return;
-    for (let i = 0; i < steps.length; i++) {
-      const step = steps[position % steps.length];
-      if (!step?.guided) return;
-      if (step.first) {
-        const isNew = isLearning && isFirstTime(steps, position % steps.length);
-        skipsHelp = help === "never" || (!isNew && !needsHelp(past.passed, answers));
-      }
-      if (!skipsHelp) return;
-      position++;
-    }
-  }
 
   return {
     answers,
@@ -152,26 +117,11 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
     steps,
     /** Notes of each question: a scale is a single one. */
     size: steps.length === 0 ? 1 : steps.slice(from).findIndex(({ last }) => last) + 1,
-    /** Leaves the rest of the series out. */
-    skipSeries() {
-      repeating = [];
-      while (steps.length > 0 && !steps[position % steps.length]?.first) position++;
-    },
-    /** Place in the exercise, or null without an order. */
-    indexOf(step: Step): number | null {
-      const index = steps.indexOf(step);
-      return index < 0 ? null : index;
-    },
-    /** The next question does not belong to the same series. */
-    atStart: () =>
-      steps.length === 0 || (repeating[0] ?? steps[position % steps.length])?.first === true,
-    /** It will be shown again. */
-    miss(step: Step) {
-      missed ??= step;
-    },
+    skipSeries: course.skipSeries,
+    atStart: course.atStart,
+    miss: course.miss,
     answer(step: Step, right: boolean) {
-      answers.push(right);
-      if (!right) missed ??= step;
+      course.answer(step, right);
       learning.answer(questionOf(step), right);
     },
     /** It was asked without checking the answer. */
@@ -180,15 +130,11 @@ export function createQuestions(exercise: Exercise, past: Past, help: "auto" | "
     isNew: (step: Step) => steps.length === 0 && learning.isNew(questionOf(step)),
     /** Going on would only repeat what is known. */
     isDone(): boolean {
-      if (steps.length > 0) return isPassed(answers.toReversed(), false);
+      if (steps.length > 0) return course.isDone();
       return learning.isDone() && answers.length >= ENOUGH && answers.slice(-ENOUGH).every(Boolean);
     },
     next(): Step {
-      if (missed && repeating.length === 0 && steps[position % steps.length]?.first) showMissed();
-      const again = repeating.shift();
-      if (again) return again;
-      skipHelp();
-      const step = steps[position++ % steps.length];
+      const step = course.next();
       if (step) return step;
       const { question, guided } = learning.next();
       const { string } = question;

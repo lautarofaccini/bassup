@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import {
-  afterLearning,
   type ExerciseSpec,
   exerciseSteps,
   type Instrument,
@@ -9,7 +8,6 @@ import {
   littleByLittle,
   type NeckOptions,
   parseNote,
-  resumeAt,
   type Step,
 } from "../src/index.ts";
 
@@ -44,14 +42,14 @@ const LEARNED: ExerciseSpec[] = [
 
 const place = (step: Step) =>
   `${step.pattern} ${step.root} ${step.at[0]?.string}/${step.at[0]?.fret}`;
-/** Each series as "shown 4", "tried 4" right after it, or "asked 4". */
+/** Each series as "shown 4", "tried 4" right after it, "part 7" or "asked 13". */
 const shapes = (list: readonly Step[], end = list.length) => {
   const out: string[] = [];
   let count = 0;
-  for (const { guided, rehearsal, last } of list.slice(0, end)) {
+  for (const { guided, rehearsal, partial, last } of list.slice(0, end)) {
     count++;
     if (!last) continue;
-    out.push(`${guided ? "shown" : rehearsal ? "tried" : "asked"} ${count}`);
+    out.push(`${guided ? "shown" : rehearsal ? "tried" : partial ? "part" : "asked"} ${count}`);
     count = 0;
   }
   return out;
@@ -89,7 +87,7 @@ test("a scale grows from its first notes until it goes up and back", () => {
     "tried 4",
     "shown 4",
     "tried 4",
-    "asked 8",
+    "part 8",
     "asked 15",
     // From another root it is the same shape.
     "shown 15",
@@ -101,7 +99,7 @@ test("a question is asked right after it is shown, and again after the next one"
   const list = steps(THEORY);
   const [first, second] = [list[0], list[2]].map((step) => place(step as Step));
   expect(list.slice(0, 5).map(place)).toEqual([first, first, second, second, first]);
-  expect(shapes(list, 5)).toEqual(["shown 1", "tried 1", "shown 1", "tried 1", "asked 1"]);
+  expect(shapes(list, 5)).toEqual(["shown 1", "tried 1", "shown 1", "tried 1", "part 1"]);
 });
 
 test("the same pitch on two strings goes together", () => {
@@ -130,19 +128,6 @@ test("the first time is told apart from a shape that is known", () => {
   expect(theory.every((step, i) => !step.guided || isFirstTime(theory, i))).toBe(true);
 });
 
-test("an exercise that was just passed goes on where the lesson was left", () => {
-  const [asked, lesson] = [whole(SCALE), steps(SCALE)];
-  const end = lesson.findIndex(({ root }, i) => root !== lesson[0]?.root && i > 0) - 1;
-  const left = (index: number) => {
-    const { string, pitchClass } = lesson[index] ?? expect.fail();
-    return afterLearning(asked, { string, pitchClass, index });
-  };
-  const next = asked[resumeAt(asked, left(end))];
-  expect(next).toMatchObject({ first: true, guided: true, root: lesson[end + 1]?.root });
-  expect(resumeAt(asked, left(end - 1))).toBe(0);
-  expect(afterLearning(asked, { string: null, pitchClass: 1, index: end })).toBeNull();
-});
-
 test("after a mistake only that part is shown and asked again", () => {
   const list = steps(SCALE);
   // The sixth note of the whole scale is in the second part.
@@ -153,4 +138,31 @@ test("after a mistake only that part is shown and asked again", () => {
   expect(shapes(again)).toEqual(["shown 4", "tried 4"]);
   expect(again.map(place)).toContain(place(list[missed] as Step));
   expect(lessonAgain(list, 0)).toBe(null);
+});
+
+test("a missed question is shown and asked again, with the one of the same pitch", () => {
+  const places = (list: Step[] | null) =>
+    list?.map(({ at, guided }) => `${guided ? "shown" : "tried"} ${at[0]?.string}/${at[0]?.fret}`);
+  const pairs = steps({ kind: "unison" });
+  for (const missed of [2, 3, pairs.findIndex(({ partial }) => partial)]) {
+    const [low, high] = pairs;
+    expect(places(lessonAgain(pairs, missed))).toEqual([
+      "shown 0/5",
+      "shown 1/0",
+      "tried 0/5",
+      "tried 1/0",
+    ]);
+    expect([low?.at[0]?.fret, high?.at[0]?.fret]).toEqual([5, 0]);
+  }
+  const loose = steps({ kind: "note" });
+  const missed = loose.findIndex(({ guided }) => !guided);
+  const [shown, tried, ...rest] = places(lessonAgain(loose, missed)) ?? [];
+  expect(rest).toEqual([]);
+  expect(shown?.slice(6)).toBe(tried?.slice(6));
+});
+
+test("a part that starts in the middle of a series says its first note", () => {
+  const list = steps({ kind: "cycle", semitones: 5 });
+  expect(list.some(({ first, prompt }) => first && prompt === "next")).toBe(false);
+  expect(list.some(({ prompt }) => prompt === "next")).toBe(true);
 });

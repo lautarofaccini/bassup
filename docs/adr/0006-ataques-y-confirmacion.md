@@ -35,7 +35,7 @@ Frases sintéticas de Bb0 a B3 y de E1 a D#4, con cuatro tipos de señal, inclui
 
 Apareció en las pruebas de punta a punta: con un corte en medio de una nota, el detector inventaba otra en más del 90 % de los casos. La PC piloto tuvo 3 saltos en 45 segundos al medir la latencia.
 
-Con la verificación, según el tipo de corte, pasa entre el 0 y el 5 % de las veces (240 cortes de cada tipo). La precisión no bajó respecto de la línea de base. Aplicarla a todos los ataques, y no solo a los que parecen un corte, perdía hasta un 9 % más de repetidas suaves.
+Con la verificación, según el tipo de corte, pasaba entre el 0 y el 5 % de las veces (240 cortes de cada tipo); hoy, hasta el 10 % ([ADR 0044](0044-notas-con-celular.md)). La precisión no bajó respecto de la línea de base. Aplicarla a todos los ataques, y no solo a los que parecen un corte, perdía hasta un 9 % más de repetidas suaves.
 
 ## Límites conocidos
 

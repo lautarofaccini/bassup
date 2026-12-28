@@ -13,6 +13,14 @@ interface Package {
 
 /** What the app learned from: recordings that are not in it, but ask to be named. */
 const DATA = [
+  "NSynth",
+  "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "https://magenta.tensorflow.org/datasets/nsynth",
+  "",
+  'J. Engel, C. Resnick, A. Roberts, S. Dieleman, D. Eck, K. Simonyan, and M. Norouzi, "Neural',
+  'Audio Synthesis of Musical Notes with WaveNet Autoencoders", 2017. The network that decides',
+  "the notes of a bass was trained with it.",
+  "",
   "GuitarSet",
   "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
   "https://zenodo.org/records/3371780",

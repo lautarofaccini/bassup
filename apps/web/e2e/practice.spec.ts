@@ -5,7 +5,7 @@ import { CALIBRATION, writeBass } from "./bass.ts";
 
 /** What is known is asked from memory from the start. */
 async function practiseKnown(page: Page, id: string, discipline: string, name: string) {
-  await load(page, backup({ [id]: 10 }, 8));
+  await load(page, backup({ [id]: 10 }, 8, [id]));
   await practise(page, discipline, name);
 }
 

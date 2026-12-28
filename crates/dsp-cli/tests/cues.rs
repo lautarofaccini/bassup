@@ -2,6 +2,7 @@
 
 use bassup_dsp::{BLOCK, Settings, Stream};
 use bassup_dsp_cli::phrase::{Phrase, Touch, play};
+use bassup_dsp_cli::score::Played;
 use bassup_dsp_cli::synth::{RATE, Source, hz_to_midi, midi_to_hz};
 use std::f32::consts::{PI, TAU};
 
@@ -24,6 +25,21 @@ fn hear(sound: &[f32]) -> Vec<i32> {
     heard
 }
 
+/// Adds a sound of the app close to each pluck.
+fn with_cues(clean: &[f32], played: &[Played], level: f32, after: f32) -> Vec<f32> {
+    let mut sound = clean.to_vec();
+    for (i, each) in played.iter().enumerate() {
+        let at = (each.at.unwrap() as f32 + after * RATE) as usize;
+        let length = (LENGTH * RATE) as usize;
+        let hz = SOUNDS_HZ[i % SOUNDS_HZ.len()];
+        for (j, sample) in sound[at..at + length].iter_mut().enumerate() {
+            let fade = (PI * j as f32 / length as f32).sin();
+            *sample += level * fade * (TAU * hz * j as f32 / RATE).sin();
+        }
+    }
+    sound
+}
+
 /// The speaker of a phone is next to its microphone: a sound of the app arrives louder
 /// than the bass, whose plucks peak around 0.3.
 #[test]
@@ -42,18 +58,8 @@ fn the_sounds_of_the_app_do_not_change_what_is_heard() {
             let without = hear(&clean);
             for level in [0.1, 0.3, 0.9] {
                 for after in [-0.02, 0.0, 0.05, 0.12, 0.35] {
-                    let mut sound = clean.clone();
-                    for (i, each) in played.iter().enumerate() {
-                        let at = (each.at.unwrap() as f32 + after * RATE) as usize;
-                        let length = (LENGTH * RATE) as usize;
-                        let hz = SOUNDS_HZ[i % SOUNDS_HZ.len()];
-                        for (j, sample) in sound[at..at + length].iter_mut().enumerate() {
-                            let fade = (PI * j as f32 / length as f32).sin();
-                            *sample += level * fade * (TAU * hz * j as f32 / RATE).sin();
-                        }
-                    }
                     assert_eq!(
-                        hear(&sound),
+                        hear(&with_cues(&clean, &played, level, after)),
                         without,
                         "{source:?} {touch:?} {level} {after}"
                     );
@@ -61,6 +67,30 @@ fn the_sounds_of_the_app_do_not_change_what_is_heard() {
             }
         }
     }
+}
+
+/// A soft note over the same one, that still rings, is the hardest to hear.
+#[test]
+fn the_sounds_of_the_app_do_not_hide_repeated_notes() {
+    let (mut without, mut with) = (0, 0);
+    for source in [Source::Direct, Source::SmallMic, Source::TinyMic] {
+        for midi in (28..60).step_by(4) {
+            let phrase = Phrase {
+                source,
+                touch: Touch::Ringing,
+                snr_db: 30.0,
+                gap: 0.4,
+                softer: true,
+            };
+            let (clean, played) = play(&[midi; 8], &phrase);
+            let before = hear(&clean).len();
+            for (level, after) in [(0.05, 0.0), (0.3, 0.0), (0.3, 0.02)] {
+                without += before;
+                with += hear(&with_cues(&clean, &played, level, after)).len();
+            }
+        }
+    }
+    assert!(with * 100 >= without * 98, "{with} of {without}");
 }
 
 /// The `soft` click of apps/web/src/cues.ts, over a note or close to it.

@@ -158,9 +158,10 @@ struct Pending {
 }
 
 impl Pending {
-    /// A muted string is hit louder than what rings. A finger that stops a string is not.
-    fn is_hit(&self) -> bool {
-        self.peak > CLEARLY_LOUDER * self.before
+    /// A muted string of a bass is hit louder than what rings. A finger that stops a string
+    /// is not.
+    fn is_hit(&self, is_bass: bool) -> bool {
+        !is_bass || self.peak > CLEARLY_LOUDER * self.before
     }
 }
 
@@ -259,8 +260,9 @@ impl Stream {
             let is_same = last
                 .as_ref()
                 .is_some_and(|p| ((self.time - p.attack) as f32) < SAME_PLUCK * self.sample_rate);
+            let is_bass = self.reader.is_some();
             self.hit = last
-                .filter(|p| p.is_hit() && self.time - p.attack > self.too_soon)
+                .filter(|p| p.is_hit(is_bass) && self.time - p.attack > self.too_soon)
                 .map(|p| p.attack);
             self.attacks.set_note(None);
             if let Some(reader) = &mut self.reader {
@@ -289,7 +291,7 @@ impl Stream {
             self.input.iter().for_each(|x| reader.sound.push(*x));
         }
         let pos = (self.time % self.ring.len() as u64) as usize;
-        self.ring[pos..pos + BLOCK].copy_from_slice(&self.input);
+        self.ring[pos..pos + BLOCK].copy_from_slice(&heard);
         self.time += BLOCK as u64;
         self.since_hop += BLOCK;
         // The network works between two estimates, to spread the work.
@@ -333,6 +335,11 @@ impl Stream {
         self.certain = read
             .filter(|(_, sure)| since >= SETTLED && *sure >= CERTAIN)
             .map(|(hz, _)| hz);
+        if let Some(hz) = self.certain {
+            // This is what rings, whatever it seemed at first.
+            self.ringing = Some(hz);
+            self.attacks.set_note(Some(hz));
+        }
         if self.certain.is_some() || since > LATEST {
             self.doubtful = None;
         }
@@ -413,7 +420,7 @@ impl Stream {
             && self.time - p.attack > self.give_up
             && !(is_likely && since < GIVE_UP_LATE)
         {
-            self.hit = p.is_hit().then_some(p.attack);
+            self.hit = p.is_hit(self.reader.is_some()).then_some(p.attack);
             self.pending = None;
         }
     }

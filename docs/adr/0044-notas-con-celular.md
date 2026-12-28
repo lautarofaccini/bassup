@@ -26,6 +26,8 @@ El banco sintético no lo veía: el detector viejo también lo aprueba con un mi
 
 **Un error se marca solo con 90 % de seguridad**, y nunca si lo oído puede ser una armónica de lo pedido. Una nota correcta se acepta enseguida; una equivocada con dudas se sigue escuchando hasta 0,6 segundos. El dedo estira la cuerda al atacar, así que recién a los 0,2 segundos se sabe qué nota quedó: si era la pedida, se acepta. Si la duda sigue, el ejercicio espera.
 
+**Un ataque suave tarda más de un bloque en crecer**, así que el volumen se compara con el de hace 6 ms.
+
 **Un golpe muteado tiene que sonar más fuerte que lo que había antes**, para no confundirlo con el dedo que apaga la cuerda. Solo lo usan las tablaturas.
 
 ## Entrenamiento
@@ -44,10 +46,10 @@ Notas pulsadas que se oyen bien, en porcentaje. «Marcadas mal» son las que el 
 
 | Grabaciones                          | Bien, antes | Bien, ahora | Marcadas mal, antes | Marcadas mal, ahora |
 | ------------------------------------ | ----------- | ----------- | ------------------- | ------------------- |
-| El recorrido del dueño, con celular  | 39,5        | 95,1        | 55,7                | 1,3                 |
-| Los riffs del dueño, micrófono de PC | 86,0        | 92,3        | 18,3                | 13,3                |
-| Bajos de IDMT                        | 92,1        | 96,3        | 4,3                 | 1,3                 |
-| Los mismos, como un celular          | 92,6        | 94,9        | 3,3                 | 0,9                 |
+| El recorrido del dueño, con celular  | 39,5        | 96,0        | 55,7                | 0,4                 |
+| Los riffs del dueño, micrófono de PC | 86,0        | 92,4        | 18,3                | 13,8                |
+| Bajos de IDMT                        | 92,1        | 96,4        | 4,3                 | 1,4                 |
+| Los mismos, como un celular          | 92,6        | 95,1        | 3,3                 | 0,8                 |
 
 En los riffs, buena parte de las notas de más son ligados que la etiqueta no tiene.
 
@@ -59,13 +61,16 @@ La mitad de las notas se confirma antes de 113 ms en el celular y de 60 a 80 ms 
 
 ## Costo
 
-- **En el banco sintético se pierden más notas repetidas**: con la cuerda sonando, a 0,15 segundos una de otra y a mitad de volumen, hasta el 29 %; antes, hasta el 20 %. Esas cuerdas tienen el ataque por encima de los 2,5 kHz. En las grabaciones reales, oír más arriba no cambia nada. La línea de base se reescribió a propósito.
+- **En el banco sintético se pierden más notas repetidas** con la cuerda sonando, a 0,15 segundos una de otra: hasta el 29 % a mitad de volumen (antes, el 18 %) y hasta el 8 % al mismo volumen (antes, el 1 %). Esas cuerdas tienen el ataque por encima de los 2,5 kHz. En las grabaciones reales, oír más arriba no cambia nada.
+- **También se pierden más notas agudas sin fundamental** en la melodía sintética: el 10 %; antes, el 0,2 %.
+- **Un corte del sonido inventa una nota** hasta el 10 % de las veces; antes, hasta el 4 %.
+- La línea de base y los límites de las pruebas se reescribieron a propósito con estos números. Las pruebas usan ahora el nivel mínimo que daría la calibración con ese ruido.
 - **IDMT y las grabaciones del dueño sirvieron para elegir** entre las redes y los ajustes, así que sus números son algo optimistas.
 - La red no conoce el slap ni dos notas a la vez.
 
 ## Para que no vuelva a pasar
 
-`fixtures/phone-1` y `phone-2` son una lección armada con notas reales y lo que hace un celular. `pnpm accuracy` las mide siempre. El detector viejo equivoca 10 de 77 notas e inventa 6; el nuevo no equivoca ninguna e inventa 3.
+`fixtures/phone-1` y `phone-2` son una lección armada con notas reales y lo que hace un celular. `pnpm accuracy` las mide siempre, a 48 kHz como la app. De 77 notas, el detector viejo equivoca 13 y no oye 6; el nuevo no equivoca ninguna y no oye 2. Cuenta 11 de más, casi todas la misma nota dos veces, en sonidos que crecen despacio.
 
 ## Repetirlo
 

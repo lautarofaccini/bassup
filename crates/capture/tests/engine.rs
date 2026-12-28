@@ -37,6 +37,7 @@ fn notes_levels_and_recording() {
     let mut sounding = 0;
     let mut attacks = 0;
     let mut certain = 0;
+    let mut doubtful = None;
     for event in &events {
         match *event {
             Event::Note {
@@ -47,6 +48,7 @@ fn notes_levels_and_recording() {
                 clarity,
             } => {
                 certain += (clarity >= CERTAIN) as usize;
+                doubtful = (clarity < CERTAIN).then_some(hz);
                 assert!(confirmed > attack && confirmed < attack + 0.12);
                 assert!(level > 0.05);
                 heard.push((attack, hz_to_midi(hz).round() as i32));
@@ -62,7 +64,11 @@ fn notes_levels_and_recording() {
                 sounding += (hz > 0.0 && clarity > 0.9) as u32;
             }
             Event::Attack { .. } => attacks += 1,
-            Event::Certain { .. } => certain += 1,
+            Event::Certain { hz } => {
+                let before = doubtful.take().expect("a note that was in doubt");
+                assert!((hz_to_midi(hz) - hz_to_midi(before)).abs() < 0.3);
+                certain += 1;
+            }
             Event::Lost => panic!("lost"),
         }
     }

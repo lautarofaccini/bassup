@@ -104,6 +104,10 @@ export interface Step {
   readonly guided: boolean;
   /** From memory, but right after seeing it: it does not tell whether it is known. */
   readonly rehearsal: boolean;
+  /** From memory, while the rest of the lesson is not known: it is not enough to pass. */
+  readonly partial: boolean;
+  /** Place in the exercise, or null without an order. A lesson repeats some of them. */
+  readonly index: number | null;
   /** What is shown from memory: the note, its degree or nothing. */
   readonly prompt: "note" | "degree" | "next" | "ear" | "theory" | "strum";
   /** Where to play it. */
@@ -138,6 +142,8 @@ type Draft = Partial<Step> & Pick<Step, "pitchClass">;
 const step = (draft: Draft): Step => ({
   string: null,
   rehearsal: false,
+  partial: false,
+  index: null,
   midi: null,
   semitones: null,
   pattern: null,
@@ -201,7 +207,10 @@ const roundTrip = <T>(up: readonly T[]): T[] => [...up, ...up.toReversed().slice
  * Every step of an exercise, in order. After the last one it starts over. Empty
  * when nothing fits the options, and for random notes, which have no order.
  */
-export function exerciseSteps(
+export const exerciseSteps = (...exercise: Parameters<typeof stepsOf>): Step[] =>
+  stepsOf(...exercise).map((each, index) => ({ ...each, index }));
+
+function stepsOf(
   spec: ExerciseSpec,
   instrument: Instrument,
   tuning: Tuning,

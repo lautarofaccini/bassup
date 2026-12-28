@@ -68,7 +68,7 @@ test("goes on with the next series, or repeats an unfinished one", () => {
   };
   // Three notes with help and three from memory, for each root.
   const steps = exerciseSteps(triad, bass, standard, options);
-  const left = (index: number) => ({ string: null, pitchClass: 0, ...steps[index], index });
+  const left = (index: number) => ({ ...(steps[index] ?? expect.fail()), index });
   expect(resumeAt(steps, null)).toBe(0);
   expect(resumeAt(steps, left(5))).toBe(6);
   expect(resumeAt(steps, left(9))).toBe(6);

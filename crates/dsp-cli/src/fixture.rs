@@ -69,6 +69,40 @@ pub fn read_wav(path: &Path) -> Result<(Vec<f32>, f32), String> {
     Ok((samples.map_err(error)?, spec.sample_rate as f32))
 }
 
+/// The rate at which the app listens, in most computers and phones.
+const APP_RATE: f32 = 48_000.0;
+/// Samples of the recording that make each new one, at each side.
+const REACH: isize = 24;
+
+/// The recordings are small, but the detector has to hear them as the app does.
+fn at_app_rate(sound: Vec<f32>, rate: f32) -> (Vec<f32>, f32) {
+    let times = (APP_RATE / rate).round() as usize;
+    if times < 2 || times as f32 * rate != APP_RATE {
+        return (sound, rate);
+    }
+    // The ideal low-pass filter, with a window that ends it softly.
+    let weight = |x: f32| {
+        let turn = std::f32::consts::PI * x;
+        let window = 0.5 + 0.5 * (turn / (REACH + 1) as f32).cos();
+        if x == 0.0 {
+            1.0
+        } else {
+            window * turn.sin() / turn
+        }
+    };
+    let raised = (0..sound.len() * times).map(|i| {
+        let from = (i / times) as isize;
+        let part = (i % times) as f32 / times as f32;
+        (-REACH..=REACH)
+            .filter_map(|k| {
+                let sample = sound.get(usize::try_from(from + k).ok()?)?;
+                Some(sample * weight(part - k as f32))
+            })
+            .sum()
+    });
+    (raised.collect(), APP_RATE)
+}
+
 /// Path of every label in a folder, in a fixed order.
 pub fn find(folder: &Path) -> Result<Vec<PathBuf>, String> {
     let entries = std::fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
@@ -104,6 +138,7 @@ pub fn measure(path: &Path) -> Result<(String, Score), String> {
         return Err(error("several notes need the time of each attack".into()));
     }
     let (sound, rate) = read_wav(&path.with_extension("wav"))?;
+    let (sound, rate) = at_app_rate(sound, rate);
     let mut played = Vec::new();
     for note in &label.notes {
         let valid = (0..=label.frets).contains(&note.fret);

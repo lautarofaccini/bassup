@@ -16,6 +16,9 @@ const RISING_BANDS: usize = 2;
 /// How much louder the whole sound of a bass gets with a pluck, even if only its lowest
 /// part rises.
 const SWELL: f32 = 1.4;
+/// A soft pluck takes longer than a block to grow, so it is compared with the sound from
+/// before this, in seconds. Measured in recordings: from 3 to 8 ms works the same.
+const GROWING: f32 = 0.006;
 /// How much louder a band has to stay for a click to count as a pluck.
 const LASTING_RISE: f32 = 1.15;
 /// How much sharper than what follows it a click bends the wave.
@@ -107,6 +110,8 @@ pub struct AttackDetector {
     since: usize,
     /// Whether a rise of the whole sound is a pluck.
     swells: bool,
+    /// Latest blocks that a rise is not compared with.
+    growing: usize,
 }
 
 impl AttackDetector {
@@ -130,6 +135,7 @@ impl AttackDetector {
             min_gap,
             since: min_gap,
             swells: false,
+            growing: (sample_rate * GROWING) as usize / BLOCK,
         }
     }
 
@@ -164,7 +170,7 @@ impl AttackDetector {
         let mut now = [0.0f32; BANDS];
         let mut loudest = 0.0f32;
         let mut start = None;
-        let swell = SWELL * self.loudness(None);
+        let swell = SWELL * self.loudest(self.growing, self.loudness.len());
         raw.iter().for_each(|x| self.bends.push(*x));
         for (i, &x) in block.iter().enumerate() {
             loudest = loudest.max(x.abs());
@@ -200,9 +206,13 @@ impl AttackDetector {
 
     /// Loudest sample during the latest period of a note, or of the lowest one.
     pub fn loudness(&self, hz: Option<f32>) -> f32 {
+        self.loudest(0, hz.map_or(self.loudness.len(), |hz| self.blocks_of(hz)))
+    }
+
+    /// Loudest sample of the last `blocks` blocks but the latest ones.
+    fn loudest(&self, latest: usize, blocks: usize) -> f32 {
         let len = self.loudness.len();
-        let blocks = hz.map_or(len, |hz| self.blocks_of(hz));
-        (1..=blocks).fold(0.0, |max, ago| {
+        (latest + 1..=blocks).fold(0.0, |max, ago| {
             self.loudness[(self.pos + len - ago) % len].max(max)
         })
     }

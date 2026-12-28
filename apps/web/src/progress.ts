@@ -171,6 +171,8 @@ export async function importProgress(file: Blob): Promise<number> {
 /** What earlier sessions left for this one. */
 export interface Past {
   readonly passed: boolean;
+  /** An evaluation found that it was known from before: nothing has to be taught. */
+  readonly isEvaluated: boolean;
   readonly skills: ReadonlyMap<string, Skill>;
   readonly lastStep: LastStep | null;
   /** Series with metronome, oldest first. */
@@ -178,7 +180,13 @@ export interface Past {
 }
 
 /** Practice never waits for a database that is not there. */
-export const NO_PAST: Past = { passed: false, skills: new Map(), lastStep: null, runs: [] };
+export const NO_PAST: Past = {
+  passed: false,
+  isEvaluated: false,
+  skills: new Map(),
+  lastStep: null,
+  runs: [],
+};
 /** The practice does not wait longer than this for what is saved, in milliseconds. */
 const LONGEST_WAIT = 3000;
 
@@ -200,15 +208,20 @@ async function readPast(exercise: Exercise): Promise<Past> {
     store.tempos(id, instrument),
     store.journey(id, instrument, 0),
   ]);
+  const own = passed.find(({ exerciseId }) => exerciseId === exercise.id);
   return {
-    passed: passed.some(({ exerciseId }) => exerciseId === exercise.id),
+    passed: own !== undefined,
+    isEvaluated: own?.at === 0,
     skills,
     lastStep,
     runs: tempos.filter((run) => run.exerciseId === exercise.id),
   };
 }
 
-type Attempt = Pick<Payload<"attempt.recorded">, "step" | "played" | "outcome" | "responseMs">;
+type Attempt = Pick<
+  Payload<"attempt.recorded">,
+  "step" | "partial" | "played" | "outcome" | "responseMs"
+>;
 
 export interface Session {
   attempt(asked: Step, result: Attempt): void;

@@ -272,7 +272,9 @@ export function Practice(props: {
       return;
     }
     const result = {
-      step: questions.indexOf(asked),
+      // An evaluation does not teach: the practice goes on from where it was.
+      step: props.assess ? null : asked.index,
+      ...(asked.partial && { partial: true }),
       outcome: answer === "right" ? ("correct" as const) : answer,
       played: note
         ? { midi: Math.round(hzToMidi(note.hz, tuned.a4Hz)), hz: note.hz, clarity: note.clarity }
@@ -643,8 +645,8 @@ export function Practice(props: {
       looking = { settle, timer: setTimeout(settleLook, LOOK) };
     } else if (answer === "wrong_octave" && octaves >= OCTAVES) {
       if (plucks.isPluck(note.attack, note.level)) accept(asked, note, midi);
-    } else if (!mayBeHarmonic(bass, tuned, asked, midi)) {
-      if (note.clarity < CERTAIN) {
+    } else if (isGuitar || !mayBeHarmonic(bass, tuned, asked, midi)) {
+      if (!isGuitar && note.clarity < CERTAIN) {
         unsure = { asked, note };
         return;
       }
